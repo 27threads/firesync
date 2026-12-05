@@ -4,7 +4,7 @@ import { fetchRecentDetections, fetchRegions } from '../api/client';
 import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature, RegionOption } from '../api/types';
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
-import { loadRoads, paintRoads, ROAD_OPACITY, ROADS_MIN_ZOOM, sourceTile } from './roads';
+import { loadRoads, paintRoadNames, paintRoads, ROAD_NAMES_MIN_ZOOM, ROAD_OPACITY, ROADS_MIN_ZOOM, sourceTile } from './roads';
 import { BASEMAPS, basemapUrlAt, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, type BasemapId } from './basemap';
 import {
   COUNT_GRADIENT,
@@ -674,7 +674,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         tile.height = 256;
         const s = sourceTile(coords.z, coords.x, coords.y);
         loadRoads(s.z, s.x, s.y)
-          .then((roads) => {
+          .then(({ roads }) => {
             const ctx = tile.getContext('2d');
             if (ctx) paintRoads(ctx, roads, s, coords.z);
             done(null, tile);
@@ -689,7 +689,35 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       maxZoom: 19,
       opacity: ROAD_OPACITY,
     }).addTo(map);
+    // Os nomes vão na camada do topo, opacos: acima das áreas de fogo e dos pontos, abaixo só dos cards.
+    if (!map.getPane('hm-road-names')) {
+      const pane = map.createPane('hm-road-names');
+      pane.style.zIndex = '650';
+      pane.style.pointerEvents = 'none';
+    }
+    const NameLayer = L.GridLayer.extend({
+      createTile(coords: { x: number; y: number; z: number }, done: (error: Error | null, tile: HTMLElement) => void) {
+        const tile = document.createElement('canvas');
+        tile.width = 256;
+        tile.height = 256;
+        const s = sourceTile(coords.z, coords.x, coords.y);
+        loadRoads(s.z, s.x, s.y)
+          .then(({ names }) => {
+            const ctx = tile.getContext('2d');
+            if (ctx) paintRoadNames(ctx, names, s);
+            done(null, tile);
+          })
+          .catch((e: Error) => done(e, tile));
+        return tile;
+      },
+    });
+    const names = new (NameLayer as unknown as new (o: import('leaflet').GridLayerOptions) => import('leaflet').GridLayer)({
+      pane: 'hm-road-names',
+      minZoom: ROAD_NAMES_MIN_ZOOM,
+      maxZoom: 19,
+    }).addTo(map);
     return () => {
+      names.remove();
       vector.remove();
       layer.remove();
     };

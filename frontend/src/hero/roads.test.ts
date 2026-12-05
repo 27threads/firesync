@@ -1,4 +1,4 @@
-import { roadDash, roadWidth, sourceTile, toPixel, zoomFactor } from './roads';
+import { labelAnchor, roadDash, roadWidth, sourceTile, toPixel, zoomFactor } from './roads';
 
 describe('estradas em amarelo por cima da imagem', () => {
   it('rodovia mais grossa, estrada de terra fina e tracejada; trilha não entra', () => {
@@ -26,5 +26,11 @@ describe('estradas em amarelo por cima da imagem', () => {
   it('afina as linhas de longe, para a cidade não virar uma mancha', () => {
     expect(zoomFactor(11)).toBeLessThan(zoomFactor(13));
     expect(zoomFactor(14)).toBeLessThanOrEqual(1);
+  });
+
+  it('o nome fica no meio da estrada e nunca de ponta-cabeça', () => {
+    expect(labelAnchor([[0, 0], [100, 0]])).toEqual({ x: 50, y: 0, angle: 0 });
+    expect(labelAnchor([[100, 0], [0, 0]])!.angle).toBeCloseTo(0);
+    expect(labelAnchor([[0, 0], [0, 0]])).toBeNull();
   });
 });
