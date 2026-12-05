@@ -1,4 +1,4 @@
-import { BASEMAPS, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, viirsTrueColorTiles } from './basemap';
+import { BASEMAPS, basemapUrlAt, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, SENTINEL2_FROM_ZOOM, SENTINEL2_TILES, viirsTrueColorTiles } from './basemap';
 
 describe('latest satellite image (NASA GIBS, VIIRS true color)', () => {
   it('uses the day before in UTC: today is still being filled as the satellite passes', () => {
@@ -18,9 +18,17 @@ describe('latest satellite image (NASA GIBS, VIIRS true color)', () => {
     expect(latestImageLabel('2026-11-22')).toBe('Imagem de satélite de 22 de nov. de 2026 (NASA VIIRS, NOAA-20)');
   });
 
-  it('keeps the clear Blue Marble view, the same image the globe lands on', () => {
-    expect(BASEMAPS.clear.maxNativeZoom).toBe(8);
+  it('keeps the clear Blue Marble view from afar, the same image the globe lands on', () => {
     expect(BASEMAPS.clear.url).toContain('BlueMarble_ShadedRelief_Bathymetry');
+    expect(basemapUrlAt(BASEMAPS.clear, SENTINEL2_FROM_ZOOM - 1)).toBe(BASEMAPS.clear.url);
+  });
+
+  it('switches to the 10 m Sentinel-2 mosaic up close, where Blue Marble would only stretch 600 m pixels', () => {
+    expect(SENTINEL2_FROM_ZOOM).toBe(BASEMAPS.clear.maxNativeZoom + 1);
+    expect(basemapUrlAt(BASEMAPS.clear, SENTINEL2_FROM_ZOOM)).toBe(SENTINEL2_TILES);
+    expect(basemapUrlAt(BASEMAPS.clear, 14)).toBe(SENTINEL2_TILES);
+    expect(BASEMAPS.clear.attribution).toContain('Contains modified Copernicus Sentinel data 2024');
+    expect(basemapUrlAt(BASEMAPS.latest, 12)).toBe(BASEMAPS.latest.url);
   });
 });
 

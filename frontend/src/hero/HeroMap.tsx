@@ -4,7 +4,7 @@ import { fetchRecentDetections, fetchRegions } from '../api/client';
 import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature, RegionOption } from '../api/types';
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
-import { BASEMAPS, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, type BasemapId } from './basemap';
+import { BASEMAPS, basemapUrlAt, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, type BasemapId } from './basemap';
 import {
   COUNT_GRADIENT,
   DEFAULT_FILTERS,
@@ -290,13 +290,18 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     const L = leafletRef.current;
     const map = mapRef.current;
     if (!L || !map) return;
-    const { url, maxNativeZoom, attribution } = BASEMAPS[basemap];
-    const layer = L.tileLayer(url, {
-      attribution: `Imagens: <a href="https://earthdata.nasa.gov/gibs" rel="noopener">NASA GIBS</a> · ${attribution}${basemap === 'latest' ? `, ${imageDate}` : ''}`,
-      maxNativeZoom,
-      maxZoom: 14,
-      date: imageDate,
-    } as import('leaflet').TileLayerOptions).addTo(map);
+    // Uma camada só; na vista limpa, o tile de perto vem do Sentinel-2 e o de longe do Blue Marble.
+    const base = BASEMAPS[basemap];
+    const Layer = L.TileLayer.extend({
+      getTileUrl(coords: { x: number; y: number; z: number }) {
+        return L.Util.template(basemapUrlAt(base, coords.z), { x: coords.x, y: coords.y, z: coords.z, date: imageDate });
+      },
+    }) as unknown as new (url: string, o: import('leaflet').TileLayerOptions) => TileLayer;
+    const layer = new Layer(base.url, {
+      attribution: `${base.attribution}${basemap === 'latest' ? `, ${imageDate}` : ''}`,
+      maxNativeZoom: base.near ? base.near.maxNativeZoom : base.maxNativeZoom,
+      maxZoom: base.near ? 19 : 14,
+    }).addTo(map);
     layer.bringToBack();
     tileLayer.current?.remove();
     tileLayer.current = layer;
@@ -649,8 +654,11 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       roadsLayer.current = null;
       return;
     }
+    // Em multiplicação com a imagem: o fundo claro do OSM some, e ficam as estradas, os rios e os nomes por cima do
+    // satélite. Com transparência simples, o fundo bege do OSM cobria a imagem e o mapa parecia outro.
     const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      opacity: 0.55,
+      className: 'hm-roads',
+      opacity: 0.9,
       maxZoom: 19,
       maxNativeZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" rel="noopener">colaboradores do OpenStreetMap</a>',
@@ -1111,7 +1119,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         className="hm-basemap"
         aria-pressed={basemap === 'latest'}
         onClick={() => setBasemap((b) => (b === 'latest' ? 'clear' : 'latest'))}
-        title={basemap === 'latest' ? 'Voltar à vista limpa (NASA Blue Marble)' : latestImageLabel(imageDate)}
+        title={basemap === 'latest' ? 'Voltar à vista limpa (NASA Blue Marble; de perto, Sentinel-2 sem nuvens)' : latestImageLabel(imageDate)}
       >
         {basemap === 'latest' ? 'Vista limpa' : 'Imagem mais recente'}
       </button>
