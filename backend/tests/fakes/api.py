@@ -64,6 +64,6 @@ class FakeApiRepository:
                               'n_low': 0, 'n_medium': 0, 'n_high': self.map_count}],
                 'points': [{'satellite': 'N20', 'longitude': -60, 'latitude': -3,
                             'acquired_utc': '2026-11-14T12:00:00Z', 'confidence': 'high',
-                            'intensity': 'high', 'daynight': 'D'}] if self.map_count <= 50_000 else None,
+                            'intensity': 'high', 'daynight': 'D', 'frp': 31.5}] if self.map_count <= 50_000 else None,
                 'data_through': date(2026, 11, 14), 'coverage_start': date(2012, 2, 1),
                 'cell_daily': self.cell_daily, 'risk': self.risk, 'places': self.places}

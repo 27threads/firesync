@@ -22,6 +22,7 @@ import {
   announceArea,
   brasiliaLabel,
   countColor,
+  frpColor,
   filterCount,
   groupByTier,
   hexSummary,
@@ -138,6 +139,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
   const [groupShown, setGroupShown] = useState<Record<string, number>>({});
 
   const [data, setData] = useState<RecentDetectionsResponse | null>(null);
+  const pixels = data?.mode === 'points';
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -413,7 +415,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         const k = f.properties.intensity;
         const dLat = HALF_PIXEL_LAT;
         const dLng = HALF_PIXEL_LAT / Math.cos((lat * Math.PI) / 180);
-        const fill = countColor(k === 'high' ? 100 : k === 'medium' ? 10 : 1);
+        const fill = frpColor(f.properties);
         const bounds: [[number, number], [number, number]] = [
           [lat - dLat, lng - dLng],
           [lat + dLat, lng + dLng],
@@ -965,14 +967,18 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         {legendOpen &&
           (mode === 'fire' ? (
             <>
-              <h3>Focos por área · últimas 24 h</h3>
+              <h3>{pixels ? 'Potência do fogo (FRP) · últimas 24 h' : 'Focos por área · últimas 24 h'}</h3>
               <div className="hm-gradient" style={{ background: COUNT_GRADIENT }} />
               <div className="hm-gradient-labels">
-                <span>1</span>
+                <span>1{pixels ? ' MW' : ''}</span>
                 <span>10</span>
                 <span>100+</span>
               </div>
-              <small>Quanto mais amarelo, mais focos na área.</small>
+              <small>
+                {pixels
+                  ? 'Quanto mais amarelo, mais potente o fogo na última passagem de satélite. Pixel saturado fica no topo: a potência real é maior.'
+                  : 'Quanto mais amarelo, mais focos na área.'}
+              </small>
               <p className="hm-sym-title">Acima do usual para a época</p>
               <p className="hm-sym">
                 <i className="hm-icon hm-icon--critical" title="Muito acima do usual para esta época do ano">
@@ -986,8 +992,8 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
               </p>
               <small>Sem ícone = dentro do usual. Os ícones aparecem ao aproximar.</small>
               <small>
-                De perto, cada quadrado é um pixel de 375 m do VIIRS onde houve fogo. Clique nele para ver vento, terreno, chama
-                provável e acesso.
+                De perto, cada quadrado é um pixel de 375 m do VIIRS onde houve fogo em algum lugar dentro dele, na passagem mais
+                recente dos satélites NOAA-20 e NOAA-21. Clique para ver a hora, a potência, o vento, o terreno e o acesso.
               </small>
               {layers.wind && (
                 <p className="hm-sym">

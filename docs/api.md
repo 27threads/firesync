@@ -361,7 +361,7 @@ Regras do nível no mapa:
   "total_detections": 3833,
   "features": [
     { "type": "Feature", "geometry": { "type": "Point", "coordinates": [-60.21, -3.12] },
-      "properties": { "satellite": "N20", "acquired_utc": "2026-11-14T05:42:00Z", "confidence": "nominal", "intensity": "medium", "daynight": "N" } }
+      "properties": { "satellite": "N21", "acquired_utc": "2026-11-14T05:42:00Z", "confidence": "nominal", "intensity": "medium", "daynight": "N", "frp": 12.4 } }
   ],
   "alerts": { "data_through": "2026-11-14", "alert_rules_version": "1.1", "priority": [] }
 }
@@ -380,6 +380,8 @@ No modo `points`, o bloco `alerts` vem igual ao do modo `hexagons` (o exemplo ac
 A consulta filtra **primeiro pelo tempo**, pelo índice parcial `focos_nrt ON focos (datahora_utc) WHERE qualidade = 'NRT'` (migration 003 da frente A), e depois pelo bbox. Os últimos dias são sempre NRT, porque o SP chega meses depois.
 
 **Um satélite só.** O banco tem NRT de 4 satélites olhando os mesmos fogos (últimos 7 dias no banco de teste: NOAA-21 26.196, NOAA-20 24.576, Aqua 5.806, Terra 3.543). Sem o filtro, cada fogo aparece de 2 a 4 vezes no mapa. A consulta usa a mesma regra do satélite do mês dos `agregados` ([pipeline-dados.md](pipeline-dados.md)): um VIIRS por período, nunca a soma. Hoje é o NOAA-20 (`N20`), porque o S-NPP encerrou em 02/11/2026. O satélite vem dessa regra, não fica fixo na consulta. O filtro roda em cima do mesmo índice `focos_nrt`, então o tempo medido abaixo não muda (issue #22).
+
+**Exceção, só nos pixels (DECIDIDO, Weberson, 05/12/2026):** para quem combate o fogo, vale a passagem mais recente. O modo `points` usa **todos os satélites VIIRS** (hoje NOAA-20 e NOAA-21) e guarda, em cada lugar, só a passagem mais nova: um pixel sai quando uma passagem posterior (de outro satélite, ou do mesmo horas depois) viu o mesmo lugar, a menos de ~390 m (0,0035°). Pixels da mesma passagem ficam todos, porque lado a lado formam a frente de fogo. Assim o mesmo fogo não aparece duas vezes, e o pixel mostra o FRP mais recente. A regra fica em `backend/src/domain/calculations/latest_pixels.py`. **As contagens não mudam:** `total_detections`, os hexágonos, o nível de alerta e o limite de 50.000 continuam com o satélite único da série harmonizada.
 
 ```sql
 SELECT h3, count(*) AS n
@@ -401,7 +403,9 @@ Medido pela frente A em 14/11, com o histórico completo (46,4 milhões de focos
 
 ## Classe de intensidade
 
-A tela não mostra o FRP em MW. Cada detecção recebe uma classe, para quem decide **onde atuar primeiro**: 3 detecções fortes podem pesar mais que 100 fracas. Proposta da frente B, aprovada no PR #4.
+Cada detecção recebe uma classe, para quem decide **onde atuar primeiro**: 3 detecções fortes podem pesar mais que 100 fracas. Proposta da frente B, aprovada no PR #4.
+
+**FRP em MW no mapa (DECIDIDO, Weberson, 05/12/2026):** no modo `points`, cada pixel traz `frp` (MW), e o mapa colore o pixel pela potência e mostra o valor no card. Os hexágonos continuam só com a contagem por classe. No pixel saturado (`confidence = high`), o card diz que a potência real é maior que o valor medido, e o mapa usa a cor do topo da escala.
 
 | Classe | Regra |
 | --- | --- |

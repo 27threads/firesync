@@ -141,7 +141,7 @@ describe('what a click on the map tells', () => {
 
   it('summarises one detection: where, when, satellite, strength and confidence', () => {
     const summary = pointSummary(
-      { satellite: 'N20', acquired_utc: '2026-11-15T17:30:00Z', confidence: 'nominal', intensity: 'high', daynight: 'D' },
+      { satellite: 'N20', acquired_utc: '2026-11-15T17:30:00Z', confidence: 'nominal', intensity: 'high', daynight: 'D', frp: 31 },
       -10.5,
       -48.25,
     );

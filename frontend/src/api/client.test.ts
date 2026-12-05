@@ -283,6 +283,7 @@ describe('API client', () => {
             confidence: 'nominal',
             intensity: 'medium',
             daynight: 'N',
+            frp: 12.4,
           },
         },
       ],

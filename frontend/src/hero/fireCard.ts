@@ -58,6 +58,16 @@ function pendingLine<T>(value: Pending<T>, what: string): string | null {
   return null;
 }
 
+/** Potência medida (FRP) com a força. No pixel saturado o sensor chegou ao limite: a potência real é maior. */
+export function powerLine(p: Pick<RecentPointProperties, 'frp' | 'confidence' | 'intensity'>): string {
+  const strength = STRENGTH[p.intensity] ?? p.intensity;
+  if (typeof p.frp !== 'number') return `Força do foco: ${strength}`;
+  const mw = num(p.frp, p.frp < 10 ? 1 : 0);
+  return p.confidence === 'high'
+    ? `Potência: mais de ${mw} MW, força ${strength} (pixel saturado: o sensor chegou ao limite)`
+    : `Potência: ${mw} MW, força ${strength}`;
+}
+
 export function buildFireCard(input: FireCardInput): FireCard {
   const { point: p, lat, lon, weather, terrain, access, cell } = input;
   const now = input.now ?? Date.now();
@@ -93,7 +103,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
   sections.push({ heading: 'Vento e terreno', lines: windLines, note: 'Vento: Open-Meteo (GFS/NOAA), agora · Relevo: SRTM da NASA' });
 
   // 3. Força e chama provável.
-  const fireLines = [`Força do foco: ${STRENGTH[p.intensity] ?? p.intensity}`];
+  const fireLines = [powerLine(p)];
   let fireNote: string | undefined;
   if (weather && weather !== 'loading' && weather !== 'error') {
     const slope = terrain && terrain !== 'loading' && terrain !== 'error' ? terrain.slope : 0;

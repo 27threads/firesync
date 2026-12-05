@@ -27,6 +27,18 @@ const countScale = makeColorScale(COUNT_DOMAIN);
 export const countColor = (detections: number): string => (detections > 0 ? countScale(detections) : ZERO_COLOR);
 export const COUNT_GRADIENT = `linear-gradient(to right, ${[1, 2, 4, 8, 16, 32, 64, 100].map(countColor).join(', ')})`;
 
+// Pixel de perto: a cor é a potência do fogo (FRP, MW), na mesma rampa e na mesma escala logarítmica de 1 a 100.
+// Pixel saturado (confiança alta no VIIRS) fica no topo: o sensor chegou ao limite e o FRP medido sai menor que o real.
+export const FRP_DOMAIN: [number, number] = [1, 100];
+const frpScale = makeColorScale(FRP_DOMAIN);
+export const isSaturated = (p: Pick<RecentPointProperties, 'confidence'>): boolean => p.confidence === 'high';
+// Sem `frp` (API ainda na versão anterior), usa a classe de força, como antes.
+const CLASS_MW: Record<IntensityClass, number> = { high: 100, medium: 10, low: 1 };
+export const frpColor = (p: Pick<RecentPointProperties, 'confidence' | 'frp' | 'intensity'>): string =>
+  typeof p.frp !== 'number'
+    ? frpScale(CLASS_MW[p.intensity])
+    : frpScale(isSaturated(p) ? FRP_DOMAIN[1] : Math.min(FRP_DOMAIN[1], Math.max(FRP_DOMAIN[0], p.frp)));
+
 export interface HeroFilters {
   intensities: IntensityClass[];
   levels: AlertLevel[];

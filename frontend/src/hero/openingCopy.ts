@@ -24,7 +24,7 @@ export const OPENING_CHAPTERS: readonly OpeningChapter[] = [
   },
 ];
 
-export const OPENING_DATA_CREDIT = 'Dados: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20)';
+export const OPENING_DATA_CREDIT = 'Dados: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20, NOAA-21)';
 
 // A série usa o MODIS só do Aqua e um VIIRS por vez: S-NPP até 2 nov 2026, NOAA-20 depois.
 export const SPACECRAFT_LABELS = [

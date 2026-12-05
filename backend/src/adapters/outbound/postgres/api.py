@@ -16,6 +16,7 @@ from backend.domain.models.month import SATELLITE_SWITCHES, Month
 from backend.domain.intensity import intensity_class
 from backend.domain.calculations.cell_alerts import cell_alerts, history_ranges
 from backend.domain.calculations.map_features import ALERT_RESOLUTION
+from backend.domain.calculations.latest_pixels import latest_pixels
 
 POINT_LIMIT = 50_000
 DATABASE_RESOLUTION = 6
@@ -166,9 +167,9 @@ class PostgresApiReader(PostgresHistoryRepository):
         west, south, east, north = query.bbox
         intensity, intensity_params = self._intensity_sql()
         # The NRT partial index bounds time before applying the viewport filter.
-        where = f"""qualidade='NRT' AND datahora_utc >= %s AND datahora_utc <= %s
-            AND lon BETWEEN %s AND %s AND lat BETWEEN %s AND %s AND {VALID_DETECTION}
-            AND {SELECTED_SATELLITE} AND sensor='VIIRS'"""
+        any_viirs = f"""qualidade='NRT' AND datahora_utc >= %s AND datahora_utc <= %s
+            AND lon BETWEEN %s AND %s AND lat BETWEEN %s AND %s AND {VALID_DETECTION} AND sensor='VIIRS'"""
+        where = f'{any_viirs} AND {SELECTED_SATELLITE}'
         params = (now - timedelta(hours=query.hours), now, west, east, south, north)
         self.cursor.execute(f"""SELECT h3, count(*)::bigint AS detections, min(datahora_utc) AS first_acquired,
             count(*) FILTER (WHERE intensity='low')::bigint AS n_low,
@@ -180,9 +181,8 @@ class PostgresApiReader(PostgresHistoryRepository):
         total = sum(row['detections'] for row in grouped)
         points = None
         if query.points and total <= POINT_LIMIT:
-            self.cursor.execute(f"SELECT {DETECTION_COLUMNS} FROM focos WHERE {where} ORDER BY datahora_utc,satelite,lat,lon", params)
-            points = self.cursor.fetchall()
-            for row in points:
+            points = self._latest_pixels(any_viirs, params)
+            for row in points or ():
                 row['acquired_utc'] = utc_text(row['acquired_utc'])
                 row['intensity'] = intensity_class(row['frp'], 'VIIRS', row['confidence'], self.repository.rules['intensity'])
         # Even without another pipeline commit, the oldest detection leaves the
@@ -192,6 +192,16 @@ class PostgresApiReader(PostgresHistoryRepository):
         risk = self._risk_scores(grouped, now, query.bbox)
         return {'total': total, 'hexagons': grouped, 'points': points, 'expires_at': expires_at,
                 **self._cell_history(grouped, now), 'risk': risk, 'places': self._places(grouped, risk)}
+
+    def _latest_pixels(self, where, params):
+        """Where it is burning now: every VIIRS satellite, the latest pass over each spot, or None above POINT_LIMIT.
+        Counts (hexagons, alert level, total) keep the single satellite of the harmonized series."""
+        self.cursor.execute(f"SELECT {DETECTION_COLUMNS} FROM focos WHERE {where} LIMIT %s", (*params, 3 * POINT_LIMIT + 1))
+        rows = self.cursor.fetchall()
+        if len(rows) > 3 * POINT_LIMIT:
+            return None
+        rows = latest_pixels(rows)
+        return None if len(rows) > POINT_LIMIT else rows
 
     def _places(self, grouped, risk):
         """Name of the place of each resolution 4 cell that can enter the priority list (`lugares_celula`, written by
