@@ -4,6 +4,7 @@ import { fetchRecentDetections, fetchRegions } from '../api/client';
 import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature, RegionOption } from '../api/types';
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
+import { loadRoads, paintRoads, ROAD_OPACITY, ROADS_MIN_ZOOM, sourceTile } from './roads';
 import { BASEMAPS, basemapUrlAt, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, type BasemapId } from './basemap';
 import {
   COUNT_GRADIENT,
@@ -664,7 +665,32 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       attribution: '© <a href="https://www.openstreetmap.org/copyright" rel="noopener">colaboradores do OpenStreetMap</a>',
     }).addTo(map);
     roadsLayer.current = layer;
+    // Por cima, as estradas em amarelo (tiles vetoriais do OSM): no raster elas ficavam apagadas demais.
+    if (!map.getPane('hm-roads-vec')) map.createPane('hm-roads-vec').style.zIndex = '390';
+    const RoadLayer = L.GridLayer.extend({
+      createTile(coords: { x: number; y: number; z: number }, done: (error: Error | null, tile: HTMLElement) => void) {
+        const tile = document.createElement('canvas');
+        tile.width = 256;
+        tile.height = 256;
+        const s = sourceTile(coords.z, coords.x, coords.y);
+        loadRoads(s.z, s.x, s.y)
+          .then((roads) => {
+            const ctx = tile.getContext('2d');
+            if (ctx) paintRoads(ctx, roads, s, coords.z);
+            done(null, tile);
+          })
+          .catch((e: Error) => done(e, tile));
+        return tile;
+      },
+    });
+    const vector = new (RoadLayer as unknown as new (o: import('leaflet').GridLayerOptions) => import('leaflet').GridLayer)({
+      pane: 'hm-roads-vec',
+      minZoom: ROADS_MIN_ZOOM,
+      maxZoom: 19,
+      opacity: ROAD_OPACITY,
+    }).addTo(map);
     return () => {
+      vector.remove();
       layer.remove();
     };
   }, [layers.roads, ready]);
