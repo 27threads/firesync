@@ -363,8 +363,10 @@ Regras do nível no mapa:
   "total_detections": 3833,
   "features": [
     { "type": "Feature", "geometry": { "type": "Point", "coordinates": [-60.21, -3.12] },
-      "properties": { "satellite": "N21", "acquired_utc": "2026-11-14T05:42:00Z", "confidence": "nominal", "intensity": "medium", "daynight": "N", "frp": 12.4 } }
+      "properties": { "satellite": "N21", "acquired_utc": "2026-11-14T05:42:00Z", "confidence": "nominal", "intensity": "medium", "daynight": "N", "frp": 12.4,
+        "goes": { "status": "active", "checked_utc": "2026-11-14T14:50:00Z", "last_fire_utc": "2026-11-14T14:50:00Z", "last_fire_mw": 55.5 } } }
   ],
+  "goes_checked_utc": "2026-11-14T14:50:00Z",
   "alerts": { "data_through": "2026-11-14", "alert_rules_version": "1.1", "priority": [] }
 }
 ```
@@ -382,6 +384,17 @@ No modo `points`, o bloco `alerts` vem igual ao do modo `hexagons` (o exemplo ac
 A consulta filtra **primeiro pelo tempo**, pelo índice parcial `focos_nrt ON focos (datahora_utc) WHERE qualidade = 'NRT'` (migration 003 da frente A), e depois pelo bbox. Os últimos dias são sempre NRT, porque o SP chega meses depois.
 
 **Um satélite só.** O banco tem NRT de 4 satélites olhando os mesmos fogos (últimos 7 dias no banco de teste: NOAA-21 26.196, NOAA-20 24.576, Aqua 5.806, Terra 3.543). Sem o filtro, cada fogo aparece de 2 a 4 vezes no mapa. A consulta usa a mesma regra do satélite do mês dos `agregados` ([pipeline-dados.md](pipeline-dados.md)): um VIIRS por período, nunca a soma. Hoje é o NOAA-20 (`N20`), porque o S-NPP encerrou em 02/11/2026. O satélite vem dessa regra, não fica fixo na consulta. O filtro roda em cima do mesmo índice `focos_nrt`, então o tempo medido abaixo não muda (issue #22).
+
+**Validação pelo GOES-19 (DECIDIDO, Weberson, 05/12/2026):** cada pixel traz `goes`, que diz se o fogo que o VIIRS viu horas atrás **ainda está ativo**. O job `data-pipeline/job_goes.py` lê, a cada 10 min, o produto de fogo do GOES-19 (ABI-L2-FDCF, disco inteiro, bucket público da NOAA) no lugar de cada foco NRT do VIIRS das últimas 24 h, com 1 pixel de folga (~2 a 3 km), e grava só o resultado em `validacao_goes` (migration 007). O GOES **não** entra em contagem, fator, calendário nem no desenho do mapa: só no card.
+
+| `goes.status` | Quando |
+| --- | --- |
+| `active` | O GOES viu fogo no lugar na última hora (6 varreduras). `last_fire_mw` é a potência dele, quando ele estima |
+| `not_seen` | Céu limpo e sem fogo na última hora. **Não quer dizer apagado:** o pixel do GOES tem ~2 a 3 km e perde fogo pequeno. Numa conferência em 05/12/2026 às 18h UTC, o GOES viu fogo em 9% dos pixels do VIIRS das 24 h anteriores, contra 0,05% de pontos ao acaso |
+| `cloud` | Só nuvem no lugar na última hora |
+| `no_reading` | Sem leitura recente (job parado, reflexo do sol, ângulo de visada) ou migration 007 ainda não aplicada |
+
+Fogo de probabilidade baixa do GOES (códigos 15 e 35) fica de fora, como o FIRMS faz com os dados geoestacionários. `goes_checked_utc` é a última varredura lida; ele entra no `ETag`, porque o status muda a cada 10 min sem mudar os dados do pipeline.
 
 **Exceção, só nos pixels (DECIDIDO, Weberson, 05/12/2026):** para quem combate o fogo, vale a passagem mais recente. O modo `points` usa **todos os satélites VIIRS** (hoje NOAA-20 e NOAA-21) e guarda, em cada lugar, só a passagem mais nova: um pixel sai quando uma passagem posterior (de outro satélite, ou do mesmo horas depois) viu o mesmo lugar, a menos de ~390 m (0,0035°). Pixels da mesma passagem ficam todos, porque lado a lado formam a frente de fogo. Assim o mesmo fogo não aparece duas vezes, e o pixel mostra o FRP mais recente. A regra fica em `backend/src/domain/calculations/latest_pixels.py`. **As contagens não mudam:** `total_detections`, os hexágonos, o nível de alerta e o limite de 50.000 continuam com o satélite único da série harmonizada.
 

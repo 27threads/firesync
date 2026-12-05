@@ -44,6 +44,18 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Validação pelo GOES-19 (data-pipeline/job_goes.py): a cada 10 min, diz se os focos recentes do VIIRS ainda estão
+  # ativos. Lê o bucket público da NOAA (sem chave) e grava só em validacao_goes. Mesma imagem do job-nrt.
+  job-goes:
+    build: ../data-pipeline
+    command: ["sh", "-c", "while true; do python job_goes.py || true; sleep 600; done"]
+    environment:
+      DATABASE_URL: postgresql://firesync:${POSTGRES_PASSWORD}@db:5432/firesync
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   # Risco dos 14 dias por célula (docs/rfcs/0003-modelo-risco.md): treina, pontua e grava em risco_celulas
   # uma vez por dia. Mesma imagem do job-nrt. As faixas vêm do config/risk_rules.json, montado só para leitura.
   job-risco:

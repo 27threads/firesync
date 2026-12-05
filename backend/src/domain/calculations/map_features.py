@@ -61,8 +61,12 @@ def map_result(query, rows, updated_at, rules=None, risk_rules=None):
     if query.points and rows['points'] is not None:
         result.update(mode='points', features=[{
             'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [row['longitude'], row['latitude']]},
-            'properties': {key: row[key] for key in ('satellite', 'acquired_utc', 'confidence', 'intensity', 'daynight', 'frp')}
+            'properties': {key: row[key] for key in
+                           ('satellite', 'acquired_utc', 'confidence', 'intensity', 'daynight', 'frp', 'goes')}
         } for row in rows['points']])
+        # Last GOES-19 scan read for these pixels: the validation changes every 10 min, so it also goes in the ETag.
+        result['goes_checked_utc'] = max((row['goes']['checked_utc'] for row in rows['points']
+                                          if row['goes']['checked_utc']), default=None)
         return result
     resolution = 6 if query.points else query.resolution
     grouped = defaultdict(lambda: dict.fromkeys(('detections', 'n_low', 'n_medium', 'n_high', 'frp_sum'), 0))

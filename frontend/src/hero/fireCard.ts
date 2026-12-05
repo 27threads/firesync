@@ -1,7 +1,7 @@
 // Card de um foco, na ordem em que quem combate o fogo precisa da informação:
 // 1. quando e onde; 2. vento e terreno; 3. força e chama provável; 4. estrada e água; 5. comparado ao usual e risco.
 // Funções puras: o mapa busca o vento, o relevo e o acesso e chama de novo quando cada um chega.
-import type { AlertLevel, RecentPointProperties, RiskTier } from '../api/types';
+import type { AlertLevel, GoesStatus, RecentPointProperties, RiskTier } from '../api/types';
 import type { Access, Nearest } from './access';
 import { estimateFire, TACTIC_TEXT } from './fireBehavior';
 import { agoLabel, brasiliaLabel, levelName, place, TIER_LABEL } from './heroMapModel';
@@ -39,6 +39,8 @@ export interface FrontSummary {
   /** Primeira detecção da frente (UTC, ISO), quando é anterior à passagem mais recente. */
   earliestUtc?: string;
   satellites: string[];
+  /** O que o GOES-19 vê agora na frente (o melhor dos pixels: basta um ativo). */
+  goes?: GoesStatus;
 }
 
 export interface CardSection {
@@ -80,6 +82,41 @@ export function powerLine(p: Pick<RecentPointProperties, 'frp' | 'confidence' | 
     : `Potência: ${mw} MW, força ${strength}`;
 }
 
+const GOES_RANK: Record<GoesStatus['status'], number> = { active: 3, not_seen: 2, cloud: 1, no_reading: 0 };
+
+/** Status do GOES de uma frente: basta um pixel ativo; entre ativos, o fogo mais recente e a maior potência. */
+export function frontGoes(list: (GoesStatus | undefined)[]): GoesStatus | undefined {
+  const known = list.filter((g): g is GoesStatus => g !== undefined);
+  if (known.length === 0) return undefined;
+  const best = Math.max(...known.map((g) => GOES_RANK[g.status]));
+  const top = known.filter((g) => GOES_RANK[g.status] === best);
+  const latest = (key: 'last_fire_utc' | 'checked_utc') =>
+    top.map((g) => g[key]).filter((v): v is string => v !== null).sort().at(-1) ?? null;
+  const mws = top.map((g) => g.last_fire_mw).filter((v): v is number => v !== null);
+  return {
+    status: top[0]!.status,
+    checked_utc: latest('checked_utc'),
+    last_fire_utc: latest('last_fire_utc') ?? known.map((g) => g.last_fire_utc).filter((v): v is string => v !== null).sort().at(-1) ?? null,
+    last_fire_mw: mws.length ? Math.max(...mws) : null,
+  };
+}
+
+/** Linha "agora" do card: o que o GOES-19 vê no lugar, a cada 10 min. */
+export function goesLine(g: GoesStatus | undefined, now: number): string | null {
+  if (!g) return null;
+  if (g.status === 'active') {
+    const mw = g.last_fire_mw !== null ? ` (~${num(g.last_fire_mw, g.last_fire_mw < 10 ? 1 : 0)} MW no pixel de 2 km)` : '';
+    return `Ainda ativo: o GOES-19 viu fogo aqui ${agoLabel(g.last_fire_utc!, now)}${mw}`;
+  }
+  if (g.status === 'not_seen')
+    return (
+      'Não confirmado agora: o GOES-19 não vê fogo aqui com céu limpo' +
+      (g.last_fire_utc ? ` (última vez com fogo: ${agoLabel(g.last_fire_utc, now)})` : '')
+    );
+  if (g.status === 'cloud') return 'Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)';
+  return 'Agora: sem leitura recente do GOES-19 neste lugar';
+}
+
 /** Potência somada de uma frente, com quantos pixels e a extensão. */
 export function frontPowerLines(f: FrontSummary): string[] {
   const mw = num(f.frpSum, f.frpSum < 10 ? 1 : 0);
@@ -102,11 +139,14 @@ export function buildFireCard(input: FireCardInput): FireCard {
     lines: [
       `${front ? 'Última passagem' : 'Detectado'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
       ...(front?.earliestUtc ? [`Primeira detecção nesta frente: ${agoLabel(front.earliestUtc, now)}`] : []),
+      ...[goesLine(front ? front.goes : p.goes, now)].filter((l): l is string => l !== null),
       place(lat, lon),
     ],
-    note: front
-      ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS) · contorno aproximado dos pixels com fogo, não o limite do que queimou`
-      : `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`,
+    note:
+      (front
+        ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS) · contorno aproximado dos pixels com fogo, não o limite do que queimou`
+      : `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`) +
+      ((front ? front.goes : p.goes) ? ' · Agora: GOES-19 (NOAA), a cada 10 min, pixel de ~2 km. Fogo pequeno pode não aparecer: não confirmado não quer dizer apagado' : ''),
   });
 
   // 2. Vento e terreno.

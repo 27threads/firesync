@@ -205,7 +205,9 @@ def create_app(repository: ApiRepository | None = None, clock=None, monotonic=No
                     cache.put(key, (body, expires_at))
             else:
                 body, expires_at = cached
-            return json_response(request, body, meta, repr(query) + expires_at.isoformat())
+            # Pixels are never cached, but their GOES status changes every 10 min: it goes in the ETag too.
+            return json_response(request, body, meta,
+                                 repr(query) + expires_at.isoformat() + str(body.get('goes_checked_utc')))
 
     def ask_response(payload):
         messages = validate_messages(payload)
