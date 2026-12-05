@@ -1,0 +1,143 @@
+import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
+import { buildFireCard, distanceText } from './fireCard';
+import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
+import { compass, compassWord, downwindDeg, parseWeather, weatherUrl, windArrowHtml, windGrid, type Weather } from './weather';
+import type { RecentPointProperties } from '../api/types';
+
+describe('vento (Open-Meteo)', () => {
+  it('pede vários pontos numa chamada só', () => {
+    const url = weatherUrl([[-10, -55], [-11.5, -56.25]]);
+    expect(url).toContain('latitude=-10.000,-11.500');
+    expect(url).toContain('longitude=-55.000,-56.250');
+    expect(url).toContain('wind_direction_10m');
+  });
+
+  it('lê a resposta de um ponto (objeto) e de vários (lista)', () => {
+    const one = { latitude: -10, longitude: -55, current: { time: 't', wind_speed_10m: 12, wind_direction_10m: 45, wind_gusts_10m: 30, temperature_2m: 33, relative_humidity_2m: 30 } };
+    expect(parseWeather(one)).toHaveLength(1);
+    expect(parseWeather([one, one])[1]!.windFromDeg).toBe(45);
+  });
+
+  it('dá o rumo em português e a seta aponta para onde o vento vai', () => {
+    expect(compass(0)).toBe('N');
+    expect(compass(90)).toBe('L');
+    expect(compass(225)).toBe('SO');
+    expect(compass(350)).toBe('N');
+    expect(compassWord(270)).toBe('oeste');
+    expect(downwindDeg(45)).toBe(225);
+    const w = { windFromDeg: 90, windKmh: 14.6 } as Weather;
+    expect(windArrowHtml(w)).toContain('rotate(270deg)');
+    expect(windArrowHtml(w)).toContain('>15<');
+  });
+
+  it('monta uma grade sem pontos repetidos', () => {
+    const grid = windGrid([-60, -15, -50, -5]);
+    expect(grid).toHaveLength(24);
+    expect(new Set(grid.map((p) => p.join())).size).toBe(grid.length);
+    expect(windGrid([-55.01, -10.01, -55, -10]).length).toBe(1);
+  });
+});
+
+describe('relevo (SRTM, imagens terrarium)', () => {
+  it('decodifica a altitude do pixel', () => {
+    expect(elevation(128, 0, 0)).toBe(0);
+    expect(elevation(129, 44, 128)).toBe(300.5);
+  });
+
+  it('acha o tile e o pixel de um ponto', () => {
+    const t = tileOf(0.0001, 0.0001, 1);
+    expect([t.x, t.y]).toEqual([1, 0]);
+    expect(Math.abs(tileCenterLat(0, 1) - 66.51)).toBeLessThan(0.1);
+    expect(pixelMeters(0, 12)).toBeCloseTo(38.2, 0);
+  });
+
+  it('mede a inclinação: plano dá zero, uma rampa de 30% dá 0,3', () => {
+    const flat = new Float32Array(256 * 256).fill(100);
+    expect(slopeAt(flat, 10, 10, 30)).toBe(0);
+    const ramp = new Float32Array(256 * 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) ramp[y * 256 + x] = x * 9; // 9 m a cada 30 m
+    expect(slopeAt(ramp, 100, 100, 30)).toBeCloseTo(0.3, 5);
+    expect(slopeClass(0.05)).toBe('plano');
+    expect(slopeClass(0.3)).toBe('forte');
+    expect(slopeClass(0.5)).toBe('muito_forte');
+  });
+
+  it('converte RGBA em altitudes', () => {
+    const rgba = new Uint8ClampedArray(256 * 256 * 4);
+    rgba.set([129, 44, 128, 255], 0);
+    expect(heightsFromRgba(rgba)[0]).toBe(300.5);
+  });
+});
+
+describe('estrada e água (OpenStreetMap)', () => {
+  it('busca estradas, rios, lagos e pontos de água de combate num raio', () => {
+    const q = overpassQuery(-10, -55);
+    expect(q).toContain('around:5000,-10.00000,-55.00000');
+    expect(q).toContain('highway');
+    expect(q).toContain('waterway');
+    expect(q).toContain('fire_hydrant');
+  });
+
+  it('mede distância e rumo', () => {
+    expect(distanceM(0, 0, 0.009, 0)).toBeCloseTo(1000, -1);
+    expect(Math.round(bearingDeg(0, 0, 1, 0))).toBe(0);
+    expect(Math.round(bearingDeg(0, 0, 0, 1))).toBe(90);
+  });
+
+  it('escolhe a estrada e a água mais próximas, pelo segmento e não só pelos vértices', () => {
+    const access = nearestAccess(0, 0, [
+      { type: 'way', tags: { highway: 'track' }, geometry: [{ lat: 0.01, lon: -1 }, { lat: 0.01, lon: 1 }] },
+      { type: 'way', tags: { highway: 'primary', ref: 'BR-163' }, geometry: [{ lat: 0.05, lon: -1 }, { lat: 0.05, lon: 1 }] },
+      { type: 'way', tags: { waterway: 'river', name: 'Rio Xingu' }, geometry: [{ lat: -1, lon: 0.02 }, { lat: 1, lon: 0.02 }] },
+      { type: 'node', lat: 0, lon: 0.03, tags: { emergency: 'water_tank' } },
+    ]);
+    expect(access.road?.label).toBe('estrada de terra');
+    expect(access.road?.distanceM).toBeCloseTo(1112, -1);
+    expect(Math.round(access.road!.bearingDeg)).toBe(0);
+    expect(access.water?.label).toBe('Rio Xingu');
+    expect(Math.round(access.water!.bearingDeg)).toBe(90);
+  });
+});
+
+describe('card do foco, na ordem de quem combate', () => {
+  const point: RecentPointProperties = { satellite: 'N20', acquired_utc: '2026-11-15T14:00:00Z', confidence: 'nominal', intensity: 'high', daynight: 'D' };
+  const now = Date.parse('2026-11-15T17:10:00Z');
+
+  it('sem os dados de fora, mostra o que já sabe e diz o que está chegando', () => {
+    const card = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: 'loading', terrain: 'error', access: 'loading' });
+    expect(card.sections.map((s) => s.heading)).toEqual(['Quando e onde', 'Vento e terreno', 'Força e chama provável', 'Estrada e água', 'Comparado ao usual']);
+    expect(card.sections[0]!.lines[0]).toBe('Detectado há 3 h (15 de nov., 11:00, horário de Brasília)');
+    expect(card.sections[0]!.lines[1]).toBe('10.50°S, 48.25°O');
+    expect(card.sections[1]!.lines).toEqual(['Vento: buscando…', 'Terreno: indisponível agora']);
+    expect(card.sections[2]!.lines).toEqual(['Força do foco: forte', 'Chama provável: espera o vento']);
+  });
+
+  it('com vento, relevo e acesso, dá o rumo do fogo, a chama por vegetação e a tática', () => {
+    const card = buildFireCard({
+      point,
+      lat: -10.5,
+      lon: -48.25,
+      now,
+      weather: { lat: -10.5, lon: -48.25, windKmh: 18, windFromDeg: 45, gustKmh: 35, tempC: 35, rh: 20, time: 't' },
+      terrain: { elevationM: 412, slope: 0.12 },
+      access: { road: { distanceM: 1234, bearingDeg: 0, label: 'estrada de terra' }, water: null },
+      cell: { alertLevel: 'critical', riskTier: 'high', riskShare: 0.31 },
+    });
+    const [, wind, fire, access, context] = card.sections;
+    expect(wind!.lines[0]).toBe('Vento de nordeste a 18 km/h (rajadas de 35): o fogo tende a avançar para sudoeste');
+    expect(wind!.lines[2]).toMatch(/^Terreno: 12% de inclinação, inclinação suave · altitude 412 m$/);
+    expect(fire!.lines).toHaveLength(4);
+    expect(fire!.lines[1]).toMatch(/^Campo ou pastagem: chama de ~\d+,\d m, avança ~\d+(,\d)? m\/min → /);
+    expect(fire!.note).toMatch(/Estimativa/);
+    expect(access!.lines).toEqual(['Estrada: estrada de terra, a 1,2 km para norte', 'Água: nenhuma a menos de 5 km no OpenStreetMap']);
+    expect(context!.lines).toEqual([
+      'Esta área está muito acima do usual para a época',
+      'Risco nos próximos 14 dias: alto (houve fogo em 31% dos casos parecidos)',
+    ]);
+  });
+
+  it('escreve distâncias curtas em metros e longas em km', () => {
+    expect(distanceText(812)).toBe('810 m');
+    expect(distanceText(2450)).toBe('2,5 km');
+  });
+});

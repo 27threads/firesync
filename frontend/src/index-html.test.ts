@@ -45,6 +45,9 @@ describe('index.html (static page shell)', () => {
       'three.js',
       'NASA 3D Resources',
       'BlueMarble_ShadedRelief_Bathymetry',
+      'Open-Meteo',
+      'SRTM',
+      'Rothermel',
     ]) {
       expect(credits).toContain(source);
     }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LayerGroup, Map as LeafletMap, TileLayer } from 'leaflet';
 import { fetchRecentDetections, fetchRegions } from '../api/client';
-import type { GeoJsonPolygon, PriorityCell, RecentDetectionsResponse, RegionOption } from '../api/types';
+import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature, RegionOption } from '../api/types';
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
 import { BASEMAPS, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, type BasemapId } from './basemap';
@@ -28,13 +28,16 @@ import {
   hexVisible,
   iconSize,
   levelName,
-  pointSummary,
   priorityVisible,
   staleness,
   tierStartsOpen,
   type MapSummary,
 } from './heroMapModel';
 import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
+import { fetchAccess, type Access } from './access';
+import { buildFireCard, type CellContext, type FireCard, type FireCardInput } from './fireCard';
+import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
+import { fetchWeather, windArrowHtml, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
 import './heroMap.css';
 
@@ -53,6 +56,13 @@ interface View {
 }
 
 const PAGE = 10;
+/** A partir deste zoom, na aba Fogo agora, cada detecção vira o seu pixel real de 375 m do VIIRS. */
+export const PIXEL_ZOOM = 9;
+/** Meio lado do pixel nominal do VIIRS (375 m) em graus de latitude. */
+const HALF_PIXEL_LAT = 187.5 / 111_320;
+/** A inclinação só aparece de perto: de longe as imagens de relevo são grossas e achatam os morros. */
+const SLOPE_MIN_ZOOM = 10;
+type MapLayerId = 'wind' | 'roads' | 'slope';
 /** Zoom of a shared link: the whole resolution 4 cell (about 42 km across) and its neighbours. */
 const LINK_ZOOM = 8;
 const STRENGTH_LABEL: Record<string, string> = { high: 'Forte', medium: 'Médio', low: 'Fraco' };
@@ -61,6 +71,36 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCode
 /** Popup text for a click on the map. Every value is escaped before it becomes HTML. */
 const popupHtml = ({ title, lines }: MapSummary) =>
   `<div class="hm-pop"><strong>${escape(title)}</strong>${lines.map((line) => `<span>${escape(line)}</span>`).join('')}</div>`;
+/** Card de um foco, em seções na ordem de quem combate. */
+const cardHtml = ({ title, sections }: FireCard) =>
+  `<div class="hm-pop hm-card-fire"><strong>${escape(title)}</strong>${sections
+    .map(
+      (s, i) =>
+        `<section><h4><b>${i + 1}</b> ${escape(s.heading)}</h4>${s.lines.map((l) => `<span>${escape(l)}</span>`).join('')}${
+          s.note ? `<small>${escape(s.note)}</small>` : ''
+        }</section>`,
+    )
+    .join('')}</div>`;
+
+/** A célula H3 que contém um ponto (teste de ponto no polígono). */
+function cellAt(cells: RecentDetectionsHexagonsResponse | null, lat: number, lon: number): CellContext | null {
+  if (!cells) return null;
+  const shares = Object.fromEntries((cells.alerts?.risk?.tiers ?? []).map((x) => [x.tier, x.historical_share]));
+  for (const f of cells.features) {
+    const ring = f.geometry.coordinates[0] ?? [];
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i] as [number, number];
+      const [xj, yj] = ring[j] as [number, number];
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) {
+      const p = f.properties;
+      return { alertLevel: p.alert_level, riskTier: p.risk_tier, riskShare: p.risk_tier ? shares[p.risk_tier] ?? null : null };
+    }
+  }
+  return null;
+}
 
 export default function HeroMap({ active, onReturn, onNext }: Props) {
   const mapNode = useRef<HTMLDivElement>(null);
@@ -69,7 +109,15 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
   const hexLayer = useRef<LayerGroup | null>(null);
   const tileLayer = useRef<TileLayer | null>(null);
   const shapeLayer = useRef<LayerGroup | null>(null);
+  const windLayer = useRef<LayerGroup | null>(null);
+  const roadsLayer = useRef<TileLayer | null>(null);
+  const slopeLayer = useRef<import('leaflet').GridLayer | null>(null);
   const [ready, setReady] = useState(false);
+  // Camadas para quem combate: vento ligado de início; estradas e inclinação quando a pessoa pede.
+  const [layers, setLayers] = useState<Record<MapLayerId, boolean>>({ wind: true, roads: false, slope: false });
+  const [windInfo, setWindInfo] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  // Células H3 da vista quando o mapa mostra os pixels: dão o "comparado ao usual" e o risco do card.
+  const [cells, setCells] = useState<RecentDetectionsHexagonsResponse | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [zoomTick, setZoomTick] = useState(0);
 
@@ -151,6 +199,10 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       );
       hexLayer.current = L.layerGroup().addTo(map);
       shapeLayer.current = L.layerGroup().addTo(map);
+      const windPane = map.createPane('hm-wind');
+      windPane.style.zIndex = '460';
+      windPane.style.pointerEvents = 'none';
+      windLayer.current = L.layerGroup().addTo(map);
       // State borders above the hexagons (thin line, no fill, no clicks), loaded after the map opens.
       const borders = map.createPane('hm-borders');
       borders.style.zIndex = '450';
@@ -283,10 +335,18 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     setLoading(true);
     setError('');
     const timer = window.setTimeout(() => {
-      // Always hexagons: the points of a close zoom were hard to read (review on 15/11); the click summary explains a cell.
-      fetchRecentDetections({ bbox: view.bbox, zoom: hexQueryZoom(view.zoom), hours: 24, mode: 'hexagons' }, controller.signal)
-        .then((response) => {
-          if (!controller.signal.aborted) setData(response);
+      // De longe, hexágonos (resolução 4). De perto, na aba Fogo agora, cada detecção com o seu pixel real de 375 m;
+      // as células vêm junto, só para o card dizer se a área está acima do usual e qual é o risco.
+      const pixels = mode === 'fire' && view.zoom >= PIXEL_ZOOM;
+      const hexes = fetchRecentDetections({ bbox: view.bbox, zoom: hexQueryZoom(view.zoom), hours: 24, mode: 'hexagons' }, controller.signal);
+      const request = pixels
+        ? Promise.all([fetchRecentDetections({ bbox: view.bbox, zoom: view.zoom, hours: 24, mode: 'points' }, controller.signal), hexes.catch(() => null)])
+        : hexes.then((h) => [h, null] as const);
+      request
+        .then(([response, hexCells]) => {
+          if (controller.signal.aborted) return;
+          setData(response);
+          setCells(response.mode === 'hexagons' ? response : hexCells && hexCells.mode === 'hexagons' ? hexCells : null);
         })
         .catch((e: unknown) => {
           if (controller.signal.aborted) return;
@@ -300,7 +360,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [view, active, reload]);
+  }, [view, active, reload, mode]);
 
   const alerts = data?.alerts;
   const priorities = useMemo(
@@ -325,14 +385,50 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     const root = rootRef.current;
     const topControls = root ? [...root.querySelectorAll<HTMLElement>('.hm-toolbar, .hm-right')].map((el) => el.offsetTop + el.offsetHeight) : [];
     const topPad = Math.min(Math.max(0, ...topControls) + 8, map.getSize().y / 2);
-    const popup = (maxWidth: number) => ({ className: 'hm-popup', maxWidth, autoPanPaddingTopLeft: [12, topPad] as [number, number] });
+    // Embaixo ficam os botões "Voltar ao globo" e "Ver o calendário": o popup também fica acima deles.
+    const bottomControls = root ? [...root.querySelectorAll<HTMLElement>('.hm-next, .hm-back')].map((el) => root.offsetHeight - el.offsetTop) : [];
+    const bottomPad = Math.min(Math.max(0, ...bottomControls) + 8, map.getSize().y / 3);
+    const popup = (maxWidth: number) => ({
+      className: 'hm-popup',
+      maxWidth,
+      autoPanPaddingTopLeft: [12, topPad] as [number, number],
+      autoPanPaddingBottomRight: [12, bottomPad] as [number, number],
+    });
+    // O popup fica no mapa, não na camada: o auto-pan move o mapa, chegam dados novos e o redesenho não o fecha.
+    const openAt = (latlng: import('leaflet').LatLngExpression, html: string, maxWidth: number) =>
+      L.popup(popup(maxWidth)).setLatLng(latlng).setContent(html).openOn(map);
     if (data.mode === 'points') {
+      // As células de fundo, só o contorno: mostram onde a área está acima do usual sem esconder os pixels.
+      for (const f of cells?.features ?? []) {
+        const level = f.properties.alert_level;
+        if (level !== 'critical' && level !== 'attention') continue;
+        const ring = (f.geometry.coordinates[0] ?? []).map(([lng, lat]) => [lat!, lng!] as [number, number]);
+        L.polygon(ring, { color: level === 'critical' ? '#c62828' : '#ef6c1a', weight: 2, dashArray: '6 4', fill: false, interactive: false }).addTo(layer);
+      }
       for (const f of data.features) {
+        if (!filters.intensities.includes(f.properties.intensity)) continue;
         const [lng, lat] = f.geometry.coordinates;
         const k = f.properties.intensity;
-        L.circleMarker([lat, lng], { radius: k === 'high' ? 9 : k === 'medium' ? 7 : 5, color: '#ffffff', weight: 2, fillColor: countColor(k === 'high' ? 100 : k === 'medium' ? 10 : 1), fillOpacity: 0.95 })
-          .bindPopup(popupHtml(pointSummary(f.properties, lat, lng)), popup(280))
-          .addTo(layer);
+        const dLat = HALF_PIXEL_LAT;
+        const dLng = HALF_PIXEL_LAT / Math.cos((lat * Math.PI) / 180);
+        const fill = countColor(k === 'high' ? 100 : k === 'medium' ? 10 : 1);
+        const bounds: [[number, number], [number, number]] = [
+          [lat - dLat, lng - dLng],
+          [lat + dLat, lng + dLng],
+        ];
+        const open = () => {
+          const card = openAt([lat, lng], cardHtml(buildFireCard({ point: f.properties, lat, lon: lng, cell: cellAt(cells, lat, lng) })), 340);
+          void enrichCard(card, f, cellAt(cells, lat, lng));
+        };
+        L.rectangle(bounds, { color: '#ffffff', weight: 1.5, fillColor: fill, fillOpacity: 0.9 }).on('click', open).addTo(layer);
+        // O pixel de 375 m tem poucos pixels de tela até o zoom 12: um ponto no centro o deixa visível e clicável.
+        const a = map.latLngToContainerPoint(bounds[0]);
+        const b = map.latLngToContainerPoint(bounds[1]);
+        if (Math.abs(b.x - a.x) < 12) {
+          L.circleMarker([lat, lng], { radius: k === 'high' ? 7 : k === 'medium' ? 6 : 5, color: '#ffffff', weight: 2, fillColor: fill, fillOpacity: 0.95 })
+            .on('click', open)
+            .addTo(layer);
+        }
       }
       return;
     }
@@ -356,7 +452,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         weight: risk && fire && near ? 2.5 : near ? 1.2 : 2.5,
         fillOpacity: HEX_FILL_OPACITY,
       })
-        .bindPopup(popupHtml(hexSummary(p, centreLat, centreLng, data.hours, shares)), popup(300))
+        .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(p, centreLat, centreLng, data.hours, shares)), 300))
         .addTo(layer);
       // Ícone de alerta: só quando o hexágono já comporta o símbolo.
       const level = p.alert_level;
@@ -376,7 +472,133 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         }
       }
     }
-  }, [data, mode, filters, zoomTick, ready]);
+  }, [data, cells, mode, filters, zoomTick, ready]);
+
+  // Card de um pixel: abre na hora com o que o satélite diz e completa com vento, relevo e acesso quando chegam.
+  const enrichCard = useCallback(async (card: import('leaflet').Popup, f: RecentPointFeature, cell: CellContext | null) => {
+    const [lng, lat] = f.geometry.coordinates;
+    const input: FireCardInput = { point: f.properties, lat, lon: lng, cell, weather: 'loading', terrain: 'loading', access: 'loading' };
+    const render = () => card.setContent(cardHtml(buildFireCard(input)));
+    render();
+    const settle = <T,>(job: Promise<T>, key: 'weather' | 'terrain' | 'access') =>
+      job
+        .then((value) => {
+          (input as unknown as Record<string, unknown>)[key] = value;
+        })
+        .catch(() => {
+          (input as unknown as Record<string, unknown>)[key] = 'error';
+        })
+        .finally(render);
+    await Promise.all([
+      settle(
+        fetchWeather([[lat, lng]]).then((list) => {
+          if (!list[0]) throw new Error('sem vento');
+          return list[0] as Weather;
+        }),
+        'weather',
+      ),
+      settle<PointTerrain>(terrainAt(lat, lng), 'terrain'),
+      settle<Access>(fetchAccess(lat, lng), 'access'),
+    ]);
+  }, []);
+
+  // Setas de vento sobre a vista: uma grade de pontos do Open-Meteo, refeita quando o mapa para de andar.
+  const windCache = useRef(new Map<string, Weather>());
+  useEffect(() => {
+    const L = leafletRef.current;
+    const group = windLayer.current;
+    if (!L || !group) return;
+    group.clearLayers();
+    if (!layers.wind || !active || !view) {
+      setWindInfo('idle');
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const grid = windGrid(view.bbox);
+      const missing = grid.filter(([la, lo]) => !windCache.current.has(`${la},${lo}`));
+      setWindInfo('loading');
+      (missing.length ? fetchWeather(missing, controller.signal) : Promise.resolve([] as Weather[]))
+        .then((list) => {
+          list.forEach((w, i) => {
+            const [la, lo] = missing[i]!;
+            windCache.current.set(`${la},${lo}`, w);
+          });
+          if (controller.signal.aborted) return;
+          group.clearLayers();
+          for (const [la, lo] of grid) {
+            const w = windCache.current.get(`${la},${lo}`);
+            if (!w) continue;
+            L.marker([la, lo], {
+              pane: 'hm-wind',
+              icon: L.divIcon({ className: 'hm-wind', html: windArrowHtml(w), iconSize: [34, 44], iconAnchor: [17, 22] }),
+              interactive: false,
+              keyboard: false,
+            }).addTo(group);
+          }
+          setWindInfo('ok');
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setWindInfo('error');
+        });
+    }, 700);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [layers.wind, active, view, ready]);
+
+  // Estradas, rios e nomes do OpenStreetMap por cima da imagem de satélite, meio transparentes.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    if (!layers.roads) {
+      roadsLayer.current?.remove();
+      roadsLayer.current = null;
+      return;
+    }
+    const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      opacity: 0.55,
+      maxZoom: 19,
+      maxNativeZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" rel="noopener">colaboradores do OpenStreetMap</a>',
+    }).addTo(map);
+    roadsLayer.current = layer;
+    return () => {
+      layer.remove();
+    };
+  }, [layers.roads, ready]);
+
+  // Inclinação do terreno (SRTM da NASA), calculada no navegador a partir das imagens de relevo.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    if (!layers.slope) return;
+    const SlopeLayer = L.GridLayer.extend({
+      createTile(coords: { x: number; y: number; z: number }, done: (error: Error | null, tile: HTMLElement) => void) {
+        const tile = document.createElement('canvas');
+        tile.width = 256;
+        tile.height = 256;
+        loadHeights(coords.z, coords.x, coords.y)
+          .then((heights) => {
+            const ctx = tile.getContext('2d');
+            if (ctx) ctx.putImageData(new ImageData(paintSlope(heights, tileCenterLat(coords.y, coords.z), coords.z), 256, 256), 0, 0);
+            done(null, tile);
+          })
+          .catch((e: Error) => done(e, tile));
+        return tile;
+      },
+    });
+    const layer = new (SlopeLayer as unknown as new (o: import('leaflet').GridLayerOptions) => import('leaflet').GridLayer)({ minZoom: SLOPE_MIN_ZOOM, maxNativeZoom: 12, maxZoom: 19, opacity: 1, zIndex: 3 });
+    layer.addTo(map);
+    slopeLayer.current = layer;
+    return () => {
+      layer.remove();
+      slopeLayer.current = null;
+    };
+  }, [layers.slope, ready]);
 
   const focusCell = useCallback((cell: PriorityCell) => {
     const map = mapRef.current;
@@ -747,6 +969,24 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
                 Acima do usual
               </p>
               <small>Sem ícone = dentro do usual. Os ícones aparecem ao aproximar.</small>
+              <small>
+                De perto, cada quadrado é um pixel de 375 m do VIIRS onde houve fogo. Clique nele para ver vento, terreno, chama
+                provável e acesso.
+              </small>
+              {layers.wind && (
+                <p className="hm-sym">
+                  <span className="hm-wind hm-wind--legend" dangerouslySetInnerHTML={{ __html: windArrowHtml({ windFromDeg: 180, windKmh: 15 } as Weather) }} />
+                  Para onde o vento vai, em km/h
+                </p>
+              )}
+              {layers.slope && (
+                <p className="hm-sym">
+                  {(['suave', 'forte', 'muito_forte'] as const).map((k) => (
+                    <i key={k} className="hm-swatch" style={{ background: `rgba(${SLOPE_COLOR[k].slice(0, 3).join(',')},0.8)` }} />
+                  ))}{' '}
+                  Inclinação 10–20%, 20–35%, acima de 35%
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -775,6 +1015,22 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         {basemap === 'latest' ? 'Vista limpa' : 'Imagem mais recente'}
       </button>
       {basemap === 'latest' && <p className="hm-imagedate">{latestImageLabel(imageDate)}</p>}
+
+      <div className="hm-layers" role="group" aria-label="Camadas para o combate">
+        {(
+          [
+            ['wind', 'Vento agora', 'Setas mostram para onde o vento empurra o fogo (Open-Meteo, GFS/NOAA)'],
+            ['roads', 'Estradas e rios', 'Estradas, rios e lugares do OpenStreetMap'],
+            ['slope', 'Inclinação', 'Inclinação do terreno pelo relevo SRTM da NASA; aparece de perto'],
+          ] as const
+        ).map(([id, label, title]) => (
+          <button key={id} type="button" aria-pressed={layers[id]} title={title} onClick={() => setLayers((l) => ({ ...l, [id]: !l[id] }))}>
+            {label}
+          </button>
+        ))}
+        {layers.wind && windInfo === 'error' && <span className="hm-layers__hint">Vento indisponível agora</span>}
+        {layers.slope && (view?.zoom ?? 0) < SLOPE_MIN_ZOOM && <span className="hm-layers__hint">Aproxime para ver a inclinação</span>}
+      </div>
 
       <div className="hm-zoom" role="toolbar" aria-label="Navegação do mapa">
         <button type="button" onClick={() => zoomBy(1)} aria-label="Aproximar" title="Aproximar">
