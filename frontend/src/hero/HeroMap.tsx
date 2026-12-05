@@ -57,7 +57,7 @@ interface View {
 
 const PAGE = 10;
 /** A partir deste zoom, na aba Fogo agora, cada detecção vira o seu pixel real de 375 m do VIIRS. */
-export const PIXEL_ZOOM = 9;
+export const PIXEL_ZOOM = 7;
 /** Meio lado do pixel nominal do VIIRS (375 m) em graus de latitude. */
 const HALF_PIXEL_LAT = 187.5 / 111_320;
 /** A inclinação só aparece de perto: de longe as imagens de relevo são grossas e achatam os morros. */
