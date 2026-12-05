@@ -33,7 +33,8 @@ export interface FireCardInput {
 
 export interface FrontSummary {
   pixels: number;
-  frpSum: number;
+  /** Potência somada (MW); null quando a API ainda não manda o FRP. */
+  frpSum: number | null;
   saturated: boolean;
   lengthKm: number;
   /** Primeira detecção da frente (UTC, ISO), quando é anterior à passagem mais recente. */
@@ -119,12 +120,14 @@ export function goesLine(g: GoesStatus | undefined, now: number): string | null 
 
 /** Potência somada de uma frente, com quantos pixels e a extensão. */
 export function frontPowerLines(f: FrontSummary): string[] {
+  const extent = `Extensão: cerca de ${num(Math.max(f.lengthKm, 0.4), 1)} km de ponta a ponta`;
+  if (f.frpSum === null) return [`${f.pixels} pixels com fogo`, extent];
   const mw = num(f.frpSum, f.frpSum < 10 ? 1 : 0);
   return [
     f.saturated
       ? `Potência total: mais de ${mw} MW em ${f.pixels} pixels (há pixel saturado: o sensor chegou ao limite)`
       : `Potência total: ${mw} MW em ${f.pixels} pixels`,
-    `Extensão: cerca de ${num(Math.max(f.lengthKm, 0.4), 1)} km de ponta a ponta`,
+    extent,
   ];
 }
 
@@ -144,7 +147,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
     ],
     note:
       (front
-        ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS) · contorno aproximado dos pixels com fogo, não o limite do que queimou`
+        ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS) · área estimada a partir dos pixels com fogo, não o limite do que queimou`
       : `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`) +
       ((front ? front.goes : p.goes) ? ' · Agora: GOES-19 (NOAA), a cada 10 min, pixel de ~2 km. Fogo pequeno pode não aparecer: não confirmado não quer dizer apagado' : ''),
   });

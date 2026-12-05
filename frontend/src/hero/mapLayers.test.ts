@@ -203,6 +203,10 @@ describe('card de uma frente de fogo', () => {
       'Potência total: mais de 240 MW em 12 pixels (há pixel saturado: o sensor chegou ao limite)',
     );
   });
+
+  it('sem FRP na resposta, a frente mostra quantos pixels e a extensão', () => {
+    expect(frontPowerLines({ ...front, frpSum: null })).toEqual(['12 pixels com fogo', 'Extensão: cerca de 3,2 km de ponta a ponta']);
+  });
 });
 
 describe('GOES-19: o fogo ainda está ativo?', () => {
