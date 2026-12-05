@@ -196,7 +196,7 @@ export const CalendarSvg = forwardRef<SVGSVGElement, CalendarSvgProps>(function 
       <g className="cal-decor" data-decor="axis" role={interactive ? 'row' : undefined}>
         {interactive && (
           <text className="cal-axis" x={grid.left - 8} y={grid.top - 8} textAnchor="end" role="columnheader">
-            Year
+            Ano
           </text>
         )}
         {MONTH_NAMES.map((name, i) => (
@@ -337,29 +337,29 @@ export const CalendarSvg = forwardRef<SVGSVGElement, CalendarSvgProps>(function 
         {switchPath && <path className="cal-switch" d={switchPath} data-decor="switch" />}
         {narrow && hasEstimated && sw && (
           <text className="cal-note" x={grid.left} y={gridBottom + 22}>
-            <tspan className="cal-note--strong">Above the line:</tspan> estimated from MODIS Aqua
+            <tspan className="cal-note--strong">Acima da linha:</tspan> estimado a partir do MODIS Aqua
           </text>
         )}
         {narrow && hasObserved && (
           <text className="cal-note" x={grid.left} y={gridBottom + (sw && hasEstimated ? 38 : 22)}>
-            <tspan className="cal-note--strong">{sw && hasEstimated ? `From ${MONTH_NAMES[sw.monthIndex]} ${sw.year}:` : 'Observed'}</tspan>
-            {sw && hasEstimated ? ' observed by VIIRS' : ' by VIIRS'}
+            <tspan className="cal-note--strong">{sw && hasEstimated ? `A partir de ${MONTH_NAMES[sw.monthIndex]} ${sw.year}:` : 'Observado'}</tspan>
+            {sw && hasEstimated ? ' observado pelo VIIRS' : ' pelo VIIRS'}
           </text>
         )}
         {!narrow && hasEstimated && sw && (
           <>
             <path className="cal-bracket" d={`M${noteX} ${grid.top} H${noteX + 6} V${rowY(grid, switchRow) + grid.cellHeight - 2} H${noteX}`} />
             <text className="cal-note cal-note--strong" x={noteX + 12} y={grid.top + 10}>
-              Estimated
+              Estimado
             </text>
             <text className="cal-note" x={noteX + 12} y={grid.top + 24}>
-              from MODIS Aqua,
+              do MODIS Aqua,
             </text>
             <text className="cal-note" x={noteX + 12} y={grid.top + 38}>
-              with uncertainty
+              com faixa de
             </text>
             <text className="cal-note" x={noteX + 12} y={grid.top + 52}>
-              range
+              incerteza
             </text>
           </>
         )}
@@ -370,14 +370,14 @@ export const CalendarSvg = forwardRef<SVGSVGElement, CalendarSvgProps>(function 
               d={`M${noteX} ${sw && hasEstimated ? rowY(grid, switchRow) + 2 : grid.top} H${noteX + 6} V${gridBottom} H${noteX}`}
             />
             <text className="cal-note cal-note--strong" x={noteX + 12} y={(sw && hasEstimated ? rowY(grid, switchRow) : grid.top) + 22}>
-              {sw && hasEstimated ? `${MONTH_NAMES[sw.monthIndex]} ${sw.year}` : 'Observed'}
+              {sw && hasEstimated ? `${MONTH_NAMES[sw.monthIndex]} ${sw.year}` : 'Observado'}
             </text>
             <text className="cal-note" x={noteX + 12} y={(sw && hasEstimated ? rowY(grid, switchRow) : grid.top) + 36}>
-              {sw && hasEstimated ? 'VIIRS observations' : 'by VIIRS'}
+              {sw && hasEstimated ? 'começam as' : 'pelo VIIRS'}
             </text>
             {sw && hasEstimated && (
               <text className="cal-note" x={noteX + 12} y={rowY(grid, switchRow) + 50}>
-                begin
+                observações do VIIRS
               </text>
             )}
           </>

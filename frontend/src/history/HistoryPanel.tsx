@@ -47,18 +47,18 @@ export function CalendarTable({ data, selectedKey, onSelectKey }: CalendarTableP
         <caption className="visually-hidden">Monthly detections, one row per month</caption>
         <thead>
           <tr>
-            <th scope="col">Month</th>
+            <th scope="col">Mês</th>
             <th scope="col" className="n">
-              Detections
+              Detecções
             </th>
-            <th scope="col">Source</th>
+            <th scope="col">Fonte</th>
             <th scope="col" className="n">
-              Uncertainty range
+              Faixa de incerteza
             </th>
             <th scope="col" className="n">
-              Days without data
+              Dias sem dados
             </th>
-            <th scope="col">Notes</th>
+            <th scope="col">Observações</th>
           </tr>
         </thead>
         <tbody>
@@ -102,23 +102,23 @@ function EmptyHistory({ result }: { result: ResultState }) {
   if (result.kind === 'no_coverage') {
     return (
       <div className="empty-state">
-        <h3>No record for this area</h3>
-        <p>The area is outside the current coverage, so there is no calendar to show. This is not a record of zero detections.</p>
+        <h3>Sem registro para esta área</h3>
+        <p>A área está fora da cobertura atual, então não há calendário para mostrar. Isso não é um registro de zero detecções.</p>
       </div>
     );
   }
   if (result.kind === 'error' || result.kind === 'rate_limited') {
     return (
       <div className="empty-state">
-        <h3>The record could not be loaded</h3>
+        <h3>Não foi possível carregar o histórico</h3>
         <p>{result.message}</p>
       </div>
     );
   }
   return (
     <div className="empty-state">
-      <h3>Loading the record…</h3>
-      <p>Monthly detections for this area will appear here.</p>
+      <h3>Carregando o histórico…</h3>
+      <p>As detecções mensais desta área vão aparecer aqui.</p>
     </div>
   );
 }
@@ -201,10 +201,10 @@ export function HistoryPanel({
       <section aria-labelledby="history-title">
         <div className="section-head">
           <div>
-            <h2 id="history-title">Fire calendar</h2>
+            <h2 id="history-title">Calendário do fogo</h2>
             <p>
-              Monthly detections on the VIIRS scale, {periodLabel}. One row per year, January to December.
-              {shown?.isDemo ? ' Demo data.' : ''}
+              Detecções mensais na escala do VIIRS, {periodLabel}. Uma linha por ano, de janeiro a dezembro.
+              {shown?.isDemo ? ' Dados de demonstração.' : ''}
             </p>
           </div>
         </div>
@@ -223,7 +223,7 @@ export function HistoryPanel({
                     months={data.months}
                     geometry={geometry}
                     interactive
-                    label={`Fire calendar, monthly detections, ${periodLabel}`}
+                    label={`Calendário do fogo, detecções mensais, ${periodLabel}`}
                     selectedKey={selectedKey}
                     focusKey={focusKey}
                     highlightMonthIndex={highlightMonthIndex}
@@ -245,17 +245,17 @@ export function HistoryPanel({
                           MODIS Aqua
                         </text>
                         <text className="cal-strip-sub" x={strip.left} y={strip.top - 14}>
-                          estimated
+                          estimado
                         </text>
                         <text className="cal-strip-label" x={switchBox.x + 10} y={strip.top - 30}>
                           VIIRS
                         </text>
                         <text className="cal-strip-sub" x={switchBox.x + 10} y={strip.top - 14}>
-                          observed
+                          observado
                         </text>
                         <line x1={switchBox.x} x2={switchBox.x} y1={strip.top - 40} y2={strip.top + strip.height + 10} stroke="var(--ink)" strokeWidth="1.5" />
                         <text className="cal-strip-sub" x={switchBox.x} y={strip.top + strip.height + 26} textAnchor="middle">
-                          Feb 2012
+                          Fev 2012
                         </text>
                       </>
                     )}
@@ -266,7 +266,7 @@ export function HistoryPanel({
                       {last ? monthLabel(last) : ''}
                     </text>
                     <text className="cal-strip-sub" x={strip.left} y={strip.top + strip.height + 48}>
-                      {total} months in one record
+                      {total} meses numa só série
                     </text>
                   </svg>
                 </div>

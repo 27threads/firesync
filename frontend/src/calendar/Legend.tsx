@@ -17,10 +17,10 @@ export function Legend({ extent, className = '' }: LegendProps) {
   const uid = useId().replace(/:/g, '');
   const stroke = '#15181b';
   return (
-    <div className={`legend ${className}`} aria-label="Calendar legend" role="group">
+    <div className={`legend ${className}`} aria-label="Legenda do calendário" role="group">
       {extent && (
         <div className="legend__ramp">
-          <span>Detections per month (log scale)</span>
+          <span>Detecções por mês (escala logarítmica)</span>
           <span className="legend__ramp-bar" style={{ background: `linear-gradient(90deg, ${RAMP})` }} aria-hidden="true" />
           <span className="legend__ticks">
             <span>{formatCount(extent[0])}</span>
@@ -46,7 +46,7 @@ export function Legend({ extent, className = '' }: LegendProps) {
           </defs>
           <rect width="16" height="12" fill={`url(#lg-nd-${uid})`} />
         </svg>
-        No satellite data
+        Sem dados de satélite
       </span>
       <span className="legend__item">
         <svg className="legend__swatch" viewBox="0 0 16 12" aria-hidden="true">
@@ -59,21 +59,21 @@ export function Legend({ extent, className = '' }: LegendProps) {
           <rect width="16" height="12" fill={interpolateCividis(0.45)} />
           <rect width="16" height="12" fill={`url(#lg-h-${uid})`} />
         </svg>
-        Estimated from MODIS
+        Estimado a partir do MODIS
       </span>
       <span className="legend__item">
         <svg className="legend__swatch" viewBox="0 0 16 12" aria-hidden="true">
           <rect width="16" height="12" fill={interpolateCividis(0.6)} />
           <rect x="1.25" y="1.25" width="13.5" height="9.5" fill="none" stroke={stroke} strokeWidth="1.5" strokeDasharray="3 2" />
         </svg>
-        Incomplete
+        Incompleto
       </span>
       <span className="legend__item">
         <svg className="legend__swatch" viewBox="0 0 16 12" aria-hidden="true">
           <rect width="16" height="12" fill={interpolateCividis(0.6)} />
           <circle cx="11.5" cy="4.5" r="2.4" fill={stroke} stroke="#fbfbfa" strokeWidth="1.2" />
         </svg>
-        Provisional
+        Provisório
       </span>
     </div>
   );

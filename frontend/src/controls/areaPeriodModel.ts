@@ -95,13 +95,13 @@ export function validatePointInput(latRaw: string, lonRaw: string, radiusRaw: st
   const radius = parseFiniteNumber(radiusRaw);
 
   if (lat === null || lat < -90 || lat > 90) {
-    errors.lat = 'Enter a latitude between -90 and 90.';
+    errors.lat = 'Digite uma latitude entre -90 e 90.';
   }
   if (lon === null || lon < -180 || lon > 180) {
-    errors.lon = 'Enter a longitude between -180 and 180.';
+    errors.lon = 'Digite uma longitude entre -180 e 180.';
   }
   if (radius === null || radius < 1 || radius > 200) {
-    errors.radius = 'Enter a radius between 1 and 200 km.';
+    errors.radius = 'Digite um raio entre 1 e 200 km.';
   }
 
   if (errors.lat || errors.lon || errors.radius) {
@@ -122,13 +122,13 @@ export function validatePeriod(startRaw: string, endRaw: string, lastMonth: stri
   const start = startRaw.trim();
   const end = endRaw.trim();
   if (!YEAR_MONTH_RE.test(start) || !YEAR_MONTH_RE.test(end)) {
-    return { ok: false, error: 'Use YYYY-MM format for start and end months.' };
+    return { ok: false, error: 'Use o formato AAAA-MM para o mês inicial e o final.' };
   }
   if (start < DEFAULT_START_MONTH || start > lastMonth || end < DEFAULT_START_MONTH || end > lastMonth) {
-    return { ok: false, error: `Period must be between ${DEFAULT_START_MONTH} and ${lastMonth}.` };
+    return { ok: false, error: `O período precisa estar entre ${DEFAULT_START_MONTH} e ${lastMonth}.` };
   }
   if (start > end) {
-    return { ok: false, error: 'Start month must not be after end month.' };
+    return { ok: false, error: 'O mês inicial não pode ser depois do mês final.' };
   }
   return { ok: true, value: { start, end } };
 }

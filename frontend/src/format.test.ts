@@ -2,16 +2,16 @@ import { formatCount, formatDayRange, formatShare, formatSignedPct, formatUpdate
 
 describe('formatCount', () => {
   it('rounds to whole detections with thousands separators', () => {
-    expect(formatCount(173392.9)).toBe('173,393');
+    expect(formatCount(173392.9)).toBe('173.393');
     expect(formatCount(61)).toBe('61');
   });
 });
 
 describe('formatWindowValue', () => {
   it('keeps one decimal for medians and quartiles of short windows', () => {
-    expect(formatWindowValue(39.5)).toBe('39.5');
+    expect(formatWindowValue(39.5)).toBe('39,5');
     expect(formatWindowValue(61)).toBe('61');
-    expect(formatWindowValue(1234.56)).toBe('1,234.6');
+    expect(formatWindowValue(1234.56)).toBe('1.234,6');
   });
 });
 
@@ -23,7 +23,7 @@ describe('formatSignedPct', () => {
   });
 
   it('says "n/a" when there is no percentage (typical median of zero)', () => {
-    expect(formatSignedPct(null)).toBe('n/a');
+    expect(formatSignedPct(null)).toBe('n/d');
   });
 });
 
@@ -46,10 +46,10 @@ describe('formatDayRange', () => {
   });
 
   it('names both months when the window crosses a month', () => {
-    expect(formatDayRange('2026-10-29', '2026-11-04')).toBe('29 Oct – 4 Nov 2026');
+    expect(formatDayRange('2026-10-29', '2026-11-04')).toBe('29 Out – 4 Nov 2026');
   });
 
   it('names both years when the window crosses a year', () => {
-    expect(formatDayRange('2025-12-29', '2026-01-04')).toBe('29 Dec 2025 – 4 Jan 2026');
+    expect(formatDayRange('2025-12-29', '2026-01-04')).toBe('29 Dez 2025 – 4 Jan 2026');
   });
 });

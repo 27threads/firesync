@@ -35,9 +35,9 @@ describe('rangeStripScale', () => {
 
 describe('sourceLabel', () => {
   it('names the origin of every kind of total', () => {
-    expect(sourceLabel('observed_viirs')).toBe('Observed (VIIRS)');
-    expect(sourceLabel('estimated_modis')).toBe('Estimated from MODIS');
-    expect(sourceLabel('mixed')).toBe('Mixed (MODIS + VIIRS)');
+    expect(sourceLabel('observed_viirs')).toBe('Observado (VIIRS)');
+    expect(sourceLabel('estimated_modis')).toBe('Estimado a partir do MODIS');
+    expect(sourceLabel('mixed')).toBe('Misto (MODIS + VIIRS)');
   });
 });
 
@@ -54,7 +54,7 @@ describe('buildRanking', () => {
   });
 
   it('shows the uncertainty range on estimated years and none on observed years', () => {
-    expect(rows.find((r) => r.year === 2010)?.rangeText).toBe('11,105–12,253');
+    expect(rows.find((r) => r.year === 2010)?.rangeText).toBe('11.105–12.253');
     expect(rows.find((r) => r.year === 2024)?.rangeText).toBeNull();
   });
 
@@ -66,11 +66,11 @@ describe('buildRanking', () => {
 
   it('describes each year in words for screen readers', () => {
     expect(rows.find((r) => r.year === 2010)?.label).toBe(
-      'Rank 2: 2010, 11,832 detections, estimated from MODIS, range 11,105 to 12,253',
+      'Posição 2: 2010, 11.832 detecções, estimado a partir do MODIS, faixa de 11.105 a 12.253',
     );
-    expect(rows.find((r) => r.year === 2012)?.label).toMatch(/^Rank 19: 2012, 5,636 detections, mixed \(MODIS \+ VIIRS\)/);
+    expect(rows.find((r) => r.year === 2012)?.label).toMatch(/^Posição 19: 2012, 5.636 detecções, misto \(MODIS \+ VIIRS\)/);
     expect(rows.find((r) => r.year === 2026)?.label).toBe(
-      'Not ranked: 2026, 5,313 detections so far, observed by VIIRS, incomplete year',
+      'Sem posição: 2026, 5.313 detecções até agora, observado pelo VIIRS, ano incompleto',
     );
   });
 
@@ -85,12 +85,12 @@ describe('buildSeasonality', () => {
 
   it('has the 12 months in calendar order with their names', () => {
     expect(model.months.map((m) => m.name)).toEqual([
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
     ]);
   });
 
   it('finds the month with the highest median', () => {
-    expect(model.peak).toMatchObject({ name: 'Sep', median: 2055.6 });
+    expect(model.peak).toMatchObject({ name: 'Set', median: 2055.6 });
   });
 
   it('uses the largest yearly maximum as the top of the scale', () => {

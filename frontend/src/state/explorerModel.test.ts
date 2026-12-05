@@ -37,8 +37,8 @@ describe('explorer result states', () => {
 
 describe('area description', () => {
   it('describes each kind of area in plain words', () => {
-    expect(describeArea({ type: 'point', lat: -3.1, lon: -60, radius_km: 25 })).toBe('25 km around -3.100, -60.000');
+    expect(describeArea({ type: 'point', lat: -3.1, lon: -60, radius_km: 25 })).toBe('25 km em volta de -3.100, -60.000');
     expect(describeArea({ type: 'region', region_id: 1 }, [{ region_id: 1, name: 'Amazônia', source: 'IBGE', bbox: [0, 0, 1, 1] }])).toBe('Amazônia');
-    expect(describeArea({ type: 'geojson', geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } })).toBe('Drawn area');
+    expect(describeArea({ type: 'geojson', geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } })).toBe('Área desenhada');
   });
 });

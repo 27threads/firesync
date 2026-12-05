@@ -4,20 +4,20 @@ import type { AssistantAction, AssistantMessage, AssistantResponse, AssistantSou
 import { downloadBlob } from '../export/ExportBar';
 
 export const SUGGESTED_QUESTIONS = [
-  'What was the worst month in the Pantanal in 2020?',
-  'Was 2024 above normal in the Cerrado?',
-  'How many hotspots in the Amazon in the last 7 days?',
-  'Where is it burning right now?',
-  'Give me a fire report for last year in the Amazon.',
+  'Qual foi o pior mês no Pantanal em 2020?',
+  '2024 ficou acima do normal no Cerrado?',
+  'Quantos focos na Amazônia nos últimos 7 dias?',
+  'Onde está queimando agora?',
+  'Faça um relatório do fogo do ano passado na Amazônia.',
 ];
 
 const MAX_ASSISTANT_CHARS = 4000; // same limit as the API for earlier answers sent back as history
 
 export function describeSource(source: AssistantSource): string {
-  const what = source.endpoint.includes('detections') ? `fire map, last ${source.hours ?? 24} h` : source.endpoint.includes('regions') ? 'region list' : 'calendar';
+  const what = source.endpoint.includes('detections') ? `mapa do fogo, últimas ${source.hours ?? 24} h` : source.endpoint.includes('regions') ? 'lista de regiões' : 'calendário';
   const where = source.region ? ` · ${source.region}` : '';
-  const when = source.start && source.end ? ` · ${source.start} to ${source.end}` : '';
-  return `NASA FIRMS via firesync ${what}${where}${when} · data version ${source.data_version}`;
+  const when = source.start && source.end ? ` · ${source.start} a ${source.end}` : '';
+  return `NASA FIRMS via firesync ${what}${where}${when} · versão dos dados ${source.data_version}`;
 }
 
 /** Bold spans in a line of the answer; the model writes light markdown and React escapes the rest. */
@@ -69,7 +69,7 @@ function failureText(error: unknown): string {
   if (error instanceof ApiClientError && (error.code === 'assistant_unavailable' || error.code === 'rate_limited')) {
     return error.message;
   }
-  return 'Assistant unavailable, use the map.';
+  return 'Assistente indisponível, use o mapa.';
 }
 
 /** A speech bubble with a small flame: the assistant talks about fire. */
@@ -162,7 +162,7 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
       const { blob, filename } = await fetchAuditPackage({ area: action.area, start: action.start, end: action.end });
       downloadBlob(blob, filename);
     } catch (error) {
-      setFailure(error instanceof ApiClientError ? error.message : 'Download failed.');
+      setFailure(error instanceof ApiClientError ? error.message : 'O download falhou.');
     } finally {
       setDownloading(false);
     }
@@ -171,9 +171,9 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
   if (!open) {
     if (hideBubble) return null;
     return (
-      <button ref={bubbleRef} type="button" className="assistant-bubble" aria-label="Ask about fire data" onClick={() => setOpen(true)}>
+      <button ref={bubbleRef} type="button" className="assistant-bubble" aria-label="Pergunte sobre os dados de fogo" onClick={() => setOpen(true)}>
         <ChatIcon />
-        <span className="assistant-bubble__label">Ask firesync</span>
+        <span className="assistant-bubble__label">Pergunte ao firesync</span>
       </button>
     );
   }
@@ -184,7 +184,7 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
       className="assistant-panel"
       role="dialog"
       aria-modal="true"
-      aria-label="Fire data assistant"
+      aria-label="Assistente de dados de fogo"
       onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false);
         trapFocus(event);
@@ -195,10 +195,10 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
           <ChatIcon />
         </span>
         <span className="assistant-panel__title">
-          <strong>Ask firesync</strong>
-          <small>Fire data from NASA, in plain words</small>
+          <strong>Pergunte ao firesync</strong>
+          <small>Dados de fogo da NASA, em palavras simples</small>
         </span>
-        <button type="button" className="assistant-panel__close" aria-label="Close assistant" onClick={() => setOpen(false)}>
+        <button type="button" className="assistant-panel__close" aria-label="Fechar o assistente" onClick={() => setOpen(false)}>
           ×
         </button>
       </header>
@@ -221,7 +221,7 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
               <div className="assistant-msg">
                 <AnswerText text={turn.reply.answer} />
                 {turn.reply.sources.length > 0 && (
-                  <ul className="assistant-msg__sources" aria-label="Sources">
+                  <ul className="assistant-msg__sources" aria-label="Fontes">
                     {turn.reply.sources.map((source) => (
                       <li key={describeSource(source)}>{describeSource(source)}</li>
                     ))}
@@ -242,10 +242,10 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
                     onClick={() => (action.type === 'show_calendar' ? onShowCalendar(action) : void download(action))}
                   >
                     {action.type === 'show_calendar'
-                      ? 'Show on calendar'
+                      ? 'Ver no calendário'
                       : downloading
-                        ? 'Preparing audit package…'
-                        : 'Download audit package'}
+                        ? 'Preparando o pacote de auditoria…'
+                        : 'Baixar pacote de auditoria'}
                     {action.label ? ` · ${action.label}` : ''}
                   </button>
                 ))}
@@ -253,13 +253,13 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
             )}
           </div>
         ))}
-        {busy && <p className="assistant-msg assistant-msg__note">Thinking…</p>}
+        {busy && <p className="assistant-msg assistant-msg__note">Pensando…</p>}
         {failure && (
           <p className="assistant-msg assistant-msg__note" role="alert">
             {failure}{' '}
             {failedQuestion && (
               <button type="button" className="chip" onClick={() => void send(failedQuestion)}>
-                Try again
+                Tentar de novo
               </button>
             )}
           </p>
@@ -278,8 +278,8 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
           value={draft}
           maxLength={1000}
           rows={2}
-          aria-label="Your question"
-          placeholder="What do you want to monitor?"
+          aria-label="Sua pergunta"
+          placeholder="O que você quer acompanhar?"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
@@ -288,13 +288,13 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
             }
           }}
         />
-        <button type="submit" className="assistant-panel__send" aria-label="Send" disabled={busy || !draft.trim()}>
+        <button type="submit" className="assistant-panel__send" aria-label="Enviar" disabled={busy || !draft.trim()}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h13M13 6l6 6-6 6" />
           </svg>
         </button>
       </form>
-      <p className="assistant-msg__note">Numbers from NASA FIRMS (MODIS + VIIRS), harmonized to the VIIRS scale.</p>
+      <p className="assistant-msg__note">Números do NASA FIRMS (MODIS + VIIRS), harmonizados na escala do VIIRS.</p>
     </section>
   );
 }

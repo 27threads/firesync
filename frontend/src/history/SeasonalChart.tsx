@@ -24,7 +24,7 @@ export function SeasonalChart({ seasonality, includesEstimatedYears, highlightMo
   if (!complete) {
     return (
       <section aria-labelledby="season-title">
-        <h3 id="season-title">Seasonal pattern</h3>
+        <h3 id="season-title">Padrão da estação</h3>
         <p className="notice">{NO_COMPLETE_YEAR}</p>
       </section>
     );
@@ -41,10 +41,10 @@ export function SeasonalChart({ seasonality, includesEstimatedYears, highlightMo
     <section aria-labelledby="season-title">
       <div className="section-head">
         <div>
-          <h3 id="season-title">Seasonal pattern</h3>
+          <h3 id="season-title">Padrão da estação</h3>
           <p>
-            Median detections per month{model.nYears ? ` across ${model.nYears} complete years` : ''}, with the lowest and highest
-            year. {includesEstimatedYears ? 'Includes years estimated from MODIS.' : ''}
+            Mediana de detecções por mês{model.nYears ? ` em ${model.nYears} anos completos` : ''}, com o menor e o maior
+            ano. {includesEstimatedYears ? 'Inclui anos estimados a partir do MODIS.' : ''}
           </p>
         </div>
       </div>
@@ -52,7 +52,7 @@ export function SeasonalChart({ seasonality, includesEstimatedYears, highlightMo
         className="chart"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Seasonal pattern. ${model.peak.name} has the highest median, ${formatCount(model.peak.median)} detections.`}
+        aria-label={`Padrão da estação. ${model.peak.name} tem a maior mediana, ${formatCount(model.peak.median)} detecções.`}
       >
         {ticks.map((t) => (
           <g key={t}>

@@ -7,9 +7,9 @@ const indicators = (example as unknown as CalendarResponse).indicators;
 describe('buildIndicators', () => {
   it('shows the total, the latest complete year against the typical year and the last 7 days', () => {
     expect(buildIndicators(indicators)).toEqual([
-      { id: 'total', label: 'Detections in this period', value: '173,393', detail: 'On the VIIRS scale' },
-      { id: 'year', label: '2025 vs. a typical year', value: '−41%', detail: '4,406 detections; typical year 7,460' },
-      { id: 'recent', label: 'Last 7 days vs. typical', value: '+54%', detail: 'Same dates, other years' },
+      { id: 'total', label: 'Detecções no período', value: '173.393', detail: 'Na escala do VIIRS' },
+      { id: 'year', label: '2025 comparado a um ano típico', value: '−41%', detail: '4.406 detecções; ano típico 7.460' },
+      { id: 'recent', label: 'Últimos 7 dias comparados ao típico', value: '+54%', detail: 'Mesmas datas, outros anos' },
     ]);
   });
 
@@ -25,8 +25,8 @@ describe('buildIndicators', () => {
       last_7_days_vs_typical_pct: null,
     };
     const [, year, recent] = buildIndicators(noReference);
-    expect(year.value).toBe('n/a');
-    expect(year.detail).toBe('10 detections; no reference years');
-    expect(recent.value).toBe('n/a');
+    expect(year.value).toBe('n/d');
+    expect(year.detail).toBe('10 detecções; sem anos de referência');
+    expect(recent.value).toBe('n/d');
   });
 });

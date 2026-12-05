@@ -5,13 +5,13 @@ import { place as coordinates, type HeroMode } from './heroMapModel';
 /** "Altamira, PA": what people in the field call the area. Without a known place, its coordinates. */
 export function placeName(place: Place | null | undefined, lat: number, lon: number): string {
   if (place?.municipality) return place.state ? `${place.municipality}, ${place.state}` : place.municipality;
-  return `Area near ${coordinates(lat, lon)}`;
+  return `Área perto de ${coordinates(lat, lon)}`;
 }
 
 /** Indigenous lands first, then conservation units: the agencies in charge of each are different. */
 export function protectedAreas(place: Place | null | undefined): string[] {
   if (!place) return [];
-  return [...place.indigenous_lands.map((name) => `Indigenous land: ${name}`), ...place.conservation_units.map((name) => `Conservation unit: ${name}`)];
+  return [...place.indigenous_lands.map((name) => `Terra indígena: ${name}`), ...place.conservation_units.map((name) => `Unidade de conservação: ${name}`)];
 }
 
 export interface AreaLink {

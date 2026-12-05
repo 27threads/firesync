@@ -14,9 +14,9 @@ const SPARK_H = 64;
 export function MonthPanel({ month, months }: MonthPanelProps) {
   if (!month) {
     return (
-      <aside className="month-detail" aria-label="Month detail">
-        <h3>Month detail</h3>
-        <p className="month-detail__empty">Select a month in the calendar, with a click, a tap or the arrow keys and Enter.</p>
+      <aside className="month-detail" aria-label="Detalhe do mês">
+        <h3>Detalhe do mês</h3>
+        <p className="month-detail__empty">Escolha um mês no calendário, com um clique, um toque ou as setas e Enter.</p>
       </aside>
     );
   }
@@ -27,35 +27,35 @@ export function MonthPanel({ month, months }: MonthPanelProps) {
   const barW = SPARK_W / Math.max(1, same.length);
 
   return (
-    <aside className="month-detail" aria-label="Month detail" aria-live="polite">
+    <aside className="month-detail" aria-label="Detalhe do mês" aria-live="polite">
       <h3>{d.title}</h3>
       <div className="month-detail__value">{d.value}</div>
       <dl>
-        <dt>Source</dt>
+        <dt>Fonte</dt>
         <dd>{d.source}</dd>
         {d.range && (
           <>
-            <dt>Range</dt>
-            <dd>{d.range.replace('Uncertainty range ', '')}</dd>
+            <dt>Faixa</dt>
+            <dd>{d.range.replace('Faixa de incerteza ', '')}</dd>
           </>
         )}
-        <dt>Audit</dt>
+        <dt>Auditoria</dt>
         <dd>{d.rawCount}</dd>
         {d.anomaly && (
           <>
-            <dt>Anomaly</dt>
+            <dt>Anomalia</dt>
             <dd>{d.anomaly}</dd>
           </>
         )}
         {d.flags.length > 0 && (
           <>
-            <dt>Notes</dt>
+            <dt>Observações</dt>
             <dd>{d.flags.join('. ')}</dd>
           </>
         )}
       </dl>
       <figure className="month-detail__spark" style={{ margin: 0 }}>
-        <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H + 14}`} role="img" aria-label={`${d.title.split(' ')[0]} in every year of the period, with ${d.title} highlighted`}>
+        <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H + 14}`} role="img" aria-label={`${d.title.split(' ')[0]} em todos os anos do período, com ${d.title} em destaque`}>
           {same.map((m, i) => {
             const h = (m.detections / max) * SPARK_H;
             const isSel = m.month === month.month;
@@ -78,7 +78,7 @@ export function MonthPanel({ month, months }: MonthPanelProps) {
           </text>
         </svg>
         <figcaption className="month-detail__empty" style={{ fontSize: 12 }}>
-          {d.title.split(' ')[0]} in every year, up to {formatCount(max)} detections. Lighter bars are estimated.
+          {d.title.split(' ')[0]} em todos os anos, até {formatCount(max)} detecções. As barras mais claras são estimadas.
         </figcaption>
       </figure>
     </aside>

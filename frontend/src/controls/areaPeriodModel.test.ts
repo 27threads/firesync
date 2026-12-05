@@ -128,22 +128,22 @@ describe('validatePointInput', () => {
     expect(validatePointInput('-90', '-180', '1').ok).toBe(true);
   });
 
-  it('rejects out-of-range or missing latitude, longitude, and radius with English messages', () => {
+  it('rejects out-of-range or missing latitude, longitude, and radius com mensagens em português', () => {
     const badLat = validatePointInput('91', '-60', '25');
     expect(badLat.ok).toBe(false);
-    if (!badLat.ok) expect(badLat.errors.lat).toMatch(/between -90 and 90/i);
+    if (!badLat.ok) expect(badLat.errors.lat).toMatch(/entre -90 e 90/i);
 
     const badLon = validatePointInput('-3', '-181', '25');
     expect(badLon.ok).toBe(false);
-    if (!badLon.ok) expect(badLon.errors.lon).toMatch(/between -180 and 180/i);
+    if (!badLon.ok) expect(badLon.errors.lon).toMatch(/entre -180 e 180/i);
 
     const badRadiusLow = validatePointInput('-3', '-60', '0');
     expect(badRadiusLow.ok).toBe(false);
-    if (!badRadiusLow.ok) expect(badRadiusLow.errors.radius).toMatch(/between 1 and 200/i);
+    if (!badRadiusLow.ok) expect(badRadiusLow.errors.radius).toMatch(/entre 1 e 200/i);
 
     const badRadiusHigh = validatePointInput('-3', '-60', '201');
     expect(badRadiusHigh.ok).toBe(false);
-    if (!badRadiusHigh.ok) expect(badRadiusHigh.errors.radius).toMatch(/between 1 and 200/i);
+    if (!badRadiusHigh.ok) expect(badRadiusHigh.errors.radius).toMatch(/entre 1 e 200/i);
 
     const emptyAll = validatePointInput('', ' ', '');
     expect(emptyAll.ok).toBe(false);
@@ -166,7 +166,7 @@ describe('validatePeriod', () => {
   it('rejects start after end', () => {
     const res = validatePeriod('2020-05', '2020-04', '2026-11');
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toMatch(/start.*after.*end|not be after/i);
+    if (!res.ok) expect(res.error).toMatch(/não pode ser depois/i);
   });
 
   it('rejects periods before 2003-01 or after last_month', () => {
@@ -182,7 +182,7 @@ describe('validatePeriod', () => {
   it('rejects malformed months', () => {
     const invalid = validatePeriod('2020-13', '2026-11', '2026-11');
     expect(invalid.ok).toBe(false);
-    if (!invalid.ok) expect(invalid.error).toMatch(/YYYY-MM/);
+    if (!invalid.ok) expect(invalid.error).toMatch(/AAAA-MM/);
   });
 });
 

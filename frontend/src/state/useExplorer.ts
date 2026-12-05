@@ -22,7 +22,7 @@ export type ApiStatus = 'checking' | 'online' | 'offline';
 
 const DEMO_SELECTION: Selection = {
   area: null,
-  label: 'Example area · Amazônia biome',
+  label: 'Área de exemplo · bioma Amazônia',
   isExample: true,
 };
 

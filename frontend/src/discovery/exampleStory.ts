@@ -15,9 +15,9 @@ export interface StoryStep {
 }
 
 const STATUS_PHRASES = {
-  above: 'Above the typical range',
-  within: 'Within the typical range',
-  below: 'Below the typical range',
+  above: 'Acima da faixa típica',
+  within: 'Dentro da faixa típica',
+  below: 'Abaixo da faixa típica',
 } as const;
 
 function recentStep(data: CalendarResponse): StoryStep {
@@ -25,11 +25,11 @@ function recentStep(data: CalendarResponse): StoryStep {
   const status = compareToTypical(w);
   return {
     id: 'recent',
-    question: 'Are the last 7 days unusual for this time of year?',
+    question: 'Os últimos 7 dias estão fora do comum para esta época?',
     answer:
-      `${STATUS_PHRASES[status]}: ${formatCount(w.detections)} detections from ${formatDayRange(w.start, w.end)}, ` +
-      `against a typical ${formatWindowValue(w.typical_p25)}–${formatWindowValue(w.typical_p75)} ` +
-      `for the same dates (P25–P75 of ${formatCount(w.n_windows)} windows across ${w.n_years} years).`,
+      `${STATUS_PHRASES[status]}: ${formatCount(w.detections)} detecções de ${formatDayRange(w.start, w.end)}, ` +
+      `contra uma faixa típica de ${formatWindowValue(w.typical_p25)}–${formatWindowValue(w.typical_p75)} ` +
+      `nas mesmas datas (P25–P75 de ${formatCount(w.n_windows)} janelas em ${w.n_years} anos).`,
   };
 }
 
@@ -40,10 +40,10 @@ function seasonStep(data: CalendarResponse): StoryStep | null {
   const name = MONTH_NAMES[peak.month_of_year - 1];
   return {
     id: 'season',
-    question: 'When does fire activity usually peak here?',
+    question: 'Em que mês o fogo costuma chegar ao pico aqui?',
     answer:
-      `${name} has the highest median: ${formatCount(peak.median)} detections, ` +
-      `between ${formatCount(peak.min)} and ${formatCount(peak.max)} across ${peak.n_years} complete years.`,
+      `${name} tem a maior mediana: ${formatCount(peak.median)} detecções, ` +
+      `entre ${formatCount(peak.min)} e ${formatCount(peak.max)} em ${peak.n_years} anos completos.`,
     monthIndex: peak.month_of_year - 1,
   };
 }
@@ -53,18 +53,18 @@ function rankingStep(data: CalendarResponse): StoryStep | null {
   if (!top) return null;
   const origin =
     top.source === 'observed_viirs'
-      ? 'observed by VIIRS'
+      ? 'observado pelo VIIRS'
       : top.source === 'mixed'
-        ? 'part estimated from MODIS, part observed by VIIRS'
-        : 'estimated from MODIS';
+        ? 'parte estimado a partir do MODIS, parte observado pelo VIIRS'
+        : 'estimado a partir do MODIS';
   const band =
     top.band_low !== null && top.band_high !== null
-      ? `, range ${formatCount(top.band_low)}–${formatCount(top.band_high)}`
+      ? `, faixa ${formatCount(top.band_low)}–${formatCount(top.band_high)}`
       : '';
   return {
     id: 'ranking',
-    question: 'Which year had the most detections?',
-    answer: `${top.year} ranks first among complete years: ${formatCount(top.detections)} detections, ${origin}${band}.`,
+    question: 'Qual ano teve mais detecções?',
+    answer: `${top.year} é o primeiro entre os anos completos: ${formatCount(top.detections)} detecções, ${origin}${band}.`,
     year: top.year,
   };
 }

@@ -116,7 +116,7 @@ describe('API client', () => {
       status: 429,
       code: 'rate_limited',
       retryAfter: 30,
-      message: expect.stringMatching(/30 seconds/i),
+      message: expect.stringMatching(/30 segundos/i),
     });
   });
 
@@ -205,7 +205,7 @@ describe('API client', () => {
       status: 429,
       code: 'rate_limited',
       retryAfter: 45,
-      message: expect.stringMatching(/45 seconds/i),
+      message: expect.stringMatching(/45 segundos/i),
     });
   });
 

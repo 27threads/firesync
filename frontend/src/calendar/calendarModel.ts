@@ -1,6 +1,6 @@
 import type { CalendarMonth } from '../api/types';
 
-export const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 export type CellState = 'value' | 'zero' | 'no_data' | 'not_requested';
 
@@ -33,7 +33,7 @@ export interface CalendarModel {
   positiveExtent: [number, number] | null;
 }
 
-const countFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const countFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 function daysInMonth(year: number, monthIndex: number): number {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
@@ -56,21 +56,21 @@ function stateOf(month: CalendarMonth, position: MonthPosition): CellState {
 
 function describe(month: CalendarMonth, position: MonthPosition, state: CellState): string {
   const name = `${MONTH_NAMES[position.monthIndex]} ${position.year}`;
-  if (state === 'no_data') return `${name}: no satellite data`;
+  if (state === 'no_data') return `${name}: sem dados de satélite`;
 
-  const parts = [`${countFormat.format(month.detections)} detections`];
+  const parts = [`${countFormat.format(month.detections)} detecções`];
   if (month.source === 'estimated_modis') {
     const range =
       month.band_low !== null && month.band_high !== null
-        ? ` (range ${countFormat.format(month.band_low)} to ${countFormat.format(month.band_high)})`
+        ? ` (faixa de ${countFormat.format(month.band_low)} a ${countFormat.format(month.band_high)})`
         : '';
-    parts.push(`estimated from MODIS${range}`);
+    parts.push(`estimado a partir do MODIS${range}`);
   } else {
-    parts.push('observed by VIIRS');
+    parts.push('observado pelo VIIRS');
   }
-  if (month.missing_days > 0) parts.push(`${month.missing_days} days without satellite data`);
-  if (month.incomplete) parts.push('incomplete month');
-  if (month.provisional) parts.push('provisional (near real-time data)');
+  if (month.missing_days > 0) parts.push(`${month.missing_days} dias sem dados de satélite`);
+  if (month.incomplete) parts.push('mês incompleto');
+  if (month.provisional) parts.push('provisório (dados em tempo quase real)');
   return `${name}: ${parts.join(', ')}`;
 }
 
@@ -84,7 +84,7 @@ function emptyCell(year: number, monthIndex: number): CalendarCell {
     estimated: false,
     incomplete: false,
     provisional: false,
-    label: `${MONTH_NAMES[monthIndex]} ${year}: outside the selected period`,
+    label: `${MONTH_NAMES[monthIndex]} ${year}: fora do período escolhido`,
     month: null,
   };
 }

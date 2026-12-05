@@ -39,7 +39,7 @@ export function App() {
   const months = shownData?.months ?? [];
   const periodLabel = months.length ? `${monthLabel(months[0].month)} – ${monthLabel(months[months.length - 1].month)}` : `${ex.period.start} – ${ex.period.end}`;
   const showingDemoForOtherArea = ex.result.kind === 'api_unavailable' && !ex.selection.isExample;
-  const areaLabel = ex.shown?.isDemo ? 'Example area, Amazônia biome (demo data)' : ex.selection.label;
+  const areaLabel = ex.shown?.isDemo ? 'Área de exemplo, bioma Amazônia (dados de demonstração)' : ex.selection.label;
 
   const openExample = useCallback(
     (monthKey: string | null) => {
@@ -68,27 +68,27 @@ export function App() {
   // Mesma condição do resumo: sem erro e sem área fora da cobertura.
   const hasAnswer = ['ready', 'demo', 'api_unavailable', 'loading'].includes(ex.result.kind);
 
-  let statusChip = <span className="chip chip--live">NASA FIRMS data</span>;
-  if (ex.result.kind === 'loading') statusChip = <span className="chip chip--muted">Loading…</span>;
-  else if (showingDemoForOtherArea) statusChip = <span className="chip chip--demo">Demo data, not this area</span>;
-  else if (ex.shown?.isDemo) statusChip = <span className="chip chip--demo">Demo data</span>;
-  else if (ex.result.kind === 'no_coverage') statusChip = <span className="chip chip--muted">Outside coverage</span>;
-  else if (ex.result.kind === 'error' || ex.result.kind === 'rate_limited') statusChip = <span className="chip chip--muted">Not loaded</span>;
+  let statusChip = <span className="chip chip--live">Dados do NASA FIRMS</span>;
+  if (ex.result.kind === 'loading') statusChip = <span className="chip chip--muted">Carregando…</span>;
+  else if (showingDemoForOtherArea) statusChip = <span className="chip chip--demo">Dados de demonstração, não desta área</span>;
+  else if (ex.shown?.isDemo) statusChip = <span className="chip chip--demo">Dados de demonstração</span>;
+  else if (ex.result.kind === 'no_coverage') statusChip = <span className="chip chip--muted">Fora da cobertura</span>;
+  else if (ex.result.kind === 'error' || ex.result.kind === 'rate_limited') statusChip = <span className="chip chip--muted">Não carregado</span>;
 
   return (
     <>
     <div className="workspace">
       <div className="selection-bar">
           <h2 id="explore-title" className="selection-bar__title">
-            Explore an area
+            Explore uma área
           </h2>
           <dl className="selection-bar__fields">
             <div>
-              <dt>Area</dt>
+              <dt>Área</dt>
               <dd>{ex.selection.label}</dd>
             </div>
             <div>
-              <dt>Period</dt>
+              <dt>Período</dt>
               <dd>{periodLabel}</dd>
             </div>
           </dl>
@@ -97,7 +97,7 @@ export function App() {
 
         {showingDemoForOtherArea && (
           <p className="dark-notice" role="status">
-            <strong>API unavailable.</strong> Your area is outlined on the map at the top, but the figures below belong to the demo example.
+            <strong>API indisponível.</strong> A sua área está marcada no mapa do topo, mas os números abaixo são do exemplo de demonstração.
           </p>
         )}
 
