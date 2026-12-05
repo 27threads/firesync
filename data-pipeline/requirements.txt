@@ -6,3 +6,5 @@ h3>=4.0
 psycopg[binary]>=3.2
 shapely>=2.0
 scikit-learn>=1.5
+h5py>=3.10
+pyproj>=3.6

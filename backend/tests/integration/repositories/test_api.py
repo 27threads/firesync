@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 import io
 import json
 from zipfile import ZipFile
@@ -381,7 +381,20 @@ def test_pixels_use_every_viirs_satellite_and_keep_the_newest_pass(api_database,
         conn.execute("""INSERT INTO focos(sensor,satelite,lat,lon,datahora_utc,confianca,frp,periodo,tipo,qualidade,arquivo_origem,h3)
             VALUES ('VIIRS','N21',-3,-60.0005,'2026-11-14T12:50Z','nominal',40,'D',0,'NRT','fixture.csv',%s),
                    ('VIIRS','N21',-3.5,-60.5,'2026-11-14T12:50Z','nominal',7,'D',0,'NRT','fixture.csv',%s)""", (cell, cell))
+        # GOES-19 still sees the 40 MW fire 10 minutes ago; it never looked at the other one.
+        conn.execute("""INSERT INTO validacao_goes (foco_id, ultima_leitura_utc, ultimo_fogo_utc, ultimo_fogo_mw,
+            ultimo_limpo_utc) SELECT id, %s, %s, 55.5, NULL FROM focos WHERE frp = 40""",
+                     (NOW - timedelta(minutes=10), NOW - timedelta(minutes=10)))
     with PostgresApiRepository(pool, alert_rules).read() as reader:
         rows = reader.map_rows(MapQuery.parse('-61,-4,-59,-2', '24', '9'), NOW)
     assert sorted((p['satellite'], p['frp']) for p in rows['points']) == [('N21', 7), ('N21', 40)]
     assert rows['total'] == 3      # the count stays on NOAA-20
+    goes = {p['frp']: p['goes'] for p in rows['points']}
+    assert goes[40] == {'status': 'active', 'checked_utc': '2026-11-14T14:50:00Z',
+                        'last_fire_utc': '2026-11-14T14:50:00Z', 'last_fire_mw': 55.5}
+    assert goes[7]['status'] == 'no_reading'
+    with pool.connection() as conn:
+        conn.execute('DROP TABLE validacao_goes')     # migration 007 not applied yet: the map works without GOES
+    with PostgresApiRepository(pool, alert_rules).read() as reader:
+        rows = reader.map_rows(MapQuery.parse('-61,-4,-59,-2', '24', '9'), NOW)
+    assert {p['goes']['status'] for p in rows['points']} == {'no_reading'}

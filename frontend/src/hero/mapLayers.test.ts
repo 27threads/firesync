@@ -1,5 +1,5 @@
 import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
-import { buildFireCard, distanceText, frontPowerLines, powerLine } from './fireCard';
+import { buildFireCard, distanceText, frontGoes, frontPowerLines, goesLine, powerLine } from './fireCard';
 import { frpColor } from './heroMapModel';
 import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
 import { arrowLength, arrowShape, compass, compassWord, downwindDeg, interpolateWind, parseWeather, weatherUrl, windGrid, type Weather } from './weather';
@@ -202,5 +202,41 @@ describe('card de uma frente de fogo', () => {
     expect(frontPowerLines({ ...front, saturated: true })[0]).toBe(
       'Potência total: mais de 240 MW em 12 pixels (há pixel saturado: o sensor chegou ao limite)',
     );
+  });
+});
+
+describe('GOES-19: o fogo ainda está ativo?', () => {
+  const now = Date.parse('2026-12-05T18:30:00Z');
+  const g = (status: 'active' | 'not_seen' | 'cloud' | 'no_reading', fire: string | null = null, mw: number | null = null) => ({
+    status,
+    checked_utc: '2026-12-05T18:20:00Z',
+    last_fire_utc: fire,
+    last_fire_mw: mw,
+  });
+
+  it('diz se está ativo, não confirmado, sem visão ou sem leitura', () => {
+    expect(goesLine(g('active', '2026-12-05T18:20:00Z', 55.5), now)).toBe('Ainda ativo: o GOES-19 viu fogo aqui há 10 min (~56 MW no pixel de 2 km)');
+    expect(goesLine(g('active', '2026-12-05T18:20:00Z'), now)).toBe('Ainda ativo: o GOES-19 viu fogo aqui há 10 min');
+    expect(goesLine(g('not_seen', '2026-12-05T15:30:00Z'), now)).toBe(
+      'Não confirmado agora: o GOES-19 não vê fogo aqui com céu limpo (última vez com fogo: há 3 h)',
+    );
+    expect(goesLine(g('not_seen'), now)).toBe('Não confirmado agora: o GOES-19 não vê fogo aqui com céu limpo');
+    expect(goesLine(g('cloud'), now)).toBe('Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)');
+    expect(goesLine(g('no_reading'), now)).toBe('Agora: sem leitura recente do GOES-19 neste lugar');
+    expect(goesLine(undefined, now)).toBeNull();
+  });
+
+  it('numa frente, basta um pixel ativo; fica o fogo mais recente e a maior potência', () => {
+    const front = frontGoes([g('not_seen', '2026-12-05T12:00:00Z'), g('active', '2026-12-05T18:00:00Z', 20), g('active', '2026-12-05T18:20:00Z', 9), undefined]);
+    expect(front).toEqual({ status: 'active', checked_utc: '2026-12-05T18:20:00Z', last_fire_utc: '2026-12-05T18:20:00Z', last_fire_mw: 20 });
+    expect(frontGoes([g('cloud'), g('not_seen', '2026-12-05T12:00:00Z')])!.status).toBe('not_seen');
+    expect(frontGoes([undefined])).toBeUndefined();
+  });
+
+  it('entra no card logo abaixo da hora da detecção, com o aviso do pixel de 2 km', () => {
+    const point = { satellite: 'N21', acquired_utc: '2026-12-05T16:30:00Z', confidence: 'nominal', intensity: 'medium', daynight: 'D', frp: 12, goes: g('cloud') } as const;
+    const card = buildFireCard({ point, lat: -9, lon: -45, now });
+    expect(card.sections[0]!.lines[1]).toBe('Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)');
+    expect(card.sections[0]!.note).toContain('não confirmado não quer dizer apagado');
   });
 });

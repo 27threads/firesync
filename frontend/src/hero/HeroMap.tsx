@@ -40,7 +40,7 @@ import {
 } from './heroMapModel';
 import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
-import { buildFireCard, type CellContext, type FireCard, type FireCardInput, type FrontSummary } from './fireCard';
+import { buildFireCard, frontGoes, type CellContext, type FireCard, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
@@ -447,6 +447,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
           lengthKm: full.lengthKm,
           earliestUtc: full.earliest < full.latest ? new Date(full.earliest).toISOString() : undefined,
           satellites: full.satellites,
+          goes: frontGoes(full.members.map((i) => shown[i]!.properties.goes)),
         };
         const open = () => openPixel(lead, summary);
         const pts = full.hull.map((ll) => map.latLngToContainerPoint(ll));

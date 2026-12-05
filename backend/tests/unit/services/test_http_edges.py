@@ -46,6 +46,19 @@ def test_get_conditional_requests_map_cache_and_forced_modes():
         assert client.get('/api/v1/detections/recent?bbox=-61,-4,-59,-2&zoom=9&mode=hexagons').json()['mode'] == 'hexagons'
 
 
+def test_new_goes_scan_changes_the_etag_of_the_pixels():
+    """O status do GOES muda a cada 10 min sem mudar os dados do pipeline: um 304 mostraria o status velho."""
+    repository = FakeApiRepository()
+    with TestClient(create_app(repository=repository, clock=lambda: NOW)) as client:
+        url = '/api/v1/detections/recent?bbox=-61,-4,-59,-2&zoom=9&mode=points'
+        first = client.get(url)
+        assert first.json()['goes_checked_utc'] == '2026-11-14T11:50:00Z'
+        repository.goes_checked = '2026-11-14T12:00:00Z'
+        second = client.get(url, headers={'If-None-Match': first.headers['etag']})
+        assert second.status_code == 200
+        assert second.json()['features'][0]['properties']['goes']['checked_utc'] == '2026-11-14T12:00:00Z'
+
+
 def test_point_bodies_are_not_cached_but_hexagons_are():
     """Audit 16/11: up to 50,000 points per body (~50 MB) times 128 cache entries could exhaust the API's memory."""
     repo = FakeApiRepository()

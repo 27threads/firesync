@@ -254,6 +254,16 @@ export interface RecentPointProperties {
   daynight: 'D' | 'N';
   /** Potência do fogo medida pelo satélite (MW). No pixel saturado (`confidence` high), a real é maior. */
   frp: number;
+  /** Se o GOES-19 ainda vê fogo aqui (varredura a cada 10 min, pixel de ~2 km). Ausente em API anterior. */
+  goes?: GoesStatus;
+}
+
+export interface GoesStatus {
+  /** active: fogo na última hora · not_seen: céu limpo sem fogo · cloud: só nuvem · no_reading: sem leitura recente. */
+  status: 'active' | 'not_seen' | 'cloud' | 'no_reading';
+  checked_utc: string | null;
+  last_fire_utc: string | null;
+  last_fire_mw: number | null;
 }
 
 export interface RecentPointFeature {

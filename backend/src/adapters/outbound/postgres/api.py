@@ -16,9 +16,14 @@ from backend.domain.models.month import SATELLITE_SWITCHES, Month
 from backend.domain.intensity import intensity_class
 from backend.domain.calculations.cell_alerts import cell_alerts, history_ranges
 from backend.domain.calculations.map_features import ALERT_RESOLUTION
+from backend.domain.calculations.goes_status import goes_status
 from backend.domain.calculations.latest_pixels import latest_pixels
 
 POINT_LIMIT = 50_000
+# What GOES-19 saw at each recent VIIRS pixel (in the order of goes_status): last scan, last fire, its MW, last clear sky,
+# last cloud.
+GOES_COLUMNS = ('v.ultima_leitura_utc', 'v.ultimo_fogo_utc', 'v.ultimo_fogo_mw', 'v.ultimo_limpo_utc',
+                'v.ultima_nuvem_utc')
 DATABASE_RESOLUTION = 6
 # Above this many resolution 4 cells with recent fire in view, the map skips alert levels instead of slowing down.
 # The worst 7-day week of 2012-2024 had 3,069 cells with fire in Brazil (P95 2,770, median 1,378).
@@ -181,7 +186,7 @@ class PostgresApiReader(PostgresHistoryRepository):
         total = sum(row['detections'] for row in grouped)
         points = None
         if query.points and total <= POINT_LIMIT:
-            points = self._latest_pixels(any_viirs, params)
+            points = self._latest_pixels(any_viirs, params, now)
             for row in points or ():
                 row['acquired_utc'] = utc_text(row['acquired_utc'])
                 row['intensity'] = intensity_class(row['frp'], 'VIIRS', row['confidence'], self.repository.rules['intensity'])
@@ -193,13 +198,23 @@ class PostgresApiReader(PostgresHistoryRepository):
         return {'total': total, 'hexagons': grouped, 'points': points, 'expires_at': expires_at,
                 **self._cell_history(grouped, now), 'risk': risk, 'places': self._places(grouped, risk)}
 
-    def _latest_pixels(self, where, params):
+    def _latest_pixels(self, where, params, now):
         """Where it is burning now: every VIIRS satellite, the latest pass over each spot, or None above POINT_LIMIT.
-        Counts (hexagons, alert level, total) keep the single satellite of the harmonized series."""
-        self.cursor.execute(f"SELECT {DETECTION_COLUMNS} FROM focos WHERE {where} LIMIT %s", (*params, 3 * POINT_LIMIT + 1))
+        Counts (hexagons, alert level, total) keep the single satellite of the harmonized series. Each pixel carries
+        whether GOES-19 still sees fire there (`validacao_goes`, written by data-pipeline/job_goes.py)."""
+        self.cursor.execute("SELECT to_regclass('validacao_goes') IS NOT NULL AS present")
+        present = self.cursor.fetchone()['present']        # False until migration 007 is applied: no GOES status
+        columns = GOES_COLUMNS if present else ('NULL::timestamptz', 'NULL::timestamptz', 'NULL::real',
+                                                'NULL::timestamptz', 'NULL::timestamptz')
+        join = 'LEFT JOIN validacao_goes v ON v.foco_id = focos.id' if present else ''
+        goes = ', '.join(f'{column} AS goes_{i}' for i, column in enumerate(columns))
+        self.cursor.execute(f"SELECT {DETECTION_COLUMNS}, {goes} FROM focos {join} WHERE {where} LIMIT %s",
+                            (*params, 3 * POINT_LIMIT + 1))
         rows = self.cursor.fetchall()
         if len(rows) > 3 * POINT_LIMIT:
             return None
+        for row in rows:
+            row['goes'] = goes_status(*(row.pop(f'goes_{i}') for i in range(len(GOES_COLUMNS))), now)
         rows = latest_pixels(rows)
         return None if len(rows) > POINT_LIMIT else rows
 

@@ -25,6 +25,7 @@ class FakeApiRepository:
         self.places = {}  # nome do lugar por célula res 4 (lugares_celula), já no contrato em inglês
         self.cell_daily = {}  # contagens diárias por célula res 4, para o nível de urgência do mapa
         self.failure = None
+        self.goes_checked = '2026-11-14T11:50:00Z'  # última varredura do GOES lida (validacao_goes)
 
     @contextmanager
     def read(self):
@@ -64,6 +65,8 @@ class FakeApiRepository:
                               'n_low': 0, 'n_medium': 0, 'n_high': self.map_count, 'frp_sum': 31.5}],
                 'points': [{'satellite': 'N20', 'longitude': -60, 'latitude': -3,
                             'acquired_utc': '2026-11-14T12:00:00Z', 'confidence': 'high',
-                            'intensity': 'high', 'daynight': 'D', 'frp': 31.5}] if self.map_count <= 50_000 else None,
+                            'intensity': 'high', 'daynight': 'D', 'frp': 31.5,
+                            'goes': {'status': 'active', 'checked_utc': self.goes_checked,
+                                     'last_fire_utc': '2026-11-14T11:50:00Z', 'last_fire_mw': 18.2}}] if self.map_count <= 50_000 else None,
                 'data_through': date(2026, 11, 14), 'coverage_start': date(2012, 2, 1),
                 'cell_daily': self.cell_daily, 'risk': self.risk, 'places': self.places}
