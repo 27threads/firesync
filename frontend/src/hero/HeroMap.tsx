@@ -64,6 +64,8 @@ interface View {
 const PAGE = 10;
 /** A partir deste zoom, na aba Fogo agora, cada detecção vira o seu pixel real de 375 m do VIIRS. */
 export const PIXEL_ZOOM = 7;
+/** Raio da área estimada em volta de cada pixel (m): funde vizinhos a 375 m e 530 m (diagonal), não toca frentes a 600 m. */
+const AREA_RADIUS_M = 280;
 /** Meio lado do pixel nominal do VIIRS (375 m) em graus de latitude. */
 const HALF_PIXEL_LAT = 187.5 / 111_320;
 /** A inclinação só aparece de perto: de longe as imagens de relevo são grossas e achatam os morros. */
@@ -209,6 +211,10 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       );
       hexLayer.current = L.layerGroup().addTo(map);
       shapeLayer.current = L.layerGroup().addTo(map);
+      // Áreas estimadas dos incêndios: desenhadas opacas e com a transparência no painel, para a união não ter emendas.
+      const areas = map.createPane('hm-fire-areas');
+      areas.style.zIndex = '405';
+      areas.style.opacity = '0.72';
       const windPane = map.createPane('hm-wind');
       windPane.style.zIndex = '460';
       windPane.style.pointerEvents = 'none';
@@ -415,79 +421,91 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         const ring = (f.geometry.coordinates[0] ?? []).map(([lng, lat]) => [lat!, lng!] as [number, number]);
         L.polygon(ring, { color: level === 'critical' ? '#c62828' : '#ef6c1a', weight: 2, dashArray: '6 4', fill: false, interactive: false }).addTo(layer);
       }
-      // Frentes de fogo: pixels vizinhos viram um incêndio, com contorno e cor pela potência somada. Sem FRP na resposta
-      // (API anterior), cada pixel fica sozinho, como antes.
+      // Frentes de fogo: pixels vizinhos viram um incêndio. Cada frente é uma área estimada arredondada que segue os
+      // pixels (não um contorno convexo).
       const shown = data.features.filter((f) => filters.intensities.includes(f.properties.intensity));
       const withPower = shown.every((f) => typeof f.properties.frp === 'number');
       const pixels: FirePixel[] = shown.map((f) => ({
         lat: f.geometry.coordinates[1],
         lon: f.geometry.coordinates[0],
-        frp: f.properties.frp,
+        frp: typeof f.properties.frp === 'number' ? f.properties.frp : 0,
         saturated: isSaturated(f.properties),
         time: Date.parse(f.properties.acquired_utc),
         satellite: f.properties.satellite,
       }));
-      const fronts = withPower ? groupFronts(pixels) : shown.map((_, i) => ({ members: [i] }) as Pick<FireFront, 'members'>);
+      const fronts = groupFronts(pixels);
       const openPixel = (f: RecentPointFeature, front?: FrontSummary) => {
         const [lng, lat] = f.geometry.coordinates;
         const cell = cellAt(cells, lat, lng);
         const card = openAt([lat, lng], cardHtml(buildFireCard({ point: f.properties, lat, lon: lng, cell, front })), 340);
         void enrichCard(card, f, cell, front);
       };
-      // As frentes mais fracas primeiro: as mais potentes ficam por cima.
-      for (const front of [...fronts].reverse()) {
-        if (front.members.length < 2) continue;
-        const full = front as FireFront;
-        const color = powerColor(full.members.reduce((s, i) => s + effectiveMw(shown[i]!.properties), 0));
-        const lead = shown[full.lead]!;
-        const summary: FrontSummary = {
-          pixels: full.members.length,
-          frpSum: full.frpSum,
-          saturated: full.saturated,
-          lengthKm: full.lengthKm,
-          earliestUtc: full.earliest < full.latest ? new Date(full.earliest).toISOString() : undefined,
-          satellites: full.satellites,
-          goes: frontGoes(full.members.map((i) => shown[i]!.properties.goes)),
-        };
-        const open = () => openPixel(lead, summary);
-        const pts = full.hull.map((ll) => map.latLngToContainerPoint(ll));
+      const summaryOf = (front: FireFront): FrontSummary | undefined =>
+        front.members.length < 2
+          ? undefined
+          : {
+              pixels: front.members.length,
+              frpSum: withPower ? front.frpSum : null,
+              saturated: front.saturated,
+              lengthKm: front.lengthKm,
+              earliestUtc: front.earliest < front.latest ? new Date(front.earliest).toISOString() : undefined,
+              satellites: front.satellites,
+              goes: frontGoes(front.members.map((i) => shown[i]!.properties.goes)),
+            };
+      // A área é a união de círculos de AREA_RADIUS_M em volta de cada pixel: vizinhos (375 m) se fundem, e frentes
+      // separadas (mais de 600 m) nunca se tocam. Desenhada em duas passadas num painel opaco (borda, depois o miolo)
+      // e com a transparência no painel inteiro, a união não mostra emendas.
+      const zoom = map.getZoom();
+      const metresPerPx = (lat: number) => (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** (zoom + 8);
+      const plans = fronts.map((front) => {
+        const pts = front.hull.map((ll) => map.latLngToContainerPoint(ll));
         const span = Math.max(Math.max(...pts.map((q) => q.x)) - Math.min(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y)) - Math.min(...pts.map((q) => q.y)));
-        if (span < 14) {
-          // De longe a frente cabe em poucos pixels de tela: um marcador maior que o de um pixel só.
-          const lat = full.hull.reduce((s, ll) => s + ll[0], 0) / full.hull.length;
-          const lng = full.hull.reduce((s, ll) => s + ll[1], 0) / full.hull.length;
-          L.circleMarker([lat, lng], { radius: 9, color: '#ffffff', weight: 2.5, fillColor: color, fillOpacity: 0.95 }).on('click', open).addTo(layer);
-        } else {
-          L.polygon(full.hull, { color, weight: 2.5, fillColor: color, fillOpacity: 0.35 }).on('click', open).addTo(layer);
-        }
-      }
-      // Os pixels, cada um com a própria potência. Dentro de uma frente, só ficam clicáveis quando dá para acertar um.
-      for (const front of fronts) {
-        const alone = front.members.length < 2;
-        for (const i of front.members) {
-          const f = shown[i]!;
-          const [lng, lat] = f.geometry.coordinates;
-          const k = f.properties.intensity;
-          const dLat = HALF_PIXEL_LAT;
-          const dLng = HALF_PIXEL_LAT / Math.cos((lat * Math.PI) / 180);
-          const fill = frpColor(f.properties);
-          const bounds: [[number, number], [number, number]] = [
-            [lat - dLat, lng - dLng],
-            [lat + dLat, lng + dLng],
-          ];
-          const a = map.latLngToContainerPoint(bounds[0]);
-          const b = map.latLngToContainerPoint(bounds[1]);
-          const small = Math.abs(b.x - a.x) < 12;
-          const square = L.rectangle(bounds, { color: '#ffffff', weight: small && !alone ? 0.6 : 1.5, fillColor: fill, fillOpacity: 0.9, interactive: alone || !small });
-          if (alone || !small) square.on('click', () => openPixel(f));
-          square.addTo(layer);
-          // O pixel de 375 m tem poucos pixels de tela até o zoom 12: um ponto no centro o deixa visível e clicável.
-          if (alone && small) {
-            L.circleMarker([lat, lng], { radius: k === 'high' ? 7 : k === 'medium' ? 6 : 5, color: '#ffffff', weight: 2, fillColor: fill, fillOpacity: 0.95 })
-              .on('click', () => openPixel(f))
+        const power = front.members.reduce((s, i) => s + effectiveMw(shown[i]!.properties), 0);
+        const lead = shown[front.lead]!;
+        const summary = summaryOf(front);
+        return { front, span, color: powerColor(power), lead, summary, open: () => openPixel(lead, summary) };
+      });
+      const areaRenderer = L.canvas({ pane: 'hm-fire-areas', padding: 0.3 });
+      for (const pass of ['edge', 'fill'] as const) {
+        for (const { front, span, color, open } of plans) {
+          if (span < 14) continue;
+          for (const i of front.members) {
+            const [lng, lat] = shown[i]!.geometry.coordinates;
+            const edge = pass === 'edge' ? 2.5 * metresPerPx(lat) : 0;
+            L.circle([lat, lng], {
+              renderer: areaRenderer,
+              radius: AREA_RADIUS_M + edge,
+              stroke: false,
+              fillColor: pass === 'edge' ? '#ffffff' : color,
+              fillOpacity: 1,
+            })
+              .on('click', open)
               .addTo(layer);
           }
         }
+      }
+      for (const { front, span, color, lead, open } of plans) {
+        if (span >= 14) continue;
+        // De longe a frente cabe em poucos pixels de tela: um marcador, maior para frente que para foco solto.
+        const [lng, lat] = lead.geometry.coordinates;
+        const k = lead.properties.intensity;
+        const radius = front.members.length > 1 ? 9 : k === 'high' ? 7 : k === 'medium' ? 6 : 5;
+        L.circleMarker([lat, lng], { radius, color: '#ffffff', weight: 2.5, fillColor: color, fillOpacity: 0.95 }).on('click', open).addTo(layer);
+      }
+      // De bem perto, os pixels de 375 m por cima da área, cada um com a própria potência e o próprio card.
+      for (const f of shown) {
+        const [lng, lat] = f.geometry.coordinates;
+        const dLng = HALF_PIXEL_LAT / Math.cos((lat * Math.PI) / 180);
+        const bounds: [[number, number], [number, number]] = [
+          [lat - HALF_PIXEL_LAT, lng - dLng],
+          [lat + HALF_PIXEL_LAT, lng + dLng],
+        ];
+        const a = map.latLngToContainerPoint(bounds[0]);
+        const b = map.latLngToContainerPoint(bounds[1]);
+        if (Math.abs(b.x - a.x) < 12) continue;
+        L.rectangle(bounds, { color: '#ffffff', weight: 1, fillColor: frpColor(f.properties), fillOpacity: 0.85 })
+          .on('click', () => openPixel(f))
+          .addTo(layer);
       }
       return;
     }
@@ -1031,7 +1049,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
               </div>
               <small>
                 {pixels
-                  ? 'Cada contorno é uma frente de fogo: pixels vizinhos juntos. A cor do contorno é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
+                  ? 'Cada área é uma frente de fogo estimada: pixels vizinhos juntos. A cor da área é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
                   : power
                     ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). Aproxime para ver as frentes.'
                     : 'Quanto mais amarelo, mais focos na área.'}
