@@ -59,7 +59,7 @@ test.describe('Responsividade', () => {
     test.skip(testInfo.project.name !== 'celular', 'só na tela de toque');
     await abrirSemApi(page, CELULAR);
     const botoes = [
-      page.getByRole('button', { name: /^Question 1/ }),
+      page.getByRole('button', { name: /^Pergunta 1/ }),
     ];
     for (const botao of botoes) {
       await botao.scrollIntoViewIfNeeded();
@@ -71,14 +71,14 @@ test.describe('Responsividade', () => {
 
   test('R6: a curva de detecção do Method abre em tamanho cheio', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
-    const link = page.getByRole('link', { name: /detection curve at full size/i });
+    const link = page.getByRole('link', { name: /curva de detecção em tamanho real/i });
     await expect(link).toHaveAttribute('href', '/img/curva_deteccao_2024.png');
   });
 
   test('R8: no celular, os controles do mapa do hero não se cobrem, com a legenda aberta ou fechada', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
     // O mapa do hero só monta quando a abertura chega nele.
-    await page.getByText('Explore an area', { exact: true }).first().click();
+    await page.getByText('Explore uma área', { exact: true }).first().click();
     await expect(page.locator('.hm-next')).toBeVisible({ timeout: 15_000 });
     const pares = [
       ['.hm-toolbar', '.hm-filters'],
