@@ -1,0 +1,139 @@
+// Card de um foco, na ordem em que quem combate o fogo precisa da informação:
+// 1. quando e onde; 2. vento e terreno; 3. força e chama provável; 4. estrada e água; 5. comparado ao usual e risco.
+// Funções puras: o mapa busca o vento, o relevo e o acesso e chama de novo quando cada um chega.
+import type { AlertLevel, RecentPointProperties, RiskTier } from '../api/types';
+import type { Access, Nearest } from './access';
+import { estimateFire, TACTIC_TEXT } from './fireBehavior';
+import { agoLabel, brasiliaLabel, levelName, place, TIER_LABEL } from './heroMapModel';
+import { SLOPE_TEXT, slopeClass, type PointTerrain } from './terrain';
+import { compassWord, downwindDeg, type Weather } from './weather';
+
+/** Algo que o card busca fora: ainda chegando, falhou, ou o valor. */
+export type Pending<T> = T | 'loading' | 'error' | undefined;
+
+export interface CellContext {
+  alertLevel?: AlertLevel | null;
+  riskTier?: RiskTier | null;
+  /** Em quantos casos parecidos do passado houve fogo, para a faixa de risco. */
+  riskShare?: number | null;
+}
+
+export interface FireCardInput {
+  point: RecentPointProperties;
+  lat: number;
+  lon: number;
+  now?: number;
+  weather?: Pending<Weather>;
+  terrain?: Pending<PointTerrain>;
+  access?: Pending<Access>;
+  cell?: CellContext | null;
+}
+
+export interface CardSection {
+  heading: string;
+  lines: string[];
+  /** Nota pequena embaixo da seção (fonte, aviso de estimativa). */
+  note?: string;
+}
+
+export interface FireCard {
+  title: string;
+  sections: CardSection[];
+}
+
+const SATELLITE_NAME: Record<string, string> = { N20: 'NOAA-20', N21: 'NOAA-21', SNPP: 'Suomi NPP' };
+const STRENGTH: Record<string, string> = { high: 'forte', medium: 'média', low: 'fraca' };
+const CONFIDENCE: Record<string, string> = { high: 'alta', nominal: 'média', low: 'baixa' };
+const num = (n: number, digits = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+export function distanceText(m: number): string {
+  return m < 1000 ? `${num(Math.round(m / 10) * 10)} m` : `${num(m / 1000, 1)} km`;
+}
+
+const nearestText = (n: Nearest) => `${n.label}, a ${distanceText(n.distanceM)} para ${compassWord(n.bearingDeg)}`;
+
+function pendingLine<T>(value: Pending<T>, what: string): string | null {
+  if (value === 'loading' || value === undefined) return `${what}: buscando…`;
+  if (value === 'error') return `${what}: indisponível agora`;
+  return null;
+}
+
+export function buildFireCard(input: FireCardInput): FireCard {
+  const { point: p, lat, lon, weather, terrain, access, cell } = input;
+  const now = input.now ?? Date.now();
+  const sections: CardSection[] = [];
+
+  // 1. Quando e onde.
+  sections.push({
+    heading: 'Quando e onde',
+    lines: [
+      `Detectado ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
+      place(lat, lon),
+    ],
+    note: `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`,
+  });
+
+  // 2. Vento e terreno.
+  const windLines: string[] = [];
+  const wPending = pendingLine(weather, 'Vento');
+  if (wPending) windLines.push(wPending);
+  else {
+    const w = weather as Weather;
+    windLines.push(
+      `Vento de ${compassWord(w.windFromDeg)} a ${num(w.windKmh)} km/h (rajadas de ${num(w.gustKmh)}): o fogo tende a avançar para ${compassWord(downwindDeg(w.windFromDeg))}`,
+    );
+    windLines.push(`Ar: ${num(w.tempC)} °C, umidade ${num(w.rh)}%`);
+  }
+  const tPending = pendingLine(terrain, 'Terreno');
+  if (tPending) windLines.push(tPending);
+  else {
+    const t = terrain as PointTerrain;
+    windLines.push(`Terreno: ${num(t.slope * 100)}% de inclinação, ${SLOPE_TEXT[slopeClass(t.slope)]} · altitude ${num(t.elevationM)} m`);
+  }
+  sections.push({ heading: 'Vento e terreno', lines: windLines, note: 'Vento: Open-Meteo (GFS/NOAA), agora · Relevo: SRTM da NASA' });
+
+  // 3. Força e chama provável.
+  const fireLines = [`Força do foco: ${STRENGTH[p.intensity] ?? p.intensity}`];
+  let fireNote: string | undefined;
+  if (weather && weather !== 'loading' && weather !== 'error') {
+    const slope = terrain && terrain !== 'loading' && terrain !== 'error' ? terrain.slope : 0;
+    for (const e of estimateFire(weather, slope)) {
+      const flame = e.fire.flameM;
+      fireLines.push(
+        flame <= 0
+          ? `${e.model.name}: úmido demais para o fogo avançar`
+          : `${e.model.name}: chama de ~${num(flame, 1)} m, avança ~${num(e.fire.rosMPerMin, e.fire.rosMPerMin < 10 ? 1 : 0)} m/min → ${TACTIC_TEXT[e.tactic]}`,
+      );
+    }
+    fireNote = 'Estimativa pelo modelo de Rothermel com o vento e a umidade de agora, sem calibração para o Brasil. Confira no campo.';
+  } else {
+    fireLines.push('Chama provável: espera o vento');
+  }
+  sections.push({ heading: 'Força e chama provável', lines: fireLines, note: fireNote });
+
+  // 4. Estrada e água.
+  const aPending = pendingLine(access, 'Estrada e água');
+  const accessLines: string[] = [];
+  if (aPending) accessLines.push(aPending);
+  else {
+    const a = access as Access;
+    accessLines.push(a.road ? `Estrada: ${nearestText(a.road)}` : 'Estrada: nenhuma a menos de 5 km no OpenStreetMap');
+    accessLines.push(a.water ? `Água: ${nearestText(a.water)}` : 'Água: nenhuma a menos de 5 km no OpenStreetMap');
+  }
+  sections.push({ heading: 'Estrada e água', lines: accessLines, note: 'OpenStreetMap: pode faltar estrada de terra ou aceiro. Confira no local.' });
+
+  // 5. Comparado ao usual e risco.
+  const contextLines: string[] = [];
+  if (cell?.alertLevel) contextLines.push(`Esta área está ${levelName(cell.alertLevel).toLowerCase()} para a época`);
+  if (cell?.riskTier) {
+    contextLines.push(
+      `Risco nos próximos 14 dias: ${TIER_LABEL[cell.riskTier].toLowerCase()}` +
+        (cell.riskShare != null ? ` (houve fogo em ${Math.round(cell.riskShare * 100)}% dos casos parecidos)` : ''),
+    );
+  }
+  if (contextLines.length === 0) contextLines.push('Sem comparação com o usual para esta área');
+  sections.push({ heading: 'Comparado ao usual', lines: contextLines });
+
+  const strong: Record<string, string> = { high: 'forte', medium: 'médio', low: 'fraco' };
+  return { title: `Foco ${strong[p.intensity] ?? ''} detectado por satélite`.replace('  ', ' '), sections };
+}
