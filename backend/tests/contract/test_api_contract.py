@@ -124,8 +124,9 @@ def test_map_mode_and_h3_roundtrip(client, zoom, mode, resolution):
     assert body['mode'] == mode
     assert body['total_detections'] == 1
     feature = body['features'][0]
-    # FRP (MW) goes only on the pixels, for the card; hexagons carry counts by class (decision of 05/12/2026).
-    assert ('frp' in response.text) == (mode == 'points')
+    # FRP (MW): each pixel carries its own, each hexagon the sum (decisions of 05/12/2026). Never the calendar.
+    assert ('"frp":' in response.text) == (mode == 'points')
+    assert ('"frp_sum":' in response.text) == (mode == 'hexagons')
     if resolution:
         assert body['h3_resolution'] == resolution
         properties = feature['properties']

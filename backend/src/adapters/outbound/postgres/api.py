@@ -174,8 +174,8 @@ class PostgresApiReader(PostgresHistoryRepository):
         self.cursor.execute(f"""SELECT h3, count(*)::bigint AS detections, min(datahora_utc) AS first_acquired,
             count(*) FILTER (WHERE intensity='low')::bigint AS n_low,
             count(*) FILTER (WHERE intensity='medium')::bigint AS n_medium,
-            count(*) FILTER (WHERE intensity='high')::bigint AS n_high
-            FROM (SELECT h3, datahora_utc, {intensity} AS intensity FROM focos WHERE {where}) selected GROUP BY h3""",
+            count(*) FILTER (WHERE intensity='high')::bigint AS n_high, sum(frp)::float AS frp_sum
+            FROM (SELECT h3, datahora_utc, frp, {intensity} AS intensity FROM focos WHERE {where}) selected GROUP BY h3""",
             (*intensity_params, *params))
         grouped = self.cursor.fetchall()
         total = sum(row['detections'] for row in grouped)

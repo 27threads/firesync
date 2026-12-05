@@ -172,6 +172,7 @@ def test_custom_intensity_thresholds_agree_for_points_and_hexagons(api_database,
         rows = reader.map_rows(MapQuery.parse('-61,-4,-59,-2', '24', '9'), NOW)
     assert sorted(p['intensity'] for p in rows['points']) == ['high', 'high', 'medium']
     assert rows['hexagons'][0]['n_high'] == 2
+    assert rows['hexagons'][0]['frp_sum'] == 12      # NOAA-20 only: 4 + 5 + 3 MW
 
 
 def test_map_data_through_follows_the_coverage_not_the_last_day_with_detections(api_database, alert_rules):

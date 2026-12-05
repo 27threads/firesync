@@ -21,8 +21,12 @@ import {
   agoLabel,
   announceArea,
   brasiliaLabel,
-  countColor,
   frpColor,
+  effectiveMw,
+  hexFireColor,
+  isSaturated,
+  powerColor,
+  POWER_GRADIENT,
   filterCount,
   groupByTier,
   hexSummary,
@@ -36,7 +40,8 @@ import {
 } from './heroMapModel';
 import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
-import { buildFireCard, type CellContext, type FireCard, type FireCardInput } from './fireCard';
+import { buildFireCard, type CellContext, type FireCard, type FireCardInput, type FrontSummary } from './fireCard';
+import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
@@ -140,6 +145,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
 
   const [data, setData] = useState<RecentDetectionsResponse | null>(null);
   const pixels = data?.mode === 'points';
+  const power = pixels || (data?.mode === 'hexagons' && data.features.some((f) => typeof f.properties.frp_sum === 'number'));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -409,29 +415,77 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         const ring = (f.geometry.coordinates[0] ?? []).map(([lng, lat]) => [lat!, lng!] as [number, number]);
         L.polygon(ring, { color: level === 'critical' ? '#c62828' : '#ef6c1a', weight: 2, dashArray: '6 4', fill: false, interactive: false }).addTo(layer);
       }
-      for (const f of data.features) {
-        if (!filters.intensities.includes(f.properties.intensity)) continue;
+      // Frentes de fogo: pixels vizinhos viram um incêndio, com contorno e cor pela potência somada. Sem FRP na resposta
+      // (API anterior), cada pixel fica sozinho, como antes.
+      const shown = data.features.filter((f) => filters.intensities.includes(f.properties.intensity));
+      const withPower = shown.every((f) => typeof f.properties.frp === 'number');
+      const pixels: FirePixel[] = shown.map((f) => ({
+        lat: f.geometry.coordinates[1],
+        lon: f.geometry.coordinates[0],
+        frp: f.properties.frp,
+        saturated: isSaturated(f.properties),
+        time: Date.parse(f.properties.acquired_utc),
+        satellite: f.properties.satellite,
+      }));
+      const fronts = withPower ? groupFronts(pixels) : shown.map((_, i) => ({ members: [i] }) as Pick<FireFront, 'members'>);
+      const openPixel = (f: RecentPointFeature, front?: FrontSummary) => {
         const [lng, lat] = f.geometry.coordinates;
-        const k = f.properties.intensity;
-        const dLat = HALF_PIXEL_LAT;
-        const dLng = HALF_PIXEL_LAT / Math.cos((lat * Math.PI) / 180);
-        const fill = frpColor(f.properties);
-        const bounds: [[number, number], [number, number]] = [
-          [lat - dLat, lng - dLng],
-          [lat + dLat, lng + dLng],
-        ];
-        const open = () => {
-          const card = openAt([lat, lng], cardHtml(buildFireCard({ point: f.properties, lat, lon: lng, cell: cellAt(cells, lat, lng) })), 340);
-          void enrichCard(card, f, cellAt(cells, lat, lng));
+        const cell = cellAt(cells, lat, lng);
+        const card = openAt([lat, lng], cardHtml(buildFireCard({ point: f.properties, lat, lon: lng, cell, front })), 340);
+        void enrichCard(card, f, cell, front);
+      };
+      // As frentes mais fracas primeiro: as mais potentes ficam por cima.
+      for (const front of [...fronts].reverse()) {
+        if (front.members.length < 2) continue;
+        const full = front as FireFront;
+        const color = powerColor(full.members.reduce((s, i) => s + effectiveMw(shown[i]!.properties), 0));
+        const lead = shown[full.lead]!;
+        const summary: FrontSummary = {
+          pixels: full.members.length,
+          frpSum: full.frpSum,
+          saturated: full.saturated,
+          lengthKm: full.lengthKm,
+          earliestUtc: full.earliest < full.latest ? new Date(full.earliest).toISOString() : undefined,
+          satellites: full.satellites,
         };
-        L.rectangle(bounds, { color: '#ffffff', weight: 1.5, fillColor: fill, fillOpacity: 0.9 }).on('click', open).addTo(layer);
-        // O pixel de 375 m tem poucos pixels de tela até o zoom 12: um ponto no centro o deixa visível e clicável.
-        const a = map.latLngToContainerPoint(bounds[0]);
-        const b = map.latLngToContainerPoint(bounds[1]);
-        if (Math.abs(b.x - a.x) < 12) {
-          L.circleMarker([lat, lng], { radius: k === 'high' ? 7 : k === 'medium' ? 6 : 5, color: '#ffffff', weight: 2, fillColor: fill, fillOpacity: 0.95 })
-            .on('click', open)
-            .addTo(layer);
+        const open = () => openPixel(lead, summary);
+        const pts = full.hull.map((ll) => map.latLngToContainerPoint(ll));
+        const span = Math.max(Math.max(...pts.map((q) => q.x)) - Math.min(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y)) - Math.min(...pts.map((q) => q.y)));
+        if (span < 14) {
+          // De longe a frente cabe em poucos pixels de tela: um marcador maior que o de um pixel só.
+          const lat = full.hull.reduce((s, ll) => s + ll[0], 0) / full.hull.length;
+          const lng = full.hull.reduce((s, ll) => s + ll[1], 0) / full.hull.length;
+          L.circleMarker([lat, lng], { radius: 9, color: '#ffffff', weight: 2.5, fillColor: color, fillOpacity: 0.95 }).on('click', open).addTo(layer);
+        } else {
+          L.polygon(full.hull, { color, weight: 2.5, fillColor: color, fillOpacity: 0.35 }).on('click', open).addTo(layer);
+        }
+      }
+      // Os pixels, cada um com a própria potência. Dentro de uma frente, só ficam clicáveis quando dá para acertar um.
+      for (const front of fronts) {
+        const alone = front.members.length < 2;
+        for (const i of front.members) {
+          const f = shown[i]!;
+          const [lng, lat] = f.geometry.coordinates;
+          const k = f.properties.intensity;
+          const dLat = HALF_PIXEL_LAT;
+          const dLng = HALF_PIXEL_LAT / Math.cos((lat * Math.PI) / 180);
+          const fill = frpColor(f.properties);
+          const bounds: [[number, number], [number, number]] = [
+            [lat - dLat, lng - dLng],
+            [lat + dLat, lng + dLng],
+          ];
+          const a = map.latLngToContainerPoint(bounds[0]);
+          const b = map.latLngToContainerPoint(bounds[1]);
+          const small = Math.abs(b.x - a.x) < 12;
+          const square = L.rectangle(bounds, { color: '#ffffff', weight: small && !alone ? 0.6 : 1.5, fillColor: fill, fillOpacity: 0.9, interactive: alone || !small });
+          if (alone || !small) square.on('click', () => openPixel(f));
+          square.addTo(layer);
+          // O pixel de 375 m tem poucos pixels de tela até o zoom 12: um ponto no centro o deixa visível e clicável.
+          if (alone && small) {
+            L.circleMarker([lat, lng], { radius: k === 'high' ? 7 : k === 'medium' ? 6 : 5, color: '#ffffff', weight: 2, fillColor: fill, fillOpacity: 0.95 })
+              .on('click', () => openPixel(f))
+              .addTo(layer);
+          }
         }
       }
       return;
@@ -443,7 +497,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       const ring = f.geometry.coordinates[0] ?? [];
       if (ring.length < 3) continue;
       const risk = mode === 'risk' && p.risk_tier;
-      const fill = risk ? TIER_COLOR[p.risk_tier!] : countColor(p.detections);
+      const fill = risk ? TIER_COLOR[p.risk_tier!] : hexFireColor(p);
       const fire = p.detections > 0;
       const latlngs = ring.map(([lng, lat]) => [lat!, lng!] as [number, number]);
       const centreLat = ring.reduce((sum, c) => sum + (c[1] ?? 0), 0) / ring.length;
@@ -479,9 +533,9 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
   }, [data, cells, mode, filters, zoomTick, ready]);
 
   // Card de um pixel: abre na hora com o que o satélite diz e completa com vento, relevo e acesso quando chegam.
-  const enrichCard = useCallback(async (card: import('leaflet').Popup, f: RecentPointFeature, cell: CellContext | null) => {
+  const enrichCard = useCallback(async (card: import('leaflet').Popup, f: RecentPointFeature, cell: CellContext | null, front?: FrontSummary) => {
     const [lng, lat] = f.geometry.coordinates;
-    const input: FireCardInput = { point: f.properties, lat, lon: lng, cell, weather: 'loading', terrain: 'loading', access: 'loading' };
+    const input: FireCardInput = { point: f.properties, lat, lon: lng, cell, front, weather: 'loading', terrain: 'loading', access: 'loading' };
     const render = () => card.setContent(cardHtml(buildFireCard(input)));
     render();
     const settle = <T,>(job: Promise<T>, key: 'weather' | 'terrain' | 'access') =>
@@ -967,17 +1021,19 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         {legendOpen &&
           (mode === 'fire' ? (
             <>
-              <h3>{pixels ? 'Potência do fogo (FRP) · últimas 24 h' : 'Focos por área · últimas 24 h'}</h3>
-              <div className="hm-gradient" style={{ background: COUNT_GRADIENT }} />
+              <h3>{pixels ? 'Potência do fogo (MW) · últimas 24 h' : power ? 'Potência do fogo por área (MW) · 24 h' : 'Focos por área · últimas 24 h'}</h3>
+              <div className="hm-gradient" style={{ background: power ? POWER_GRADIENT : COUNT_GRADIENT }} />
               <div className="hm-gradient-labels">
-                <span>1{pixels ? ' MW' : ''}</span>
-                <span>10</span>
-                <span>100+</span>
+                <span>1{power ? ' MW' : ''}</span>
+                <span>{power ? '30' : '10'}</span>
+                <span>{power ? '1.000+' : '100+'}</span>
               </div>
               <small>
                 {pixels
-                  ? 'Quanto mais amarelo, mais potente o fogo na última passagem de satélite. Pixel saturado fica no topo: a potência real é maior.'
-                  : 'Quanto mais amarelo, mais focos na área.'}
+                  ? 'Cada contorno é uma frente de fogo: pixels vizinhos juntos. A cor do contorno é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
+                  : power
+                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). Aproxime para ver as frentes.'
+                    : 'Quanto mais amarelo, mais focos na área.'}
               </small>
               <p className="hm-sym-title">Acima do usual para a época</p>
               <p className="hm-sym">

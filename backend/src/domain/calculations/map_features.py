@@ -65,11 +65,14 @@ def map_result(query, rows, updated_at, rules=None, risk_rules=None):
         } for row in rows['points']])
         return result
     resolution = 6 if query.points else query.resolution
-    grouped = defaultdict(lambda: dict.fromkeys(('detections', 'n_low', 'n_medium', 'n_high'), 0))
+    grouped = defaultdict(lambda: dict.fromkeys(('detections', 'n_low', 'n_medium', 'n_high', 'frp_sum'), 0))
     for row in rows['hexagons']:
         cell = h3.cell_to_parent(h3.int_to_str(row['h3']), resolution)
         for field in grouped[cell]:
-            grouped[cell][field] += row[field]
+            grouped[cell][field] += row.get(field) or 0
+    for counts in grouped.values():
+        # Power of the fire in the cell (MW summed over the window, same satellite as the counts), for the map color.
+        counts['frp_sum'] = round(counts['frp_sum'], 1)
     features = []
     for cell, counts in sorted(grouped.items()):
         ring = [[lon, lat] for lat, lon in h3.cell_to_boundary(cell)]
