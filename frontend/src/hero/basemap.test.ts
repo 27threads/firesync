@@ -15,7 +15,7 @@ describe('latest satellite image (NASA GIBS, VIIRS true color)', () => {
   });
 
   it('says on screen which day the image shows and where it comes from', () => {
-    expect(latestImageLabel('2026-11-22')).toBe('Satellite image of 22 Nov 2026 (NASA VIIRS, NOAA-20)');
+    expect(latestImageLabel('2026-11-22')).toBe('Imagem de satélite de 22 de nov. de 2026 (NASA VIIRS, NOAA-20)');
   });
 
   it('keeps the clear Blue Marble view, the same image the globe lands on', () => {

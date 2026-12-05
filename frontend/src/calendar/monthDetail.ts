@@ -30,26 +30,26 @@ export function describeMonth(m: CalendarMonth): MonthDescription {
 
   const flags: string[] = [];
   if (m.missing_days > 0 && !noData) {
-    flags.push(`${m.missing_days} ${m.missing_days === 1 ? 'day' : 'days'} without satellite data`);
+    flags.push(`${m.missing_days} ${m.missing_days === 1 ? 'dia' : 'dias'} sem dados de satélite`);
   }
-  if (m.incomplete) flags.push('Incomplete month');
-  if (m.provisional) flags.push('Provisional (near real-time data)');
+  if (m.incomplete) flags.push('Mês incompleto');
+  if (m.provisional) flags.push('Provisório (dados em tempo quase real)');
 
   let anomaly: string | null = null;
   if (m.anomaly !== null) {
     const pct = m.anomaly_pct !== null ? ` (${formatSignedPct(m.anomaly_pct)})` : '';
-    anomaly = `${signedCount(m.anomaly)}${pct} vs. the median for ${name}`;
+    anomaly = `${signedCount(m.anomaly)}${pct} em relação à mediana de ${name}`;
   }
 
   return {
     title: `${name} ${year}`,
-    value: noData ? 'No satellite data' : `${formatCount(m.detections)} detections`,
-    source: estimated ? 'Estimated from MODIS Aqua, VIIRS scale' : 'Observed by VIIRS',
+    value: noData ? 'Sem dados de satélite' : `${formatCount(m.detections)} detecções`,
+    source: estimated ? 'Estimado a partir do MODIS Aqua, na escala do VIIRS' : 'Observado pelo VIIRS',
     range:
       estimated && m.band_low !== null && m.band_high !== null
-        ? `Uncertainty range ${formatCount(m.band_low)}–${formatCount(m.band_high)} (P5–P95)`
+        ? `Faixa de incerteza ${formatCount(m.band_low)}–${formatCount(m.band_high)} (P5–P95)`
         : null,
-    rawCount: `${formatCount(m.raw_count)} raw ${estimated ? 'MODIS Aqua' : 'VIIRS'} detections${estimated ? ' before conversion' : ''}`,
+    rawCount: `${formatCount(m.raw_count)} detecções brutas do ${estimated ? 'MODIS Aqua' : 'VIIRS'}${estimated ? ' antes da conversão' : ''}`,
     anomaly,
     flags,
   };

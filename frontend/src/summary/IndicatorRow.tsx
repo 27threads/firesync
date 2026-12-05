@@ -8,7 +8,7 @@ interface IndicatorRowProps {
 
 export function IndicatorRow({ indicators, isDemo }: IndicatorRowProps) {
   return (
-    <section className="indicators" aria-label={isDemo ? 'Key indicators (demo data)' : 'Key indicators'}>
+    <section className="indicators" aria-label={isDemo ? 'Indicadores principais (dados de demonstração)' : 'Indicadores principais'}>
       <dl className="indicators__list">
         {buildIndicators(indicators).map((tile) => (
           <div key={tile.id} className="indicators__tile">

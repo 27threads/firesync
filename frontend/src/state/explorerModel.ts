@@ -15,7 +15,7 @@ export type ResultState =
 
 export type FailureState = Extract<ResultState, { kind: 'error' | 'rate_limited' | 'api_unavailable' }>;
 
-const NO_COVERAGE_FALLBACK = 'No data for this area yet.';
+const NO_COVERAGE_FALLBACK = 'Ainda não há dados para esta área.';
 
 export function resultFromResponse(result: CalendarApiResult): ResultState {
   if (result.coverage?.status === 'none' || !('months' in result)) {
@@ -36,10 +36,10 @@ export function classifyFailure(err: unknown): FailureState {
 
 export function describeArea(area: AreaInput, regions: RegionOption[] = []): string {
   if (area.type === 'point') {
-    return `${area.radius_km} km around ${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`;
+    return `${area.radius_km} km em volta de ${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`;
   }
   if (area.type === 'region') {
-    return regions.find((r) => r.region_id === area.region_id)?.name ?? `Region ${area.region_id}`;
+    return regions.find((r) => r.region_id === area.region_id)?.name ?? `Região ${area.region_id}`;
   }
-  return 'Drawn area';
+  return 'Área desenhada';
 }

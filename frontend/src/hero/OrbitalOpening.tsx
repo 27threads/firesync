@@ -125,11 +125,11 @@ export function OrbitalOpening() {
             <p>{content.copy}</p>
           </div>
           <button type="button" className="btn btn--primary" onClick={goToExplorer}>
-            Explore an area
+            Explore uma área
           </button>
           <p className="opening__credit">{OPENING_DATA_CREDIT}</p>
         </div>
-        <p className="opening__foot">Earth and spacecraft: NASA · Illustrative scale and orbits</p>
+        <p className="opening__foot">Terra e satélites: NASA · Escala e órbitas ilustrativas</p>
       </div>
     </section>
   );

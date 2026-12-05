@@ -21,12 +21,12 @@ const data = { months: [month('2019-07', 900), month('2019-08', 12028)] } as Cal
 test('a click on a month in the table opens it in the month detail, like a click on the calendar', () => {
   const onSelect = vi.fn();
   render(<CalendarTable data={data} selectedKey={null} onSelectKey={onSelect} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Aug 2019' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ago 2019' }));
   expect(onSelect).toHaveBeenCalledWith('2019-08');
 });
 
 test('the chosen month is marked in the table', () => {
   render(<CalendarTable data={data} selectedKey="2019-08" onSelectKey={() => undefined} />);
-  expect(screen.getByRole('button', { name: 'Aug 2019' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Ago 2019' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Jul 2019' })).toHaveAttribute('aria-pressed', 'false');
 });

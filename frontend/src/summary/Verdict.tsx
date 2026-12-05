@@ -13,7 +13,7 @@ interface VerdictProps {
 export function Verdict({ window, areaLabel }: VerdictProps) {
   const verdict = buildVerdict(window);
   return (
-    <section className={`verdict verdict--${verdict.status}`} aria-label="Fire right now">
+    <section className={`verdict verdict--${verdict.status}`} aria-label="Fogo agora">
       <span className="verdict__icon" aria-hidden="true">
         {ICONS[verdict.status]}
       </span>
@@ -22,7 +22,7 @@ export function Verdict({ window, areaLabel }: VerdictProps) {
         <h3 className="verdict__headline">{verdict.headline}</h3>
         <p className="verdict__sentence">{verdict.sentence}</p>
         <a className="verdict__why" href="#summary-question">
-          Why? See the numbers
+          Por quê? Veja os números
         </a>
       </div>
     </section>

@@ -56,7 +56,7 @@ export function YearLinesChart({ months, seasonality, highlightYear }: YearLines
   if (!season) {
     return (
       <section className="year-lines" aria-labelledby="year-lines-title">
-        <h3 id="year-lines-title">Is this a normal fire year?</h3>
+        <h3 id="year-lines-title">Este é um ano normal de fogo?</h3>
         <p className="notice">{NO_COMPLETE_YEAR}</p>
       </section>
     );
@@ -88,7 +88,7 @@ export function YearLinesChart({ months, seasonality, highlightYear }: YearLines
   const lastValue = lastIndex >= 0 ? current[lastIndex] : null;
   // A month still running (or with missing days) is not comparable yet: its label says so.
   const lastMonth = months.find((m) => m.month === `${to}-${String(lastIndex + 1).padStart(2, '0')}`);
-  const soFar = lastMonth?.incomplete || lastMonth?.provisional ? ' so far' : '';
+  const soFar = lastMonth?.incomplete || lastMonth?.provisional ? ' até agora' : '';
   // The band of the record years can go past the top of a quiet range: it is cut there, and the key says so.
   const bandCut = Math.max(...season.map((s) => s.max)) > y.domain()[1];
 
@@ -96,15 +96,15 @@ export function YearLinesChart({ months, seasonality, highlightYear }: YearLines
     <section className="year-lines" aria-labelledby="year-lines-title">
       <div className="section-head">
         <div>
-          <h3 id="year-lines-title">{from === to ? `Is ${to} a normal fire year?` : `${from} to ${to} against the record`}</h3>
+          <h3 id="year-lines-title">{from === to ? `${to} é um ano normal de fogo?` : `De ${from} a ${to} comparado ao histórico`}</h3>
           <p>
-            Each line is one year, January to December. The grey band goes from the lowest to the highest month in {nYears} complete
-            years: inside it is usual for the season. Pick the years to compare; the scale follows them.
+            Cada linha é um ano, de janeiro a dezembro. A faixa cinza vai do menor ao maior mês em {nYears} anos
+            completos: dentro dela é o usual para a época. Escolha os anos para comparar; a escala acompanha.
           </p>
         </div>
       </div>
       <div className="year-lines__range">
-        <label htmlFor={`${uid}-from`}>From</label>
+        <label htmlFor={`${uid}-from`}>De</label>
         <select id={`${uid}-from`} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
           {years
             .filter((yr) => yr <= to)
@@ -115,7 +115,7 @@ export function YearLinesChart({ months, seasonality, highlightYear }: YearLines
             ))}
         </select>
         <span aria-hidden="true">—</span>
-        <label htmlFor={`${uid}-to`}>To</label>
+        <label htmlFor={`${uid}-to`}>Até</label>
         <select id={`${uid}-to`} value={to} onChange={(e) => setTo(Number(e.target.value))}>
           {years
             .filter((yr) => yr >= from)
@@ -133,21 +133,21 @@ export function YearLinesChart({ months, seasonality, highlightYear }: YearLines
         {chosen.length > 1 && (
           <li>
             <span className={`year-lines__swatch year-lines__swatch--${chosen.length === 2 ? 'prev' : 'other'}`} />{' '}
-            {chosen.length === 2 ? from : `${from} to ${to - 1}`}
+            {chosen.length === 2 ? from : `${from} a ${to - 1}`}
           </li>
         )}
         <li>
-          <span className="year-lines__swatch year-lines__swatch--median" /> Typical month (median)
+          <span className="year-lines__swatch year-lines__swatch--median" /> Mês típico (mediana)
         </li>
         <li>
-          <span className="year-lines__swatch year-lines__swatch--band" /> Lowest to highest{bandCut ? ' (cut at the top)' : ''}
+          <span className="year-lines__swatch year-lines__swatch--band" /> Do menor ao maior{bandCut ? ' (cortada no alto)' : ''}
         </li>
       </ul>
       <svg
         className="chart"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Monthly detections from ${from} to ${to}${lastValue !== null ? `; ${formatCount(lastValue)} in ${MONTH_NAMES[lastIndex]} ${to}${soFar}` : ''}; against the lowest to highest month of ${nYears} complete years.`}
+        aria-label={`Detecções mensais de ${from} a ${to}${lastValue !== null ? `; ${formatCount(lastValue)} em ${MONTH_NAMES[lastIndex]} ${to}${soFar}` : ''}; comparadas do menor ao maior mês de ${nYears} anos completos.`}
       >
         <defs>
           <clipPath id={clipId}>

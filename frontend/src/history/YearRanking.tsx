@@ -34,11 +34,11 @@ export function YearRanking({ years, highlightYear }: YearRankingProps) {
     <section aria-labelledby="ranking-title">
       <div className="section-head">
         <div>
-          <h3 id="ranking-title">Years ranked by detections</h3>
-          <p>Complete years only. Hatched bars are estimated from MODIS, with their uncertainty range as a line.</p>
+          <h3 id="ranking-title">Anos em ordem de detecções</h3>
+          <p>Só anos completos. As barras hachuradas são estimadas a partir do MODIS, com a faixa de incerteza como uma linha.</p>
         </div>
       </div>
-      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Years ranked by detections, highest first: ${top5}.`}>
+      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Anos em ordem de detecções, do maior para o menor: ${top5}.`}>
         <defs>
           <pattern id={`rk-${uid}`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="4" height="4" fill="#9aa3ab" />
@@ -78,8 +78,8 @@ export function YearRanking({ years, highlightYear }: YearRankingProps) {
       </svg>
       {unranked.length > 0 && (
         <p className="ranking-incomplete">
-          Not ranked (incomplete):{' '}
-          {unranked.map((r) => `${r.year}, ${formatCount(r.detections)} detections so far`).join('; ')}.
+          Sem posição (incompletos):{' '}
+          {unranked.map((r) => `${r.year}, ${formatCount(r.detections)} detecções até agora`).join('; ')}.
         </p>
       )}
     </section>

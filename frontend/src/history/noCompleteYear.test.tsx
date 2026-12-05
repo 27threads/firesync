@@ -31,12 +31,12 @@ const months: CalendarMonth[] = [
 
 test('the seasonal pattern says there is no complete year instead of drawing zeros', () => {
   const { container } = render(<SeasonalChart seasonality={noCompleteYear} includesEstimatedYears={false} highlightMonthIndex={null} />);
-  expect(screen.getByText(/no complete year in this period/i)).toBeInTheDocument();
+  expect(screen.getByText(/não há ano completo neste período/i)).toBeInTheDocument();
   expect(container.querySelector('svg.chart')).toBeNull();
 });
 
 test('the year lines say there is no complete year instead of a band at zero', () => {
   const { container } = render(<YearLinesChart months={months} seasonality={noCompleteYear} highlightYear={null} />);
-  expect(screen.getByText(/no complete year in this period/i)).toBeInTheDocument();
+  expect(screen.getByText(/não há ano completo neste período/i)).toBeInTheDocument();
   expect(container.querySelector('svg.chart')).toBeNull();
 });

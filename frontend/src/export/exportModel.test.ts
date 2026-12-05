@@ -80,13 +80,13 @@ describe('exportModel (pure CSV builders & filename helpers)', () => {
   });
 
   describe('buildSeasonalityCsv', () => {
-    it('exports 12 months of seasonality with UTC month names in English', () => {
+    it('exports 12 months of seasonality com os nomes dos meses em português', () => {
       const csv = buildSeasonalityCsv(sample.seasonality);
       const lines = csv.trim().split('\n');
       expect(lines).toHaveLength(13);
       expect(lines[0]).toBe('month_of_year,month_name,median,mean,min,max,n_years');
       expect(lines[1]).toMatch(/^1,Jan,/);
-      expect(lines[12]).toMatch(/^12,Dec,/);
+      expect(lines[12]).toMatch(/^12,Dez,/);
     });
   });
 });

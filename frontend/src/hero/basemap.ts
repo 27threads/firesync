@@ -15,13 +15,13 @@ export const viirsTrueColorTiles = (date: string): string =>
   `${GIBS}/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
 
 export function latestImageLabel(date: string): string {
-  const day = new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return `Satellite image of ${day} (NASA VIIRS, NOAA-20)`;
+  const day = new Date(`${date}T00:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return `Imagem de satélite de ${day} (NASA VIIRS, NOAA-20)`;
 }
 
 export const BASEMAPS = {
   clear: { url: BLUE_MARBLE_TILES, maxNativeZoom: 8, attribution: 'Blue Marble' },
-  latest: { url: viirsTrueColorTiles('{date}'), maxNativeZoom: 9, attribution: 'VIIRS NOAA-20 true color' },
+  latest: { url: viirsTrueColorTiles('{date}'), maxNativeZoom: 9, attribution: 'VIIRS NOAA-20 cor verdadeira' },
 } as const;
 
 /** The map opens on the clear view, the image the globe lands on; "Latest image" shows the real last full day. */

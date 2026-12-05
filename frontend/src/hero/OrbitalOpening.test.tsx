@@ -8,9 +8,9 @@ describe('OrbitalOpening', () => {
   it('opens with the question the tool answers, the NASA data credit and a way into the explorer', () => {
     render(<OrbitalOpening />);
     expect(screen.getByRole('heading', { level: 1, name: /firesync/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /is this fire normal/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /esse fogo é normal/i })).toBeInTheDocument();
     expect(screen.getByText(/NASA FIRMS · MODIS C6\.1 \(Aqua\) · VIIRS C2/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Explore an area' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Explore uma área' })).toBeInTheDocument();
   });
 
   it('scrolls to the explorer from the main button', () => {
@@ -18,7 +18,7 @@ describe('OrbitalOpening', () => {
     const explore = document.getElementById('explore')!;
     explore.scrollIntoView = vi.fn();
     render(<OrbitalOpening />);
-    fireEvent.click(screen.getByRole('button', { name: 'Explore an area' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Explore uma área' }));
     expect(explore.scrollIntoView).toHaveBeenCalled();
   });
 

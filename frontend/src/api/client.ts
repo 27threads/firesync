@@ -55,7 +55,7 @@ function parseRetryAfter(headerValue: string | null): number | null {
 async function parseErrorResponse(response: Response): Promise<ApiClientError> {
   const retryAfter = parseRetryAfter(response.headers.get('retry-after'));
   let code = 'http_error';
-  let message = `Request failed with status ${response.status}.`;
+  let message = `O pedido falhou com o status ${response.status}.`;
 
   try {
     const body = (await response.json()) as ContractErrorPayload;
@@ -67,8 +67,12 @@ async function parseErrorResponse(response: Response): Promise<ApiClientError> {
 
   if (response.status === 429) {
     code = code === 'http_error' ? 'rate_limited' : code;
-    if (retryAfter !== null && !message.includes(String(retryAfter))) {
-      message = `${message.replace(/\.$/, '')}. Try again in ${retryAfter} seconds.`;
+    // A API responde em inglês; a interface fala português, então o aviso de limite é escrito aqui.
+    if (code === 'rate_limited') {
+      message =
+        retryAfter !== null ? `Muitos pedidos seguidos. Tente de novo em ${retryAfter} segundos.` : 'Muitos pedidos seguidos. Tente de novo em instantes.';
+    } else if (retryAfter !== null && !message.includes(String(retryAfter))) {
+      message = `${message.replace(/\.$/, '')}. Tente de novo em ${retryAfter} segundos.`;
     }
   }
 
@@ -83,7 +87,7 @@ const ASK_TIMEOUT_MS = 70_000;
 // No AbortSignal.any: Safari before 17.4 (older iPhones) lacks it, and every request would fail there.
 function withTimeout(signal?: AbortSignal | null, ms = REQUEST_TIMEOUT_MS): AbortSignal {
   const controller = new AbortController();
-  window.setTimeout(() => controller.abort(new DOMException('The API did not answer in time.', 'TimeoutError')), ms);
+  window.setTimeout(() => controller.abort(new DOMException('A API não respondeu a tempo.', 'TimeoutError')), ms);
   if (signal?.aborted) controller.abort(signal.reason);
   signal?.addEventListener('abort', () => controller.abort(signal.reason), { once: true });
   return controller.signal;

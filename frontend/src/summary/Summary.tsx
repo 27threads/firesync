@@ -20,9 +20,9 @@ interface SummaryProps {
 }
 
 const VERDICT = {
-  above: 'Above the typical range',
-  within: 'Within the typical range',
-  below: 'Below the typical range',
+  above: 'Acima da faixa típica',
+  within: 'Dentro da faixa típica',
+  below: 'Abaixo da faixa típica',
 } as const;
 
 function dayLabel(iso: string): string {
@@ -39,20 +39,20 @@ function WindowCard({ title, window, secondary = false }: { title: string; windo
       <div className="window-card__figures">
         <span>
           <span className="window-card__value">{formatCount(window.detections)}</span>{' '}
-          <span className="window-card__unit">detections</span>
+          <span className="window-card__unit">detecções</span>
         </span>
         <span className="window-card__diff">
-          {window.difference_pct === null ? 'No typical median to compare' : `${formatSignedPct(window.difference_pct)} vs. typical`}
+          {window.difference_pct === null ? 'Sem mediana típica para comparar' : `${formatSignedPct(window.difference_pct)} em relação ao típico`}
         </span>
       </div>
       <RangeStrip window={window} compact={secondary} />
       <p className="window-card__note">
-        Typical for these dates: {formatWindowValue(window.typical_p25)}–{formatWindowValue(window.typical_p75)}, median{' '}
-        {formatWindowValue(window.typical_median)} (P25–P75 of {formatCount(window.n_windows)} windows within ±15 days, {window.n_years} years).
+        Típico para estas datas: {formatWindowValue(window.typical_p25)}–{formatWindowValue(window.typical_p75)}, mediana{' '}
+        {formatWindowValue(window.typical_median)} (P25–P75 de {formatCount(window.n_windows)} janelas em ±15 dias, {window.n_years} anos).
         {!secondary && window.high_share !== null && (
           <>
             {' '}
-            {formatCount(window.n_high)} high-intensity detections ({formatShare(window.high_share)}).
+            {formatCount(window.n_high)} detecções fortes ({formatShare(window.high_share)}).
           </>
         )}
       </p>
@@ -71,7 +71,7 @@ function RetryButton({ onRetry, waitSeconds }: { onRetry: () => void; waitSecond
   return (
     <div className="notice__actions">
       <button type="button" className="btn btn--quiet" onClick={onRetry} disabled={remaining > 0}>
-        {remaining > 0 ? `Try again in ${remaining} s` : 'Try again'}
+        {remaining > 0 ? `Tentar de novo em ${remaining} s` : 'Tentar de novo'}
       </button>
     </div>
   );
@@ -80,9 +80,9 @@ function RetryButton({ onRetry, waitSeconds }: { onRetry: () => void; waitSecond
 function Story({ steps, index, onIndex, isDemo }: { steps: StoryStep[]; index: number; onIndex: (i: number) => void; isDemo: boolean }) {
   const step = steps[index] ?? steps[0];
   return (
-    <section className="story" aria-label="Explore the example">
+    <section className="story" aria-label="Explore o exemplo">
       <div className="story__head">
-        <h4 className="story__title">Explore the example</h4>
+        <h4 className="story__title">Explore o exemplo</h4>
         <div className="story__steps">
           {steps.map((s, i) => (
             <button
@@ -90,7 +90,7 @@ function Story({ steps, index, onIndex, isDemo }: { steps: StoryStep[]; index: n
               type="button"
               className="story__dot"
               aria-current={i === index ? 'step' : undefined}
-              aria-label={`Question ${i + 1}: ${s.question}`}
+              aria-label={`Pergunta ${i + 1}: ${s.question}`}
               onClick={() => onIndex(i)}
             >
               {i + 1}
@@ -102,7 +102,7 @@ function Story({ steps, index, onIndex, isDemo }: { steps: StoryStep[]; index: n
       <p className="story__a" aria-live="polite">
         {step.answer}
       </p>
-      {isDemo && <p className="story__a">These answers describe the demo data, not a real place.</p>}
+      {isDemo && <p className="story__a">Estas respostas descrevem os dados de demonstração, não um lugar real.</p>}
     </section>
   );
 }
@@ -136,27 +136,27 @@ export function Summary({
   } else if (result.kind === 'no_coverage') {
     notice = (
       <p className="notice" role="status">
-        {result.message} Outside coverage there is no record to compare, which is not the same as zero detections.
+        {result.message} Fora da cobertura não há registro para comparar, o que é diferente de zero detecções.
       </p>
     );
   } else if (result.kind === 'api_unavailable') {
     notice = (
       <div className="notice notice--demo" role="status">
-        The API is unavailable, so the figures below are demo data for the example area, not for your selection.
+        A API está indisponível, então os números abaixo são dados de demonstração da área de exemplo, e não da sua seleção.
         <RetryButton onRetry={onRetry} waitSeconds={null} />
       </div>
     );
   } else if (shown?.isDemo && result.kind !== 'loading') {
     notice = (
       <p className="notice notice--demo" role="note">
-        Demo data: illustrative values from the API contract example, shown so the tool can be explored without the API.
-        {periodIgnoredInDemo && ' The demo always shows its full period; changing the period needs the API.'}
+        Dados de demonstração: valores ilustrativos do exemplo do contrato da API, para explorar a ferramenta sem a API.
+        {periodIgnoredInDemo && ' A demonstração mostra sempre o período inteiro; mudar o período precisa da API.'}
       </p>
     );
   } else if (stale) {
     notice = (
       <p className="notice notice--alert" role="alert">
-        Data may be out of date (more than 6 hours old).
+        Os dados podem estar desatualizados (mais de 6 horas).
       </p>
     );
   }
@@ -170,14 +170,14 @@ export function Summary({
     <aside className={`summary${result.kind === 'loading' ? ' is-loading' : ''}`} aria-labelledby="summary-question" aria-busy={result.kind === 'loading'}>
       <div className="summary__head">
         <h3 id="summary-question" className="summary__question">
-          Is recent fire activity typical here?
+          O fogo recente é típico aqui?
         </h3>
-        {shown?.isDemo && hasData && <span className="chip chip--demo">Demo data</span>}
+        {shown?.isDemo && hasData && <span className="chip chip--demo">Dados de demonstração</span>}
       </div>
 
       {result.kind === 'loading' && (
         <p className="visually-hidden" role="status">
-          Loading the record for this area…
+          Carregando o histórico desta área…
         </p>
       )}
       {notice}
@@ -185,17 +185,17 @@ export function Summary({
       {hasData && data && status && (
         <>
           <p className="summary__verdict">
-            <strong>{VERDICT[status]}</strong> for these dates, with data through {dayLabel(data.recent.data_through)}.
+            <strong>{VERDICT[status]}</strong> para estas datas, com dados até {dayLabel(data.recent.data_through)}.
           </p>
-          <WindowCard title="Last 7 days" window={data.recent.last_7_days} />
-          <WindowCard title="Month to date" window={data.recent.month_to_date} secondary />
+          <WindowCard title="Últimos 7 dias" window={data.recent.last_7_days} />
+          <WindowCard title="Mês até agora" window={data.recent.month_to_date} secondary />
           <div className="summary__meta">
-            <p>Updated {formatUpdatedAt(data.meta.updated_at)}</p>
-            {last?.provisional && <p>Recent days come from near real-time data and are provisional.</p>}
-            {last?.incomplete && <p>The current month is still incomplete.</p>}
+            <p>Atualizado em {formatUpdatedAt(data.meta.updated_at)}</p>
+            {last?.provisional && <p>Os dias recentes vêm de dados em tempo quase real e são provisórios.</p>}
+            {last?.incomplete && <p>O mês atual ainda está incompleto.</p>}
             {data.coverage?.status === 'partial' && (
               <p>
-                Partial coverage: {formatShare(data.coverage.covered_fraction)} of this area is covered; figures use only that part.
+                Cobertura parcial: {formatShare(data.coverage.covered_fraction)} desta área tem cobertura; os números usam só essa parte.
                 {data.coverage.message ? ` ${data.coverage.message}` : ''}
               </p>
             )}
@@ -209,7 +209,7 @@ export function Summary({
             <Story steps={story} index={storyIndex} onIndex={onStoryIndex} isDemo={shown?.isDemo ?? false} />
           )}
           <a className="summary__link" href="#history">
-            View the long-term history
+            Ver o histórico longo
           </a>
         </>
       )}

@@ -20,7 +20,7 @@ export function RangeStrip({ window, compact = false }: { window: RecentWindow; 
       className="range-strip"
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
-      aria-label={`Current ${formatCount(window.detections)} detections; typical range ${formatWindowValue(window.typical_p25)} to ${formatWindowValue(window.typical_p75)}, median ${formatWindowValue(window.typical_median)}.`}
+      aria-label={`Agora: ${formatCount(window.detections)} detecções; faixa típica de ${formatWindowValue(window.typical_p25)} a ${formatWindowValue(window.typical_p75)}, mediana ${formatWindowValue(window.typical_median)}.`}
     >
       <rect className="range-strip__track" x={off} y={TRACK_Y} width={WIDTH - 16} height={h} />
       <rect className="range-strip__band" x={p25} y={TRACK_Y} width={Math.max(1, p75 - p25)} height={h} />
@@ -28,7 +28,7 @@ export function RangeStrip({ window, compact = false }: { window: RecentWindow; 
       <line className="range-strip__value-line" x1={value} x2={value} y1={TRACK_Y - 8} y2={TRACK_Y + h + 4} />
       <path className="range-strip__value" d={`M${value - 5} ${TRACK_Y - 14} H${value + 5} L${value} ${TRACK_Y - 7} Z`} />
       <text x={(p25 + p75) / 2} y={TRACK_Y + h + 16} textAnchor="middle">
-        typical {formatWindowValue(window.typical_p25)}–{formatWindowValue(window.typical_p75)}
+        típico {formatWindowValue(window.typical_p25)}–{formatWindowValue(window.typical_p75)}
       </text>
       <text x={off} y={TRACK_Y + h + 16}>
         0

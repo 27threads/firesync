@@ -55,8 +55,8 @@ interface View {
 const PAGE = 10;
 /** Zoom of a shared link: the whole resolution 4 cell (about 42 km across) and its neighbours. */
 const LINK_ZOOM = 8;
-const cap = (text: string) => text[0]!.toUpperCase() + text.slice(1);
-const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n);
+const STRENGTH_LABEL: Record<string, string> = { high: 'Forte', medium: 'Médio', low: 'Fraco' };
+const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n);
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Popup text for a click on the map. Every value is escaped before it becomes HTML. */
 const popupHtml = ({ title, lines }: MapSummary) =>
@@ -203,7 +203,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         const geometry = (layer as unknown as { toGeoJSON: () => { geometry: GeoJsonPolygon } }).toGeoJSON().geometry;
         if (geometry.type === 'Polygon') {
           announceArea({ type: 'geojson', geometry });
-          setAnnounced('Your drawn area');
+          setAnnounced('A área desenhada');
         }
       });
       mapRef.current = map;
@@ -224,7 +224,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     if (!L || !map) return;
     const { url, maxNativeZoom, attribution } = BASEMAPS[basemap];
     const layer = L.tileLayer(url, {
-      attribution: `Imagery: <a href="https://earthdata.nasa.gov/gibs" rel="noopener">NASA GIBS</a> · ${attribution}${basemap === 'latest' ? `, ${imageDate}` : ''}`,
+      attribution: `Imagens: <a href="https://earthdata.nasa.gov/gibs" rel="noopener">NASA GIBS</a> · ${attribution}${basemap === 'latest' ? `, ${imageDate}` : ''}`,
       maxNativeZoom,
       maxZoom: 14,
       date: imageDate,
@@ -290,7 +290,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         })
         .catch((e: unknown) => {
           if (controller.signal.aborted) return;
-          setError(e instanceof Error ? e.message : 'The recent hot spots are unavailable.');
+          setError(e instanceof Error ? e.message : 'Os focos recentes estão indisponíveis.');
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -450,7 +450,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     setHasShape(true);
     setAreaPanel('none');
     announceArea({ type: 'point', lat, lon, radius_km: km });
-    setAnnounced(`${km} km around ${lat}, ${lon}`);
+    setAnnounced(`${km} km em volta de ${lat}, ${lon}`);
   };
 
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
@@ -471,37 +471,37 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       ))}
       {mode === 'risk' ? (
         <span className="hm-line">
-          Next 14 days{' '}
+          Próximos 14 dias{' '}
           {cell.risk_tier ? (
             <b className="hm-chip" style={{ background: TIER_COLOR[cell.risk_tier], color: cell.risk_tier === 'medium' || cell.risk_tier === 'lower' ? '#222' : '#fff' }}>
               {TIER_LABEL[cell.risk_tier]}
             </b>
           ) : (
-            'unavailable'
+            'indisponível'
           )}
         </span>
       ) : (
         <span className="hm-line">
-          Compared with usual <b className={`hm-chip hm-chip--${cell.alert_level ?? 'normal'}`}>{levelName(cell.alert_level ?? 'normal')}</b>
+          Comparado ao usual <b className={`hm-chip hm-chip--${cell.alert_level ?? 'normal'}`}>{levelName(cell.alert_level ?? 'normal')}</b>
         </span>
       )}
       <span className="hm-line">
-        Right now{' '}
+        Agora{' '}
         {cell.detections_7d == null
-          ? 'unavailable'
+          ? 'indisponível'
           : cell.detections_7d > 0
-            ? `${fmt(cell.detections_7d)} hot spots in 7 days${cell.typical_median != null ? ` (usually ${fmt(cell.typical_median)})` : ''}`
-            : 'No hot spots in the last 24 h'}
+            ? `${fmt(cell.detections_7d)} focos em 7 dias${cell.typical_median != null ? ` (o usual é ${fmt(cell.typical_median)})` : ''}`
+            : 'Nenhum foco nas últimas 24 h'}
       </span>
       {cell.detections_7d != null && cell.typical_median != null && cell.detections_7d > cell.typical_median && (
-        <span className="hm-tag">More than usual for the season</span>
+        <span className="hm-tag">Acima do usual para a época</span>
       )}
     </button>
-    <button type="button" className="hm-share" onClick={() => share(cell)} aria-label={`Copy a link to ${name}`}>
-      {shared?.h3 === cell.h3 && shared.copied ? 'Link copied' : 'Copy link'}
+    <button type="button" className="hm-share" onClick={() => share(cell)} aria-label={`Copiar um link para ${name}`}>
+      {shared?.h3 === cell.h3 && shared.copied ? 'Link copiado' : 'Copiar link'}
     </button>
     {shared?.h3 === cell.h3 && !shared.copied && (
-      <input className="hm-sharelink" readOnly value={shared.url} aria-label={`Link to ${name}`} onFocus={(e) => e.currentTarget.select()} />
+      <input className="hm-sharelink" readOnly value={shared.url} aria-label={`Link para ${name}`} onFocus={(e) => e.currentTarget.select()} />
     )}
     </div>
     );
@@ -509,14 +509,14 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
 
   return (
     <div ref={rootRef} className="hm" data-active={active ? 'true' : 'false'} aria-hidden={!active} {...(active ? {} : { inert: '' as unknown as boolean })}>
-      <div ref={mapNode} className="hm__map" role="application" aria-label="Fire map" />
+      <div ref={mapNode} className="hm__map" role="application" aria-label="Mapa do fogo" />
 
-      <nav className="hm-toolbar" aria-label="Map view and area">
-        <div className="hm-tabs" role="tablist" aria-label="Map view">
+      <nav className="hm-toolbar" aria-label="Vista do mapa e área">
+        <div className="hm-tabs" role="tablist" aria-label="Vista do mapa">
           {(
             [
-              ['fire', 'Fire now'],
-              ['risk', 'Risk, next 14 days'],
+              ['fire', 'Fogo agora'],
+              ['risk', 'Risco nos próximos 14 dias'],
             ] as const
           ).map(([value, label]) => (
             <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)}>
@@ -524,11 +524,11 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
             </button>
           ))}
         </div>
-        <span className="hm-area-label">Area</span>
+        <span className="hm-area-label">Área</span>
         <label className="hm-select">
-          <span className="visually-hidden">Region</span>
+          <span className="visually-hidden">Região</span>
           <select value={regionId} onChange={(e) => goToRegion(e.target.value)}>
-            <option value="">Region: All Brazil</option>
+            <option value="">Região: Brasil inteiro</option>
             {regions.map((r) => (
               <option key={r.region_id} value={String(r.region_id)}>
                 {r.name}
@@ -541,26 +541,26 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
           </svg>
-          Draw area
+          Desenhar área
         </button>
         <button type="button" className="hm-tool" aria-pressed={areaPanel === 'coords'} onClick={() => setAreaPanel(areaPanel === 'coords' ? 'none' : 'coords')}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z" />
             <circle cx="12" cy="10" r="2.5" />
           </svg>
-          Coordinates
+          Coordenadas
         </button>
         {areaPanel === 'draw' && (
-          <div className="hm-popover" role="group" aria-label="Draw an area on the map">
+          <div className="hm-popover" role="group" aria-label="Desenhar uma área no mapa">
             <button type="button" className="hm-row" aria-pressed={drawing === 'Rectangle'} onClick={() => startDraw('Rectangle')}>
-              Rectangle
+              Retângulo
             </button>
             <button type="button" className="hm-row" aria-pressed={drawing === 'Polygon'} onClick={() => startDraw('Polygon')}>
-              Polygon
+              Polígono
             </button>
             {hasShape && (
               <button type="button" className="hm-row" onClick={clearShape}>
-                Clear area
+                Limpar área
               </button>
             )}
           </div>
@@ -576,19 +576,19 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
               <input type="number" step="any" min={-180} max={180} required value={coords.lon} onChange={(e) => setCoords({ ...coords, lon: e.target.value })} />
             </label>
             <label>
-              Radius (km, 1 to 200)
+              Raio (km, de 1 a 200)
               <input type="number" step="any" min={1} max={200} required value={coords.radius} onChange={(e) => setCoords({ ...coords, radius: e.target.value })} />
             </label>
             <button type="submit" className="hm-row hm-row--primary">
-              Show this area
+              Mostrar esta área
             </button>
           </form>
         )}
       </nav>
 
-      <section className="hm-filters" aria-label="Filters">
+      <section className="hm-filters" aria-label="Filtros">
         <button type="button" className="hm-filters__head" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
-          <strong>Filters</strong>
+          <strong>Filtros</strong>
           {count > 0 && <span className="hm-count">{count}</span>}
           <span aria-hidden="true" className={filtersOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
             ▾
@@ -596,78 +596,78 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         </button>
         {filtersOpen && mode === 'fire' && (
           <>
-            <p className="hm-group">Fire strength</p>
+            <p className="hm-group">Força do foco</p>
             {[...INTENSITIES].map((v) => (
               <button key={v} type="button" className="hm-row" aria-pressed={filters.intensities.includes(v)} onClick={() => setFilters({ ...filters, intensities: toggle(filters.intensities, v) })}>
-                <i className={`hm-dot hm-dot--${v}`} /> {cap(v)}
+                <i className={`hm-dot hm-dot--${v}`} /> {STRENGTH_LABEL[v]}
               </button>
             ))}
-            <p className="hm-group">Compared with usual (icon on the map)</p>
+            <p className="hm-group">Comparado ao usual (ícone no mapa)</p>
             {LEVELS.map((v) => (
               <button key={v} type="button" className="hm-row" aria-pressed={filters.levels.includes(v)} onClick={() => setFilters({ ...filters, levels: toggle(filters.levels, v) })}>
-                {v === 'normal' ? <i className="hm-ring" /> : <i className={`hm-icon hm-icon--${v}`}>!</i>} {v === 'normal' ? 'Usual (no icon)' : levelName(v)}
+                {v === 'normal' ? <i className="hm-ring" /> : <i className={`hm-icon hm-icon--${v}`}>!</i>} {v === 'normal' ? 'Dentro do usual (sem ícone)' : levelName(v)}
               </button>
             ))}
           </>
         )}
         {filtersOpen && mode === 'risk' && (
           <>
-            <p className="hm-group">Risk tier</p>
+            <p className="hm-group">Faixa de risco</p>
             {TIERS.map((v) => (
               <button key={v} type="button" className="hm-row" aria-pressed={filters.tiers.includes(v)} onClick={() => setFilters({ ...filters, tiers: toggle(filters.tiers, v) })}>
                 <i className="hm-swatch" style={{ background: TIER_COLOR[v] }} /> {TIER_LABEL[v]}
               </button>
             ))}
-            <p className="hm-group">Cells</p>
+            <p className="hm-group">Áreas</p>
             <button type="button" className="hm-row" aria-pressed={filters.quietOnly} onClick={() => setFilters({ ...filters, quietOnly: !filters.quietOnly })}>
-              <i className="hm-ring hm-ring--quiet" /> No hot spots now
+              <i className="hm-ring hm-ring--quiet" /> Sem focos agora
             </button>
           </>
         )}
       </section>
 
       <div className="hm-right">
-        <section className="hm-status" role="status" aria-label="Data status">
+        <section className="hm-status" role="status" aria-label="Situação dos dados">
           <strong>
             {mode === 'risk'
               ? risk
-                ? `Risk calculated ${brasiliaLabel(risk.scored_at)} (Brasília)`
-                : 'Risk not available for this view'
+                ? `Risco calculado em ${brasiliaLabel(risk.scored_at)} (Brasília)`
+                : 'Risco indisponível nesta vista'
               : data
-                ? `Data updated ${agoLabel(data.updated_at, clock)}`
+                ? `Dados atualizados ${agoLabel(data.updated_at, clock)}`
                 : loading
-                  ? 'Loading recent hot spots…'
-                  : 'Update time unavailable'}
+                  ? 'Carregando os focos recentes…'
+                  : 'Hora da atualização indisponível'}
           </strong>
-          <span>{mode === 'risk' ? 'Looks 14 days ahead' : 'Hot spots seen in the last 24 hours'}</span>
-          <span>{mode === 'risk' ? 'Based on how often fire followed in the past. Not a guarantee.' : 'Recent hot spots can still change'}</span>
+          <span>{mode === 'risk' ? 'Olha 14 dias à frente' : 'Focos vistos nas últimas 24 horas'}</span>
+          <span>{mode === 'risk' ? 'Baseado em quantas vezes houve fogo depois, no passado. Não é garantia.' : 'Os focos recentes ainda podem mudar'}</span>
           {error && (
             <span className="hm-alert">
-              The API did not respond.{' '}
+              A API não respondeu.{' '}
               <button type="button" className="hm-link" onClick={() => setReload((v) => v + 1)}>
-                Retry
+                Tentar de novo
               </button>
             </span>
           )}
-          {mode === 'fire' && fresh && fresh !== 'current' && <span className="hm-alert">{fresh === 'outdated' ? 'Data is outdated' : 'Data may be delayed'}</span>}
+          {mode === 'fire' && fresh && fresh !== 'current' && <span className="hm-alert">{fresh === 'outdated' ? 'Dados desatualizados' : 'Os dados podem estar atrasados'}</span>}
         </section>
         <button type="button" className="hm-indicators" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)}>
-          <span aria-hidden="true">▥</span> Indicators <span className="hm-count">{loading && !data ? '…' : priorities.length}</span>
+          <span aria-hidden="true">▥</span> Indicadores <span className="hm-count">{loading && !data ? '…' : priorities.length}</span>
         </button>
         {panelOpen && (
-          <aside className="hm-panel" aria-label="Where to look first">
-            <button type="button" className="hm-panel__close" onClick={() => setPanelOpen(false)} aria-label="Close indicators">
+          <aside className="hm-panel" aria-label="Onde olhar primeiro">
+            <button type="button" className="hm-panel__close" onClick={() => setPanelOpen(false)} aria-label="Fechar indicadores">
               ×
             </button>
-            <h2>Where to look first</h2>
+            <h2>Onde olhar primeiro</h2>
             {alerts && (
               <p className="hm-sub">
                 {mode === 'risk'
-                  ? `${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} very high · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} high areas in view`
-                  : `${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} critical · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} attention areas in view`}
+                  ? `Áreas na vista: ${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} muito alto · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} alto`
+                  : `Áreas na vista: ${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} muito acima do usual · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} acima do usual`}
               </p>
             )}
-            {!alerts && !loading && <p className="hm-sub">Risk levels are not available for this view. Zoom in.</p>}
+            {!alerts && !loading && <p className="hm-sub">Os níveis de risco não estão disponíveis nesta vista. Aproxime o mapa.</p>}
             {mode === 'risk' ? (
               groupByTier(priorities).map(({ tier, cells }) => {
                 const open = groupOpen[tier] ?? tierStartsOpen(tier);
@@ -677,7 +677,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
                     <button type="button" className="hm-grouphead" aria-expanded={open} onClick={() => setGroupOpen((o) => ({ ...o, [tier]: !open }))}>
                       <i className="hm-swatch" style={{ background: TIER_COLOR[tier] }} />
                       <strong>{TIER_LABEL[tier]}</strong>
-                      <span>{fmt(cells.length)} areas</span>
+                      <span>{fmt(cells.length)} áreas</span>
                       <span aria-hidden="true" className={open ? 'hm-caret hm-caret--open' : 'hm-caret'}>
                         ▾
                       </span>
@@ -686,7 +686,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
                       <>
                         {cells.slice(0, limit).map(card)}
                         <p className="hm-sub">
-                          Showing {Math.min(limit, cells.length)} of {fmt(cells.length)} areas ({PAGE} at a time)
+                          Mostrando {Math.min(limit, cells.length)} de {fmt(cells.length)} áreas ({PAGE} por vez)
                         </p>
                         {cells.length > limit && (
                           <button type="button" className="hm-more" onClick={() => setGroupShown((g) => ({ ...g, [tier]: limit + PAGE }))}>
@@ -703,7 +703,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
                 {priorities.slice(0, shown).map(card)}
                 {alerts && (
                   <p className="hm-sub">
-                    Showing {Math.min(shown, priorities.length)} of {fmt(priorities.length)} areas ({PAGE} at a time)
+                    Mostrando {Math.min(shown, priorities.length)} de {fmt(priorities.length)} áreas ({PAGE} por vez)
                   </p>
                 )}
                 {priorities.length > shown && (
@@ -717,9 +717,9 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         )}
       </div>
 
-      <section className={`hm-legend${legendOpen ? ' hm-legend--open' : ''}`} aria-label="Legend">
+      <section className={`hm-legend${legendOpen ? ' hm-legend--open' : ''}`} aria-label="Legenda">
         <button type="button" className="hm-legend__head" aria-expanded={legendOpen} onClick={() => setLegendOpen((v) => !v)}>
-          <span>Legend</span>
+          <span>Legenda</span>
           <span aria-hidden="true" className={legendOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
             ▾
           </span>
@@ -727,40 +727,40 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         {legendOpen &&
           (mode === 'fire' ? (
             <>
-              <h3>Heat concentration · last 24 h</h3>
+              <h3>Focos por área · últimas 24 h</h3>
               <div className="hm-gradient" style={{ background: COUNT_GRADIENT }} />
               <div className="hm-gradient-labels">
                 <span>1</span>
                 <span>10</span>
                 <span>100+</span>
               </div>
-              <small>Hot spots per area: the more yellow, the more.</small>
-              <p className="hm-sym-title">More than usual for the season</p>
+              <small>Quanto mais amarelo, mais focos na área.</small>
+              <p className="hm-sym-title">Acima do usual para a época</p>
               <p className="hm-sym">
-                <i className="hm-icon hm-icon--critical" title="Strongly above the usual for this time of year">
+                <i className="hm-icon hm-icon--critical" title="Muito acima do usual para esta época do ano">
                   !
                 </i>{' '}
-                Critical
-                <i className="hm-icon hm-icon--attention" title="Above the usual for this time of year">
+                Muito acima do usual
+                <i className="hm-icon hm-icon--attention" title="Acima do usual para esta época do ano">
                   !
                 </i>{' '}
-                Attention
+                Acima do usual
               </p>
-              <small>No icon = usual. Icons show when you zoom in.</small>
+              <small>Sem ícone = dentro do usual. Os ícones aparecem ao aproximar.</small>
             </>
           ) : (
             <>
-              <h3>Fire risk, next 14 days</h3>
+              <h3>Risco de fogo nos próximos 14 dias</h3>
               {TIERS.map((t) => {
                 const share = risk?.tiers.find((x) => x.tier === t)?.historical_share;
                 return (
                   <p key={t} className="hm-sym">
                     <i className="hm-swatch" style={{ background: TIER_COLOR[t] }} /> {TIER_LABEL[t]}
-                    {share != null && ` · fire followed in ${Math.round(share * 100)}% of past cases`}
+                    {share != null && ` · houve fogo em ${Math.round(share * 100)}% dos casos passados`}
                   </p>
                 );
               })}
-              <small>"More than usual" = above this time of year.</small>
+              <small>"Acima do usual" = acima do normal para esta época do ano.</small>
             </>
           ))}
       </section>
@@ -770,24 +770,24 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         className="hm-basemap"
         aria-pressed={basemap === 'latest'}
         onClick={() => setBasemap((b) => (b === 'latest' ? 'clear' : 'latest'))}
-        title={basemap === 'latest' ? 'Back to the clear view (NASA Blue Marble)' : latestImageLabel(imageDate)}
+        title={basemap === 'latest' ? 'Voltar à vista limpa (NASA Blue Marble)' : latestImageLabel(imageDate)}
       >
-        {basemap === 'latest' ? 'Clear view' : 'Latest image'}
+        {basemap === 'latest' ? 'Vista limpa' : 'Imagem mais recente'}
       </button>
       {basemap === 'latest' && <p className="hm-imagedate">{latestImageLabel(imageDate)}</p>}
 
-      <div className="hm-zoom" role="toolbar" aria-label="Map navigation">
-        <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" title="Zoom in">
+      <div className="hm-zoom" role="toolbar" aria-label="Navegação do mapa">
+        <button type="button" onClick={() => zoomBy(1)} aria-label="Aproximar" title="Aproximar">
           +
         </button>
-        <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" title="Zoom out">
+        <button type="button" onClick={() => zoomBy(-1)} aria-label="Afastar" title="Afastar">
           −
         </button>
         <button
           type="button"
           onClick={() => mapRef.current?.setView([SURFACE_VIEW.latitude, SURFACE_VIEW.longitude], SURFACE_VIEW.zoom, { animate: false })}
-          aria-label="Center on Brazil"
-          title="Center on Brazil"
+          aria-label="Centralizar no Brasil"
+          title="Centralizar no Brasil"
         >
           ⌖
         </button>
@@ -795,7 +795,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
 
       {announced && (
         <button type="button" className="hm-announce" onClick={onNext}>
-          Calendar below now shows <b>{announced}</b> · See it
+          O calendário abaixo agora mostra <b>{announced}</b> · Ver
         </button>
       )}
 
@@ -803,11 +803,11 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m6 15 6-6 6 6" />
         </svg>
-        Back to the globe
+        Voltar ao globo
       </button>
 
       <button type="button" className="hm-next" onClick={onNext}>
-        See the fire calendar
+        Ver o calendário do fogo
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -815,21 +815,21 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
 
       <footer ref={footRef} className="hm-footnote">
         {mode === 'fire' ? (
-          <span>Recent hot spots (NASA FIRMS, VIIRS) can still change. Usual does not mean safe.</span>
+          <span>Os focos recentes (NASA FIRMS, VIIRS) ainda podem mudar. Dentro do usual não quer dizer seguro.</span>
         ) : (
           <span>
-            Tiers show how often significant fire followed in past data (Brazil, 2021–2024):{' '}
+            As faixas mostram quantas vezes houve fogo significativo depois, nos dados passados (Brasil, 2021–2024):{' '}
             {TIERS.map((t) => {
               const share = risk?.tiers.find((x) => x.tier === t)?.historical_share;
               return share != null ? `${TIER_LABEL[t]} ${Math.round(share * 100)}%` : null;
             })
               .filter(Boolean)
               .join(' · ')}
-            . {risk && `Calculated ${brasiliaLabel(risk.scored_at)} (Brasília).`} <a href="#method">How reliable is this?</a>
+            . {risk && `Calculado em ${brasiliaLabel(risk.scored_at)} (Brasília).`} <a href="#method">Quão confiável é isso?</a>
           </span>
         )}
         <span>
-          Data: NASA FIRMS · <a href="#credits">Data & credits</a>
+          Dados: NASA FIRMS · <a href="#credits">Dados e créditos</a>
         </span>
       </footer>
     </div>

@@ -15,18 +15,18 @@ describe('placeName', () => {
   });
 
   it('falls back to the coordinates when the place is unknown', () => {
-    expect(placeName(null, -3.2, -52.2)).toBe('Area near 3.20°S, 52.20°W');
-    expect(placeName(undefined, -3.2, -52.2)).toBe('Area near 3.20°S, 52.20°W');
-    expect(placeName(place({ municipality: null, state: null }), -3.2, -52.2)).toBe('Area near 3.20°S, 52.20°W');
+    expect(placeName(null, -3.2, -52.2)).toBe('Área perto de 3.20°S, 52.20°O');
+    expect(placeName(undefined, -3.2, -52.2)).toBe('Área perto de 3.20°S, 52.20°O');
+    expect(placeName(place({ municipality: null, state: null }), -3.2, -52.2)).toBe('Área perto de 3.20°S, 52.20°O');
   });
 });
 
 describe('protectedAreas', () => {
   it('lists indigenous lands and conservation units with their kind, in that order', () => {
     expect(protectedAreas(place({ indigenous_lands: ['Kayapó'], conservation_units: ['Parque A', 'Reserva B'] }))).toEqual([
-      'Indigenous land: Kayapó',
-      'Conservation unit: Parque A',
-      'Conservation unit: Reserva B',
+      'Terra indígena: Kayapó',
+      'Unidade de conservação: Parque A',
+      'Unidade de conservação: Reserva B',
     ]);
   });
 

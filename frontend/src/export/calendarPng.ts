@@ -33,21 +33,21 @@ export async function renderCalendarPng(months: CalendarMonth[], meta: CalendarP
   canvas.width = width * scale;
   canvas.height = height * scale;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('This browser cannot draw the image.');
+  if (!ctx) throw new Error('Este navegador não consegue desenhar a imagem.');
   ctx.scale(scale, scale);
 
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = INK;
   ctx.font = `600 18px ${FONT}`;
-  ctx.fillText('firesync · Monthly fire detections, VIIRS scale', 24, 36);
+  ctx.fillText('firesync · Detecções mensais de fogo, escala do VIIRS', 24, 36);
   ctx.fillStyle = SOFT;
   ctx.font = `13px ${FONT}`;
   ctx.fillText(`${meta.areaLabel} · ${meta.periodLabel} (UTC)`, 24, 58);
   if (meta.isDemo) {
     ctx.fillStyle = '#8a5800';
     ctx.font = `600 13px ${FONT}`;
-    ctx.fillText('Demo data: illustrative values from the API contract example, not measurements.', 24, 78);
+    ctx.fillText('Dados de demonstração: valores ilustrativos do exemplo do contrato da API, não são medições.', 24, 78);
   }
 
   ctx.fillStyle = SOFT;
@@ -136,13 +136,13 @@ export async function renderCalendarPng(months: CalendarMonth[], meta: CalendarP
   ctx.fillStyle = SOFT;
   ctx.font = `11px ${FONT}`;
   ctx.fillText(
-    'Cividis, log scale. Hatched: estimated from MODIS Aqua with a P5–P95 range. Dashed: incomplete. Dot: provisional. Line: Feb 2012, VIIRS begins.',
+    'Cividis, escala logarítmica. Hachurado: estimado a partir do MODIS Aqua, com faixa P5–P95. Tracejado: incompleto. Ponto: provisório. Linha: fev 2012, começa o VIIRS.',
     24,
     footY,
   );
-  ctx.fillText('Data: NASA FIRMS, MODIS C6.1 (Aqua) and VIIRS C2 (S-NPP, NOAA-20). Counts are detections, not fires.', 24, footY + 18);
+  ctx.fillText('Dados: NASA FIRMS, MODIS C6.1 (Aqua) e VIIRS C2 (S-NPP, NOAA-20). As contagens são detecções, não incêndios.', 24, footY + 18);
 
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not create the image.'))), 'image/png');
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Não foi possível criar a imagem.'))), 'image/png');
   });
 }

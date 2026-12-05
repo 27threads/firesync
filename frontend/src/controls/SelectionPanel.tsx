@@ -64,7 +64,7 @@ export function SelectionPanel({
   }
 
   return (
-    <section className="controls" data-open={open} aria-label="Area and period">
+    <section className="controls" data-open={open} aria-label="Área e período">
       <button
         type="button"
         className="controls__toggle"
@@ -72,7 +72,7 @@ export function SelectionPanel({
         aria-controls={`${uid}-body`}
         onClick={() => setOpen((v) => !v)}
       >
-        <span>Area and period</span>
+        <span>Área e período</span>
         <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
       <div className="controls__body" id={`${uid}-body`}>
@@ -84,13 +84,13 @@ export function SelectionPanel({
               onShowExample();
             }}
           >
-            Explore the example
+            Explore o exemplo
           </button>
-          <p className="controls__hint">Or pick a region below. To draw an area, use Draw area on the map at the top.</p>
+          <p className="controls__hint">Ou escolha uma região abaixo. Para desenhar uma área, use Desenhar área no mapa do topo.</p>
         </div>
 
         <div className="field">
-          <label htmlFor={`${uid}-region`}>Region</label>
+          <label htmlFor={`${uid}-region`}>Região</label>
           <select
             id={`${uid}-region`}
             value={regionValue}
@@ -101,7 +101,7 @@ export function SelectionPanel({
             }}
           >
             <option value="">
-              {regions.length > 0 ? 'Choose a region' : apiStatus === 'checking' ? 'Loading regions…' : 'Regions need the API'}
+              {regions.length > 0 ? 'Escolha uma região' : apiStatus === 'checking' ? 'Carregando regiões…' : 'As regiões precisam da API'}
             </option>
             {regions.map((r) => (
               <option key={r.region_id} value={r.region_id}>
@@ -112,10 +112,10 @@ export function SelectionPanel({
         </div>
 
         <details className="controls__more">
-          <summary>More options: coordinates and period</summary>
+          <summary>Mais opções: coordenadas e período</summary>
           <div className="controls__more-body">
             <form className="controls__group" onSubmit={submitPoint} noValidate>
-              <span className="controls__legend">Point and radius</span>
+              <span className="controls__legend">Ponto e raio</span>
               <div className="controls__row">
                 <div className="field">
                   <label htmlFor={`${uid}-lat`}>Latitude</label>
@@ -127,7 +127,7 @@ export function SelectionPanel({
                 </div>
               </div>
               <div className="field">
-                <label htmlFor={`${uid}-radius`}>Radius (km, 1 to 200)</label>
+                <label htmlFor={`${uid}-radius`}>Raio (km, de 1 a 200)</label>
                 <input id={`${uid}-radius`} inputMode="decimal" value={radius} onChange={(e) => setRadius(e.target.value)} aria-invalid={!!pointErrors.radius} />
               </div>
               {Object.values(pointErrors).map((msg) => (
@@ -136,25 +136,25 @@ export function SelectionPanel({
                 </span>
               ))}
               <button type="submit" className="ctl-btn ctl-btn--primary">
-                Show this area
+                Mostrar esta área
               </button>
             </form>
 
             <form className="controls__group" onSubmit={submitPeriod} noValidate>
-              <span className="controls__legend">Period (UTC)</span>
+              <span className="controls__legend">Período (UTC)</span>
               <div className="controls__row">
                 <div className="field">
-                  <label htmlFor={`${uid}-start`}>From</label>
+                  <label htmlFor={`${uid}-start`}>De</label>
                   <input id={`${uid}-start`} type="month" min={DEFAULT_START_MONTH} max={lastMonth} value={start} onChange={(e) => setStart(e.target.value)} />
                 </div>
                 <div className="field">
-                  <label htmlFor={`${uid}-end`}>To</label>
+                  <label htmlFor={`${uid}-end`}>Até</label>
                   <input id={`${uid}-end`} type="month" min={DEFAULT_START_MONTH} max={lastMonth} value={end} onChange={(e) => setEnd(e.target.value)} />
                 </div>
               </div>
               {periodError && <span className="field__error">{periodError}</span>}
               <button type="submit" className="ctl-btn">
-                Apply period
+                Aplicar período
               </button>
             </form>
           </div>

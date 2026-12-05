@@ -4,27 +4,27 @@ export interface OpeningChapter {
   copy: string;
 }
 
-export const OPENING_AUDIENCE = 'NASA Space Apps 2026 · for fire brigades, civil defense and land managers';
+export const OPENING_AUDIENCE = 'NASA Space Apps 2026 · para brigadas, defesa civil e gestores de território';
 
 export const OPENING_CHAPTERS: readonly OpeningChapter[] = [
   {
-    label: 'Our planet',
-    title: ['Is this fire normal?', 'Here, this season.'],
-    copy: "NASA FIRMS shows where fire is. firesync tells you if it's normal.",
+    label: 'Nosso planeta',
+    title: ['Esse fogo é normal?', 'Aqui, nesta época.'],
+    copy: 'O NASA FIRMS mostra onde há fogo. O firesync diz se isso é normal.',
   },
   {
-    label: 'The record',
-    title: ['Two satellites.', 'One fire history.'],
-    copy: 'MODIS and VIIRS harmonized into one monthly record since 2003, with the uncertainty shown.',
+    label: 'O histórico',
+    title: ['Dois satélites.', 'Uma história do fogo.'],
+    copy: 'MODIS e VIIRS unidos numa só série mensal desde 2003, com a faixa de incerteza à vista.',
   },
   {
-    label: 'Your place',
-    title: ['The present.', 'In context.'],
-    copy: 'Compare the last 7 days with what is typical for the same area and season.',
+    label: 'O seu lugar',
+    title: ['O presente.', 'Com contexto.'],
+    copy: 'Compare os últimos 7 dias com o que é típico para a mesma área e época.',
   },
 ];
 
-export const OPENING_DATA_CREDIT = 'Data: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20)';
+export const OPENING_DATA_CREDIT = 'Dados: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20)';
 
 // A série usa o MODIS só do Aqua e um VIIRS por vez: S-NPP até 2 nov 2026, NOAA-20 depois.
 export const SPACECRAFT_LABELS = [

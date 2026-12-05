@@ -40,7 +40,7 @@ export function ExportBar({ data, isDemo, request, areaLabel, periodLabel }: Exp
       const blob = await renderCalendarPng(data.months, { areaLabel, periodLabel, isDemo });
       downloadBlob(blob, `${prefix}-calendar.png`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create the image.');
+      setError(e instanceof Error ? e.message : 'Não foi possível criar a imagem.');
     } finally {
       setBusy(null);
     }
@@ -57,7 +57,7 @@ export function ExportBar({ data, isDemo, request, areaLabel, periodLabel }: Exp
       setError(
         e instanceof ApiClientError && e.code !== 'http_error'
           ? e.message
-          : 'The audit package could not be downloaded because the API did not respond. Try again later.',
+          : 'Não foi possível baixar o pacote de auditoria porque a API não respondeu. Tente de novo mais tarde.',
       );
     } finally {
       setBusy(null);
@@ -70,30 +70,30 @@ export function ExportBar({ data, isDemo, request, areaLabel, periodLabel }: Exp
         <div>
           <h3 id="exports-title">Downloads</h3>
           <p>
-            Take this analysis with you. The audit package includes the raw counts and the conversion factors, so anyone can
-            recompute the calendar.
+            Leve esta análise com você. O pacote de auditoria traz as contagens brutas e os fatores de conversão, para qualquer pessoa
+            recalcular o calendário.
           </p>
         </div>
       </div>
       <ul className="exports__list">
         <li>
           <button type="button" className="btn btn--quiet" onClick={png} disabled={busy === 'png'}>
-            Calendar (PNG)
+            Calendário (PNG)
           </button>
         </li>
         <li>
           <button type="button" className="btn btn--quiet" onClick={() => downloadBlob(csv(buildMonthsCsv(data.months)), `${prefix}-monthly-series.csv`)}>
-            Monthly series (CSV)
+            Série mensal (CSV)
           </button>
         </li>
         <li>
           <button type="button" className="btn btn--quiet" onClick={() => downloadBlob(csv(buildYearsCsv(data.years)), `${prefix}-annual-totals.csv`)}>
-            Annual totals (CSV)
+            Totais anuais (CSV)
           </button>
         </li>
         <li>
           <button type="button" className="btn btn--quiet" onClick={() => downloadBlob(csv(buildSeasonalityCsv(data.seasonality)), `${prefix}-seasonality.csv`)}>
-            Seasonality (CSV)
+            Padrão da estação (CSV)
           </button>
         </li>
         <li>
@@ -104,15 +104,15 @@ export function ExportBar({ data, isDemo, request, areaLabel, periodLabel }: Exp
             disabled={!auditAvailable || busy === 'zip'}
             aria-describedby="audit-note"
           >
-            {busy === 'zip' ? 'Preparing audit package…' : 'Download audit package (ZIP)'}
+            {busy === 'zip' ? 'Preparando o pacote de auditoria…' : 'Baixar pacote de auditoria (ZIP)'}
           </button>
         </li>
       </ul>
       <p className="exports__note" id="audit-note">
         {auditAvailable
-          ? 'The audit package is built by the API from the same area and period.'
-          : 'The audit package is built by the API from the selected area. It is not available for demo data.'}
-        {isDemo && ' Files from the demo are named firesync-demo.'}
+          ? 'A API monta o pacote de auditoria com a mesma área e o mesmo período.'
+          : 'A API monta o pacote de auditoria com a área escolhida. Ele não existe para os dados de demonstração.'}
+        {isDemo && ' Os arquivos da demonstração se chamam firesync-demo.'}
       </p>
       {error && (
         <p className="notice notice--alert" role="alert">

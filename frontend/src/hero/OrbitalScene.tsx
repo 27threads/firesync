@@ -43,7 +43,7 @@ export default function OrbitalScene({ playing, progress, onSurfaceReady, onGlob
     const contextRestored = () => { surface.needsUpdate = true; setUnavailable(false); };
     renderer.domElement.addEventListener('webglcontextlost', contextLost);
     renderer.domElement.addEventListener('webglcontextrestored', contextRestored);
-    renderer.domElement.setAttribute('aria-label', 'Earth with illustrative orbiting satellite models');
+    renderer.domElement.setAttribute('aria-label', 'Terra com modelos ilustrativos de satélites em órbita');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(SURFACE_VIEW.fov, 1, 0.01, 80);
     camera.position.set(0, 0.65, 8.4);
@@ -359,5 +359,5 @@ export default function OrbitalScene({ playing, progress, onSurfaceReady, onGlob
       renderer.domElement.remove();
     };
   }, []);
-  return <div className="orbital-canvas" ref={host}>{unavailable && <div className="orbital-fallback"><img src={earthUrl} alt="Earth surface" /><span>Interactive globe unavailable on this device</span></div>}</div>;
+  return <div className="orbital-canvas" ref={host}>{unavailable && <div className="orbital-fallback"><img src={earthUrl} alt="Superfície da Terra" /><span>Globo interativo indisponível neste aparelho</span></div>}</div>;
 }

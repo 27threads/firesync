@@ -2,8 +2,8 @@ import { MONTH_NAMES } from './calendar/calendarModel';
 
 // Formatação dos números e datas da tela. Datas sempre em UTC (regra do CLAUDE.md).
 
-const countFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const windowFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const countFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const windowFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 export function formatCount(value: number): string {
   return countFormat.format(value);
@@ -15,7 +15,7 @@ export function formatWindowValue(value: number): string {
 }
 
 export function formatSignedPct(value: number | null): string {
-  if (value === null) return 'n/a';
+  if (value === null) return 'n/d';
   const rounded = Math.round(value * 100);
   if (rounded === 0) return '0%';
   return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded)}%`;

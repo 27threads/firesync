@@ -18,15 +18,15 @@ export function rangeStripScale(window: RecentWindow, width: number) {
 }
 
 const SOURCE_LABELS: Record<YearSource, string> = {
-  observed_viirs: 'Observed (VIIRS)',
-  estimated_modis: 'Estimated from MODIS',
-  mixed: 'Mixed (MODIS + VIIRS)',
+  observed_viirs: 'Observado (VIIRS)',
+  estimated_modis: 'Estimado a partir do MODIS',
+  mixed: 'Misto (MODIS + VIIRS)',
 };
 
 const SOURCE_PHRASES: Record<YearSource, string> = {
-  observed_viirs: 'observed by VIIRS',
-  estimated_modis: 'estimated from MODIS',
-  mixed: 'mixed (MODIS + VIIRS)',
+  observed_viirs: 'observado pelo VIIRS',
+  estimated_modis: 'estimado a partir do MODIS',
+  mixed: 'misto (MODIS + VIIRS)',
 };
 
 export function sourceLabel(source: YearSource): string {
@@ -51,9 +51,9 @@ function toRankingRow(item: YearTotal): RankingRow {
   const incomplete = !item.complete;
   const rankLabel = incomplete || item.rank === null ? null : String(item.rank);
 
-  const parts = [`${item.year}`, `${formatCount(item.detections)} detections${incomplete ? ' so far' : ''}`, SOURCE_PHRASES[item.source]];
-  if (hasBand) parts.push(`range ${formatCount(item.band_low!)} to ${formatCount(item.band_high!)}`);
-  if (incomplete) parts.push('incomplete year');
+  const parts = [`${item.year}`, `${formatCount(item.detections)} detecções${incomplete ? ' até agora' : ''}`, SOURCE_PHRASES[item.source]];
+  if (hasBand) parts.push(`faixa de ${formatCount(item.band_low!)} a ${formatCount(item.band_high!)}`);
+  if (incomplete) parts.push('ano incompleto');
 
   return {
     year: item.year,
@@ -65,7 +65,7 @@ function toRankingRow(item: YearTotal): RankingRow {
     source: item.source,
     hatched: item.source !== 'observed_viirs',
     incomplete,
-    label: `${rankLabel ? `Rank ${rankLabel}` : 'Not ranked'}: ${parts.join(', ')}`,
+    label: `${rankLabel ? `Posição ${rankLabel}` : 'Sem posição'}: ${parts.join(', ')}`,
   };
 }
 
@@ -100,7 +100,7 @@ export function completeSeasonality(items: SeasonalityMonth[]): CompleteSeasonal
 }
 
 /** Shown instead of a seasonal chart when completeSeasonality is null. */
-export const NO_COMPLETE_YEAR = 'No complete year in this period, so there is no seasonal pattern to compare with. Widen the period to include at least one full year.';
+export const NO_COMPLETE_YEAR = 'Não há ano completo neste período, então não há padrão de estação para comparar. Amplie o período para incluir pelo menos um ano inteiro.';
 
 export function buildSeasonality(items: CompleteSeasonalityMonth[]): SeasonalityModel {
   const sorted = [...items].sort((a, b) => a.month_of_year - b.month_of_year);
