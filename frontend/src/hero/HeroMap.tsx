@@ -37,7 +37,7 @@ import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
 import { buildFireCard, type CellContext, type FireCard, type FireCardInput } from './fireCard';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
-import { fetchWeather, windArrowHtml, windGrid, type Weather } from './weather';
+import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
 import './heroMap.css';
 
@@ -116,6 +116,8 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
   // Camadas para quem combate: vento ligado de início; estradas e inclinação quando a pessoa pede.
   const [layers, setLayers] = useState<Record<MapLayerId, boolean>>({ wind: true, roads: false, slope: false });
   const [windInfo, setWindInfo] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  // Vento mais fraco e mais forte entre as leituras da vista, para a legenda.
+  const [windRange, setWindRange] = useState<[number, number] | null>(null);
   // Células H3 da vista quando o mapa mostra os pixels: dão o "comparado ao usual" e o risco do card.
   const [cells, setCells] = useState<RecentDetectionsHexagonsResponse | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -508,8 +510,10 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     const L = leafletRef.current;
     const group = windLayer.current;
     if (!L || !group) return;
-    group.clearLayers();
+    // As setas antigas ficam até as novas chegarem; só somem quando a camada é desligada.
     if (!layers.wind || !active || !view) {
+      group.clearLayers();
+      setWindRange(null);
       setWindInfo('idle');
       return;
     }
@@ -526,16 +530,28 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
           });
           if (controller.signal.aborted) return;
           group.clearLayers();
-          for (const [la, lo] of grid) {
-            const w = windCache.current.get(`${la},${lo}`);
-            if (!w) continue;
-            L.marker([la, lo], {
-              pane: 'hm-wind',
-              icon: L.divIcon({ className: 'hm-wind', html: windArrowHtml(w), iconSize: [34, 44], iconAnchor: [17, 22] }),
-              interactive: false,
-              keyboard: false,
-            }).addTo(group);
+          const map = mapRef.current;
+          const samples = grid.map(([la, lo]) => windCache.current.get(`${la},${lo}`)).filter((w): w is Weather => Boolean(w));
+          if (!map || samples.length === 0) throw new Error('sem vento');
+          // Campo de vento: uma seta fina a cada 48 px da tela, interpolada das leituras, com o comprimento pela
+          // velocidade. Todas as setas viram duas linhas no canvas (contorno escuro e traço claro), meio transparentes.
+          const STEP = 48;
+          const size = map.getSize();
+          const parts: import('leaflet').LatLngExpression[][] = [];
+          for (let y = STEP / 2; y < size.y; y += STEP) {
+            for (let x = STEP / 2 + ((y / STEP) % 2 ? STEP / 2 : 0); x < size.x; x += STEP) {
+              const at = map.containerPointToLatLng([x, y]);
+              const wind = interpolateWind(samples, at.lat, at.lng);
+              if (!wind) continue;
+              for (const line of arrowShape(x, y, wind)) parts.push(line.map((pt) => map.containerPointToLatLng(pt)));
+            }
           }
+          const renderer = L.canvas({ pane: 'hm-wind', padding: 0.2 });
+          const base = { renderer, interactive: false, lineCap: 'round' as const, lineJoin: 'round' as const };
+          L.polyline(parts, { ...base, color: '#0b0d10', weight: 3.2, opacity: 0.22 }).addTo(group);
+          L.polyline(parts, { ...base, color: '#ffffff', weight: 1.4, opacity: 0.62 }).addTo(group);
+          const speeds = samples.map((w) => w.windKmh);
+          setWindRange([Math.min(...speeds), Math.max(...speeds)]);
           setWindInfo('ok');
         })
         .catch(() => {
@@ -975,8 +991,12 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
               </small>
               {layers.wind && (
                 <p className="hm-sym">
-                  <span className="hm-wind hm-wind--legend" dangerouslySetInnerHTML={{ __html: windArrowHtml({ windFromDeg: 180, windKmh: 15 } as Weather) }} />
-                  Para onde o vento vai, em km/h
+                  <svg className="hm-wind-key" viewBox="0 0 40 16" aria-hidden="true">
+                    <path d="M4 8h12M12 5l4 3-4 3" />
+                    <path d="M20 8h17M33 4.5l4 3.5-4 3.5" />
+                  </svg>
+                  Vento agora: a seta mostra para onde o fogo é empurrado; mais comprida, mais forte
+                  {windRange && ` (${Math.round(windRange[0])} a ${Math.round(windRange[1])} km/h na vista)`}
                 </p>
               )}
               {layers.slope && (

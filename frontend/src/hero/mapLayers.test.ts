@@ -1,7 +1,7 @@
 import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
 import { buildFireCard, distanceText } from './fireCard';
 import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
-import { compass, compassWord, downwindDeg, parseWeather, weatherUrl, windArrowHtml, windGrid, type Weather } from './weather';
+import { arrowLength, arrowShape, compass, compassWord, downwindDeg, interpolateWind, parseWeather, weatherUrl, windGrid, type Weather } from './weather';
 import type { RecentPointProperties } from '../api/types';
 
 describe('vento (Open-Meteo)', () => {
@@ -25,9 +25,27 @@ describe('vento (Open-Meteo)', () => {
     expect(compass(350)).toBe('N');
     expect(compassWord(270)).toBe('oeste');
     expect(downwindDeg(45)).toBe(225);
-    const w = { windFromDeg: 90, windKmh: 14.6 } as Weather;
-    expect(windArrowHtml(w)).toContain('rotate(270deg)');
-    expect(windArrowHtml(w)).toContain('>15<');
+  });
+
+  const sample = (lat: number, lon: number, fromDeg: number, kmh: number) => ({ lat, lon, windFromDeg: fromDeg, windKmh: kmh }) as Weather;
+
+  it('interpola o vento entre as leituras pelas componentes, não pelo ângulo', () => {
+    // De 170° e de 190° (ambos quase do sul): no meio o vento vai para o norte, e não para o sul.
+    const mid = interpolateWind([sample(0, 0, 170, 10), sample(0, 1, 190, 10)], 0, 0.5)!;
+    expect(Math.round(mid.toDeg) % 360).toBe(0);
+    expect(mid.speed).toBeCloseTo(10 * Math.cos((10 * Math.PI) / 180), 5);
+    // Em cima de uma leitura, vale a leitura.
+    expect(interpolateWind([sample(0, 0, 90, 12), sample(0, 1, 0, 30)], 0, 0)).toEqual({ speed: 12, toDeg: 270 });
+    expect(interpolateWind([], 0, 0)).toBeNull();
+  });
+
+  it('desenha a seta apontando para onde o vento vai, maior com mais vento', () => {
+    const [shaft, head] = arrowShape(100, 100, { speed: 40, toDeg: 90 });
+    expect(shaft![0]![0]).toBeLessThan(shaft![1]![0]); // vai para o leste: da esquerda para a direita
+    expect(shaft![1]![1]).toBeCloseTo(100, 5);
+    expect(head![1]).toEqual(shaft![1]);
+    expect(arrowLength(5)).toBeLessThan(arrowLength(30));
+    expect(arrowLength(80)).toBe(arrowLength(40));
   });
 
   it('monta uma grade sem pontos repetidos', () => {
