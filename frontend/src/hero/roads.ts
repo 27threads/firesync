@@ -5,7 +5,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 
 export const ROAD_COLOR = '#ffd400';
-export const ROAD_OPACITY = 0.4;
+export const ROAD_OPACITY = 0.55;
 /** Antes disso a vista é larga demais para estrada servir de referência. */
 export const ROADS_MIN_ZOOM = 8;
 /** Os tiles vetoriais vão até o 14; mais perto, desenha o pedaço do tile 14 ampliado, com as linhas ainda nítidas. */
