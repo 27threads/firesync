@@ -61,7 +61,7 @@ class FakeApiRepository:
     def map_rows(self, query, now):
         return {'total': self.map_count, 'expires_at': now + timedelta(hours=query.hours),
                 'hexagons': [{'h3': h3.str_to_int(CELL), 'detections': self.map_count,
-                              'n_low': 0, 'n_medium': 0, 'n_high': self.map_count}],
+                              'n_low': 0, 'n_medium': 0, 'n_high': self.map_count, 'frp_sum': 31.5}],
                 'points': [{'satellite': 'N20', 'longitude': -60, 'latitude': -3,
                             'acquired_utc': '2026-11-14T12:00:00Z', 'confidence': 'high',
                             'intensity': 'high', 'daynight': 'D', 'frp': 31.5}] if self.map_count <= 50_000 else None,

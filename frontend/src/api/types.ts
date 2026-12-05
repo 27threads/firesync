@@ -182,6 +182,8 @@ export interface RecentHexagonProperties {
   n_low: number;
   n_medium: number;
   n_high: number;
+  /** Potência somada na área na janela (MW), do mesmo satélite das contagens. */
+  frp_sum?: number;
   alert_cell?: string;
   alert_level?: AlertLevel | null;
   risk_prob?: number | null;

@@ -27,6 +27,18 @@ export interface FireCardInput {
   terrain?: Pending<PointTerrain>;
   access?: Pending<Access>;
   cell?: CellContext | null;
+  /** Quando o clique foi numa frente de vários pixels: o resumo dela. `point` é o pixel mais recente da frente. */
+  front?: FrontSummary;
+}
+
+export interface FrontSummary {
+  pixels: number;
+  frpSum: number;
+  saturated: boolean;
+  lengthKm: number;
+  /** Primeira detecção da frente (UTC, ISO), quando é anterior à passagem mais recente. */
+  earliestUtc?: string;
+  satellites: string[];
 }
 
 export interface CardSection {
@@ -68,8 +80,19 @@ export function powerLine(p: Pick<RecentPointProperties, 'frp' | 'confidence' | 
     : `Potência: ${mw} MW, força ${strength}`;
 }
 
+/** Potência somada de uma frente, com quantos pixels e a extensão. */
+export function frontPowerLines(f: FrontSummary): string[] {
+  const mw = num(f.frpSum, f.frpSum < 10 ? 1 : 0);
+  return [
+    f.saturated
+      ? `Potência total: mais de ${mw} MW em ${f.pixels} pixels (há pixel saturado: o sensor chegou ao limite)`
+      : `Potência total: ${mw} MW em ${f.pixels} pixels`,
+    `Extensão: cerca de ${num(Math.max(f.lengthKm, 0.4), 1)} km de ponta a ponta`,
+  ];
+}
+
 export function buildFireCard(input: FireCardInput): FireCard {
-  const { point: p, lat, lon, weather, terrain, access, cell } = input;
+  const { point: p, lat, lon, weather, terrain, access, cell, front } = input;
   const now = input.now ?? Date.now();
   const sections: CardSection[] = [];
 
@@ -77,10 +100,13 @@ export function buildFireCard(input: FireCardInput): FireCard {
   sections.push({
     heading: 'Quando e onde',
     lines: [
-      `Detectado ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
+      `${front ? 'Última passagem' : 'Detectado'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
+      ...(front?.earliestUtc ? [`Primeira detecção nesta frente: ${agoLabel(front.earliestUtc, now)}`] : []),
       place(lat, lon),
     ],
-    note: `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`,
+    note: front
+      ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS) · contorno aproximado dos pixels com fogo, não o limite do que queimou`
+      : `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`,
   });
 
   // 2. Vento e terreno.
@@ -103,7 +129,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
   sections.push({ heading: 'Vento e terreno', lines: windLines, note: 'Vento: Open-Meteo (GFS/NOAA), agora · Relevo: SRTM da NASA' });
 
   // 3. Força e chama provável.
-  const fireLines = [powerLine(p)];
+  const fireLines = front ? frontPowerLines(front) : [powerLine(p)];
   let fireNote: string | undefined;
   if (weather && weather !== 'loading' && weather !== 'error') {
     const slope = terrain && terrain !== 'loading' && terrain !== 'error' ? terrain.slope : 0;
@@ -145,5 +171,6 @@ export function buildFireCard(input: FireCardInput): FireCard {
   sections.push({ heading: 'Comparado ao usual', lines: contextLines });
 
   const strong: Record<string, string> = { high: 'forte', medium: 'médio', low: 'fraco' };
+  if (front) return { title: 'Frente de fogo detectada por satélite', sections };
   return { title: `Foco ${strong[p.intensity] ?? ''} detectado por satélite`.replace('  ', ' '), sections };
 }

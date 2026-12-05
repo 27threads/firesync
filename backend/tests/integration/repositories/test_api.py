@@ -62,7 +62,8 @@ def test_postgres_all_routes_and_filtered_map(api):
     parent = h3.cell_to_parent(h3.int_to_str(cell), 4)
     # A semana de 2026 (3) passa do P75 do normal (0) mas não chega ao piso de 10: Atenção (RFC 0003).
     assert map_body['features'][0]['properties'] == {'h3': h3.int_to_str(cell), 'detections': 3, 'n_low': 1, 'n_medium': 1,
-                                                     'n_high': 1, 'alert_cell': parent, 'alert_level': 'attention'}
+                                                     'n_high': 1, 'frp_sum': 12.0, 'alert_cell': parent,
+                                                     'alert_level': 'attention'}
     assert map_body['alerts']['data_through'] == '2026-11-14'
     assert [(p['h3'], p['alert_level'], p['detections_7d']) for p in map_body['alerts']['priority']] == [(parent, 'attention', 3)]
     points = client.get('/api/v1/detections/recent?bbox=-61,-4,-59,-2&zoom=9').json()
@@ -172,6 +173,7 @@ def test_custom_intensity_thresholds_agree_for_points_and_hexagons(api_database,
         rows = reader.map_rows(MapQuery.parse('-61,-4,-59,-2', '24', '9'), NOW)
     assert sorted(p['intensity'] for p in rows['points']) == ['high', 'high', 'medium']
     assert rows['hexagons'][0]['n_high'] == 2
+    assert rows['hexagons'][0]['frp_sum'] == 12      # NOAA-20 only: 4 + 5 + 3 MW
 
 
 def test_map_data_through_follows_the_coverage_not_the_last_day_with_detections(api_database, alert_rules):

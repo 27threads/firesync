@@ -27,17 +27,23 @@ const countScale = makeColorScale(COUNT_DOMAIN);
 export const countColor = (detections: number): string => (detections > 0 ? countScale(detections) : ZERO_COLOR);
 export const COUNT_GRADIENT = `linear-gradient(to right, ${[1, 2, 4, 8, 16, 32, 64, 100].map(countColor).join(', ')})`;
 
-// Pixel de perto: a cor é a potência do fogo (FRP, MW), na mesma rampa e na mesma escala logarítmica de 1 a 100.
-// Pixel saturado (confiança alta no VIIRS) fica no topo: o sensor chegou ao limite e o FRP medido sai menor que o real.
-export const FRP_DOMAIN: [number, number] = [1, 100];
+// Potência do fogo (FRP, MW): a medida principal do mapa de agora. Uma escala só, logarítmica de 1 a 1.000 MW, para o
+// pixel, a frente de fogo (soma dos pixels) e o hexágono (soma na área): a legenda vale em qualquer zoom.
+export const FRP_DOMAIN: [number, number] = [1, 1000];
 const frpScale = makeColorScale(FRP_DOMAIN);
+export const powerColor = (mw: number): string => frpScale(Math.min(FRP_DOMAIN[1], Math.max(FRP_DOMAIN[0], mw)));
+export const POWER_GRADIENT = `linear-gradient(to right, ${[1, 3, 10, 30, 100, 300, 1000].map(powerColor).join(', ')})`;
 export const isSaturated = (p: Pick<RecentPointProperties, 'confidence'>): boolean => p.confidence === 'high';
+/** No pixel saturado o FRP medido sai menor que o real: para a cor ele conta como pelo menos forte (regra da classe). */
+export const SATURATED_MIN_MW = 25;
 // Sem `frp` (API ainda na versão anterior), usa a classe de força, como antes.
 const CLASS_MW: Record<IntensityClass, number> = { high: 100, medium: 10, low: 1 };
-export const frpColor = (p: Pick<RecentPointProperties, 'confidence' | 'frp' | 'intensity'>): string =>
-  typeof p.frp !== 'number'
-    ? frpScale(CLASS_MW[p.intensity])
-    : frpScale(isSaturated(p) ? FRP_DOMAIN[1] : Math.min(FRP_DOMAIN[1], Math.max(FRP_DOMAIN[0], p.frp)));
+export const effectiveMw = (p: Pick<RecentPointProperties, 'confidence' | 'frp' | 'intensity'>): number =>
+  typeof p.frp !== 'number' ? CLASS_MW[p.intensity] : isSaturated(p) ? Math.max(p.frp, SATURATED_MIN_MW) : p.frp;
+export const frpColor = (p: Pick<RecentPointProperties, 'confidence' | 'frp' | 'intensity'>): string => powerColor(effectiveMw(p));
+/** Cor do hexágono: pela potência somada; sem ela (API anterior), pela contagem. */
+export const hexFireColor = (p: Pick<RecentHexagonProperties, 'frp_sum' | 'detections'>): string =>
+  typeof p.frp_sum === 'number' ? powerColor(p.frp_sum) : countColor(p.detections);
 
 export interface HeroFilters {
   intensities: IntensityClass[];
@@ -144,6 +150,8 @@ export function hexSummary(
   shares: Partial<Record<RiskTier, number>> = {},
 ): MapSummary {
   const lines = [p.detections > 0 ? `${p.detections} focos nas últimas ${hours} h` : `Nenhum foco nas últimas ${hours} h`];
+  if (p.detections > 0 && typeof p.frp_sum === 'number')
+    lines.push(`Potência somada: ${p.frp_sum.toLocaleString('pt-BR', { maximumFractionDigits: p.frp_sum < 10 ? 1 : 0 })} MW`);
   if (p.detections > 0) lines.push(`Força do foco: ${p.n_high} forte · ${p.n_medium} médio · ${p.n_low} fraco`);
   if (p.alert_level) lines.push(LEVEL_SENTENCE[p.alert_level]);
   if (p.risk_tier) {

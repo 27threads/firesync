@@ -1,5 +1,5 @@
 import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
-import { buildFireCard, distanceText, powerLine } from './fireCard';
+import { buildFireCard, distanceText, frontPowerLines, powerLine } from './fireCard';
 import { frpColor } from './heroMapModel';
 import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
 import { arrowLength, arrowShape, compass, compassWord, downwindDeg, interpolateWind, parseWeather, weatherUrl, windGrid, type Weather } from './weather';
@@ -169,10 +169,11 @@ describe('potência do fogo (FRP) no pixel', () => {
     );
   });
 
-  it('pinta pela potência, e o pixel saturado fica no topo da escala', () => {
+  it('pinta pela potência numa escala de 1 a 1.000 MW; o pixel saturado conta como pelo menos 25 MW', () => {
     const c = (frp: number, confidence: 'nominal' | 'high' = 'nominal') => frpColor({ frp, confidence, intensity: 'low' });
-    expect(c(18, 'high')).toBe(c(100));
-    expect(c(400)).toBe(c(100));
+    expect(c(18, 'high')).toBe(c(25));
+    expect(c(40, 'high')).toBe(c(40));
+    expect(c(5000)).toBe(c(1000));
     expect(c(0.3)).toBe(c(1));
     expect(c(5)).not.toBe(c(25));
   });
@@ -181,5 +182,25 @@ describe('potência do fogo (FRP) no pixel', () => {
     const old = { confidence: 'nominal', intensity: 'high' } as unknown as RecentPointProperties;
     expect(frpColor(old)).toBe(frpColor({ frp: 100, confidence: 'nominal', intensity: 'low' }));
     expect(powerLine(old)).toBe('Força do foco: forte');
+  });
+});
+
+describe('card de uma frente de fogo', () => {
+  const point = { satellite: 'N21', acquired_utc: '2026-12-05T05:20:00Z', confidence: 'nominal', intensity: 'high', daynight: 'N', frp: 40 } as const;
+  const front = { pixels: 12, frpSum: 240.4, saturated: false, lengthKm: 3.24, earliestUtc: '2026-12-04T16:30:00Z', satellites: ['N20', 'N21'] };
+
+  it('mostra a potência somada, a extensão, a última passagem e a primeira detecção', () => {
+    const card = buildFireCard({ point, lat: -9, lon: -45, front, now: Date.parse('2026-12-05T07:20:00Z') });
+    expect(card.title).toBe('Frente de fogo detectada por satélite');
+    expect(card.sections[0]!.lines[0]).toMatch(/^Última passagem há 2 h/);
+    expect(card.sections[0]!.lines[1]).toMatch(/^Primeira detecção nesta frente: há 14 h/);
+    expect(card.sections[0]!.note).toContain('NOAA-20 e NOAA-21');
+    expect(card.sections[2]!.lines.slice(0, 2)).toEqual(['Potência total: 240 MW em 12 pixels', 'Extensão: cerca de 3,2 km de ponta a ponta']);
+  });
+
+  it('com pixel saturado, a soma vira "mais de"', () => {
+    expect(frontPowerLines({ ...front, saturated: true })[0]).toBe(
+      'Potência total: mais de 240 MW em 12 pixels (há pixel saturado: o sensor chegou ao limite)',
+    );
   });
 });
