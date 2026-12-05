@@ -49,9 +49,32 @@ export interface RoadLine {
   lines: { x: number; y: number }[][];
 }
 
-export function readRoads(buffer: ArrayBuffer): RoadLine[] {
-  const layer = new VectorTile(new Pbf(new Uint8Array(buffer))).layers.transportation;
-  if (!layer) return [];
+export interface RoadName {
+  name: string;
+  extent: number;
+  line: { x: number; y: number }[];
+}
+
+export interface RoadTile {
+  roads: RoadLine[];
+  names: RoadName[];
+}
+
+/** Nomes a partir deste zoom: antes disso viram poluição. */
+export const ROAD_NAMES_MIN_ZOOM = 12;
+
+export function readRoads(buffer: ArrayBuffer): RoadTile {
+  const tile = new VectorTile(new Pbf(new Uint8Array(buffer)));
+  const names: RoadName[] = [];
+  const named = tile.layers.transportation_name;
+  for (let i = 0; named && i < named.length; i++) {
+    const f = named.feature(i);
+    const name = String(f.properties.name ?? f.properties.ref ?? '').trim();
+    if (f.type !== 2 || !name) continue;
+    for (const line of f.loadGeometry()) if (line.length > 1) names.push({ name, extent: f.extent, line });
+  }
+  const layer = tile.layers.transportation;
+  if (!layer) return { roads: [], names };
   const out: RoadLine[] = [];
   for (let i = 0; i < layer.length; i++) {
     const f = layer.feature(i);
@@ -59,7 +82,56 @@ export function readRoads(buffer: ArrayBuffer): RoadLine[] {
     if (f.type !== 2 || roadWidth(cls) === null) continue;
     out.push({ cls, extent: f.extent, lines: f.loadGeometry() });
   }
-  return out;
+  return { roads: out, names };
+}
+
+/** Ponto do meio de uma linha (pelo comprimento) e o ângulo ali, para o nome seguir a estrada sem ficar de ponta-cabeça. */
+export function labelAnchor(points: [number, number][]): { x: number; y: number; angle: number } | null {
+  const lens = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1]));
+  const total = lens.reduce((a, b) => a + b, 0);
+  if (total === 0) return null;
+  let half = total / 2;
+  for (let i = 0; i < lens.length; i++) {
+    if (half <= lens[i]!) {
+      const [ax, ay] = points[i]!;
+      const [bx, by] = points[i + 1]!;
+      const k = half / lens[i]!;
+      let angle = Math.atan2(by - ay, bx - ax);
+      if (angle > Math.PI / 2) angle -= Math.PI;
+      if (angle < -Math.PI / 2) angle += Math.PI;
+      return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, angle };
+    }
+    half -= lens[i]!;
+  }
+  return null;
+}
+
+/** Nomes em preto, opacos, com halo branco, num canvas próprio acima de tudo. Um nome por estrada em cada tile. */
+export function paintRoadNames(ctx: CanvasRenderingContext2D, names: RoadName[], s: { scale: number; dx: number; dy: number }): void {
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const seen = new Set<string>();
+  for (const n of names) {
+    if (seen.has(n.name)) continue;
+    const pts = n.line.map((p) => toPixel(p, n.extent, s));
+    const a = labelAnchor(pts);
+    if (!a) continue;
+    const w = ctx.measureText(n.name).width;
+    // Fora da borda o nome seria cortado: fica para o tile vizinho, se couber lá.
+    if (a.x - w / 2 < 2 || a.x + w / 2 > 254 || a.y < 8 || a.y > 248) continue;
+    seen.add(n.name);
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(a.angle);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.strokeText(n.name, 0, 0);
+    ctx.fillStyle = '#000000';
+    ctx.fillText(n.name, 0, 0);
+    ctx.restore();
+  }
 }
 
 let template: Promise<string> | null = null;
@@ -75,8 +147,8 @@ function tileTemplate(): Promise<string> {
   return template;
 }
 
-const cache = new Map<string, Promise<RoadLine[]>>();
-export function loadRoads(z: number, x: number, y: number): Promise<RoadLine[]> {
+const cache = new Map<string, Promise<RoadTile>>();
+export function loadRoads(z: number, x: number, y: number): Promise<RoadTile> {
   const key = `${z}/${x}/${y}`;
   const hit = cache.get(key);
   if (hit) return hit;
