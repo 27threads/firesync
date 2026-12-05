@@ -55,6 +55,17 @@ O log termina com `places_saved` e o número de células. Até lá, a API funcio
 
 **Job de risco:** o serviço `job-risco` usa a mesma imagem do `job-nrt` e roda `risco_celulas.py --gravar` uma vez por dia: treina o modelo, pontua as células e grava em `risco_celulas`. As faixas vêm do `config/risk_rules.json`, montado só para leitura. A API esconde notas mais velhas que `RISK_MAX_AGE_DAYS` dias (padrão 2, tabela de variáveis no [backend/README.md](../backend/README.md)). Na VPS o `.env` usa 10: o job grava uma nota por dia, e o valor maior só pesa se ele parar de rodar. Primeira rodada na VPS em 15/11: 1,2 milhão de linhas de treino e 4.608 células gravadas para 14/11. Parado, o container usa 47 MiB; o pico de RAM durante a rodada não foi medido.
 
+**Job do GOES-19 (05/12/2026):** o serviço `job-goes` usa a imagem do `data-pipeline` e roda `job_goes.py` a cada 10 min. Ele lê os arquivos de fogo do GOES-19 (ABI-L2-FDCF, bucket público `noaa-goes19` na AWS, sem chave) e grava em `validacao_goes` se cada foco recente do VIIRS ainda tem fogo, céu limpo ou nuvem na última hora. A migration `007_validacao_goes.sql` é aplicada pelo próprio job na primeira rodada, e os dados guardados não passam de 48 h. Não precisa de variável nova no `.env`. Sem ele, a API funciona igual, mas sem o campo `goes` nos pontos. Para subir pela primeira vez, a partir de `infra/`:
+
+```bash
+git pull
+docker compose up -d --build
+docker compose ps
+docker compose logs -f job-goes
+```
+
+O `--build` também atualiza a API, que passa a mandar `frp`, `goes` e os pixels de todos os VIIRS (NOAA-20, NOAA-21 e S-NPP). Para conferir pelo túnel: `GET /api/v1/health` responde, e cada ponto de `/api/v1/detections/recent?...&mode=points` traz `frp` e `goes`.
+
 **Rate limit atrás do túnel:** todo pedido chega na API vindo do container do `cloudflared`. Por isso o compose define `CLIENT_IP_HEADER=CF-Connecting-IP`, e a API conta os pedidos pelo IP real do usuário. Só use essa variável atrás de um proxy que sobrescreve o header. Sem proxy, qualquer cliente escolheria o próprio IP.
 
 ## Segurança da VPS
