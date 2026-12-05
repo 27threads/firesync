@@ -1,5 +1,6 @@
 import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
-import { buildFireCard, distanceText } from './fireCard';
+import { buildFireCard, distanceText, powerLine } from './fireCard';
+import { frpColor } from './heroMapModel';
 import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
 import { arrowLength, arrowShape, compass, compassWord, downwindDeg, interpolateWind, parseWeather, weatherUrl, windGrid, type Weather } from './weather';
 import type { RecentPointProperties } from '../api/types';
@@ -118,7 +119,7 @@ describe('estrada e água (OpenStreetMap)', () => {
 });
 
 describe('card do foco, na ordem de quem combate', () => {
-  const point: RecentPointProperties = { satellite: 'N20', acquired_utc: '2026-11-15T14:00:00Z', confidence: 'nominal', intensity: 'high', daynight: 'D' };
+  const point: RecentPointProperties = { satellite: 'N20', acquired_utc: '2026-11-15T14:00:00Z', confidence: 'nominal', intensity: 'high', daynight: 'D', frp: 31 };
   const now = Date.parse('2026-11-15T17:10:00Z');
 
   it('sem os dados de fora, mostra o que já sabe e diz o que está chegando', () => {
@@ -127,7 +128,7 @@ describe('card do foco, na ordem de quem combate', () => {
     expect(card.sections[0]!.lines[0]).toBe('Detectado há 3 h (15 de nov., 11:00, horário de Brasília)');
     expect(card.sections[0]!.lines[1]).toBe('10.50°S, 48.25°O');
     expect(card.sections[1]!.lines).toEqual(['Vento: buscando…', 'Terreno: indisponível agora']);
-    expect(card.sections[2]!.lines).toEqual(['Força do foco: forte', 'Chama provável: espera o vento']);
+    expect(card.sections[2]!.lines).toEqual(['Potência: 31 MW, força forte', 'Chama provável: espera o vento']);
   });
 
   it('com vento, relevo e acesso, dá o rumo do fogo, a chama por vegetação e a tática', () => {
@@ -157,5 +158,28 @@ describe('card do foco, na ordem de quem combate', () => {
   it('escreve distâncias curtas em metros e longas em km', () => {
     expect(distanceText(812)).toBe('810 m');
     expect(distanceText(2450)).toBe('2,5 km');
+  });
+});
+
+describe('potência do fogo (FRP) no pixel', () => {
+  it('mostra os MW e, no pixel saturado, diz que a potência real é maior', () => {
+    expect(powerLine({ frp: 4.26, confidence: 'nominal', intensity: 'low' })).toBe('Potência: 4,3 MW, força fraca');
+    expect(powerLine({ frp: 18.2, confidence: 'high', intensity: 'high' })).toBe(
+      'Potência: mais de 18 MW, força forte (pixel saturado: o sensor chegou ao limite)',
+    );
+  });
+
+  it('pinta pela potência, e o pixel saturado fica no topo da escala', () => {
+    const c = (frp: number, confidence: 'nominal' | 'high' = 'nominal') => frpColor({ frp, confidence, intensity: 'low' });
+    expect(c(18, 'high')).toBe(c(100));
+    expect(c(400)).toBe(c(100));
+    expect(c(0.3)).toBe(c(1));
+    expect(c(5)).not.toBe(c(25));
+  });
+
+  it('sem FRP da API, volta para a cor e o texto da classe de força', () => {
+    const old = { confidence: 'nominal', intensity: 'high' } as unknown as RecentPointProperties;
+    expect(frpColor(old)).toBe(frpColor({ frp: 100, confidence: 'nominal', intensity: 'low' }));
+    expect(powerLine(old)).toBe('Força do foco: forte');
   });
 });

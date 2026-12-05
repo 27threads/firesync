@@ -367,3 +367,19 @@ def test_map_works_without_the_places_table_when_migration_006_was_not_applied(a
     with PostgresApiRepository(pool, alert_rules).read() as reader:
         rows = reader.map_rows(MapQuery.parse('-61,-4,-59,-2', '24', '4'), NOW)
     assert rows['places'] == {} and rows['cell_levels'] is not None
+
+
+def test_pixels_use_every_viirs_satellite_and_keep_the_newest_pass(api_database, alert_rules):
+    """Decisão de 05/12/2026: o mapa de pixels mostra a passagem mais recente de qualquer VIIRS, com o FRP; as contagens
+    continuam no satélite único da série harmonizada."""
+    from backend.adapters.outbound.postgres.api import PostgresApiRepository
+    from backend.domain.models.map_query import MapQuery
+    pool, _, cell = api_database
+    with pool.connection() as conn:
+        conn.execute("""INSERT INTO focos(sensor,satelite,lat,lon,datahora_utc,confianca,frp,periodo,tipo,qualidade,arquivo_origem,h3)
+            VALUES ('VIIRS','N21',-3,-60.0005,'2026-11-14T12:50Z','nominal',40,'D',0,'NRT','fixture.csv',%s),
+                   ('VIIRS','N21',-3.5,-60.5,'2026-11-14T12:50Z','nominal',7,'D',0,'NRT','fixture.csv',%s)""", (cell, cell))
+    with PostgresApiRepository(pool, alert_rules).read() as reader:
+        rows = reader.map_rows(MapQuery.parse('-61,-4,-59,-2', '24', '9'), NOW)
+    assert sorted((p['satellite'], p['frp']) for p in rows['points']) == [('N21', 7), ('N21', 40)]
+    assert rows['total'] == 3      # the count stays on NOAA-20

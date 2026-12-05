@@ -61,7 +61,7 @@ def map_result(query, rows, updated_at, rules=None, risk_rules=None):
     if query.points and rows['points'] is not None:
         result.update(mode='points', features=[{
             'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [row['longitude'], row['latitude']]},
-            'properties': {key: row[key] for key in ('satellite', 'acquired_utc', 'confidence', 'intensity', 'daynight')}
+            'properties': {key: row[key] for key in ('satellite', 'acquired_utc', 'confidence', 'intensity', 'daynight', 'frp')}
         } for row in rows['points']])
         return result
     resolution = 6 if query.points else query.resolution

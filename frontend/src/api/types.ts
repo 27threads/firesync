@@ -250,6 +250,8 @@ export interface RecentPointProperties {
   confidence: DetectionConfidence;
   intensity: IntensityClass;
   daynight: 'D' | 'N';
+  /** Potência do fogo medida pelo satélite (MW). No pixel saturado (`confidence` high), a real é maior. */
+  frp: number;
 }
 
 export interface RecentPointFeature {
