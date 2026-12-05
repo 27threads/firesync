@@ -106,13 +106,54 @@ export function windGrid(bbox: [number, number, number, number], cols = 6, rows 
   return out;
 }
 
-/** Seta que aponta para onde o vento vai, com a velocidade embaixo. HTML pronto para um divIcon. */
-export function windArrowHtml(w: Weather): string {
-  const to = downwindDeg(w.windFromDeg);
-  const speed = Math.round(w.windKmh);
-  return (
-    `<span class="hm-wind__arrow" style="transform:rotate(${to}deg)">` +
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v15M6.5 12.5 12 18l5.5-5.5"/></svg></span>' +
-    `<span class="hm-wind__speed">${speed}</span>`
-  );
+export interface WindVector {
+  /** Velocidade (km/h). */
+  speed: number;
+  /** Para onde o vento vai, em graus (0 = norte). */
+  toDeg: number;
+}
+
+/**
+ * Vento num ponto qualquer, interpolado das leituras vizinhas pelo inverso do quadrado da distância.
+ * Interpola as componentes leste e norte, não o ângulo: assim 350° e 10° dão norte, e não sul.
+ */
+export function interpolateWind(samples: Weather[], lat: number, lon: number): WindVector | null {
+  if (samples.length === 0) return null;
+  let u = 0;
+  let v = 0;
+  let total = 0;
+  for (const s of samples) {
+    const to = (downwindDeg(s.windFromDeg) * Math.PI) / 180;
+    const d2 = (s.lat - lat) ** 2 + ((s.lon - lon) * Math.cos((lat * Math.PI) / 180)) ** 2;
+    if (d2 < 1e-10) return { speed: s.windKmh, toDeg: downwindDeg(s.windFromDeg) };
+    const w = 1 / d2;
+    u += w * s.windKmh * Math.sin(to);
+    v += w * s.windKmh * Math.cos(to);
+    total += w;
+  }
+  u /= total;
+  v /= total;
+  return { speed: Math.hypot(u, v), toDeg: ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360 };
+}
+
+/** Comprimento da seta na tela (px): cresce com o vento e para de crescer em 40 km/h. */
+export const arrowLength = (speedKmh: number): number => 10 + (Math.min(speedKmh, 40) / 40) * 26;
+
+/**
+ * Seta de vento em pixels de tela (y para baixo), centrada em (x, y): a haste e as duas pontas da cabeça.
+ * Devolve duas linhas: [cauda, ponta] e [aba esquerda, ponta, aba direita].
+ */
+export function arrowShape(x: number, y: number, wind: WindVector): [number, number][][] {
+  const len = arrowLength(wind.speed);
+  const a = (wind.toDeg * Math.PI) / 180;
+  const dx = Math.sin(a);
+  const dy = -Math.cos(a);
+  const tail: [number, number] = [x - (dx * len) / 2, y - (dy * len) / 2];
+  const tip: [number, number] = [x + (dx * len) / 2, y + (dy * len) / 2];
+  const head = Math.min(7, len * 0.4);
+  const wing = (side: number): [number, number] => {
+    const b = a + side * (Math.PI * 0.82);
+    return [tip[0] + Math.sin(b) * head, tip[1] - Math.cos(b) * head];
+  };
+  return [[tail, tip], [wing(1), tip, wing(-1)]];
 }
