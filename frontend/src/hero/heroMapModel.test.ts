@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { PriorityCell, RecentHexagonProperties } from '../api/types';
 import {
   DEFAULT_FILTERS,
   HERO_AREA_EVENT,
   announceArea,
   hexQueryZoom,
+  STRENGTH_BANDS,
+  bandWidth,
   hexFireColor,
+  soloStrength,
   hexSummary,
   powerColor,
   shownMw,
@@ -58,6 +63,29 @@ describe('escala de cor dos hot spots (cividis, logarítmica)', () => {
   });
 });
 
+describe('legenda em faixas de força do pixel', () => {
+  it('as faixas cobrem a barra inteira, na escala logarítmica da cor', () => {
+    expect(STRENGTH_BANDS.map((b) => b.strength)).toEqual(['low', 'medium', 'high']);
+    expect(STRENGTH_BANDS.reduce((sum, b) => sum + bandWidth(b), 0)).toBeCloseTo(1);
+    expect(bandWidth(STRENGTH_BANDS[0])).toBeCloseTo(Math.log10(5) / 3);
+  });
+
+  it('os limites são os mesmos da API (config/alert_rules.json)', () => {
+    const rules = JSON.parse(readFileSync(resolve(__dirname, '../../../config/alert_rules.json'), 'utf-8')) as {
+      intensity: { medium_min_mw: number; high_min_mw: number };
+    };
+    expect(STRENGTH_BANDS[1].from).toBe(rules.intensity.medium_min_mw);
+    expect(STRENGTH_BANDS[2].from).toBe(rules.intensity.high_min_mw);
+  });
+
+  it('um toque mostra só a faixa; o segundo toque na mesma volta a mostrar todas', () => {
+    const all = [...DEFAULT_FILTERS.intensities];
+    expect(soloStrength(all, 'high')).toEqual(['high']);
+    expect(soloStrength(['high'], 'low')).toEqual(['low']);
+    expect(soloStrength(['high'], 'high')).toEqual(all);
+  });
+});
+
 describe('cor do hexágono segue o filtro de força', () => {
   // 20 pixels fracos somam mais que 1 forte: com tudo marcado, a área fraca é a mais amarela.
   const weakArea = { detections: 20, frp_sum: 60, frp_low: 60, frp_medium: 0, frp_high: 0 };
@@ -98,7 +126,9 @@ describe('filtros do mapa', () => {
     expect(hexVisible(hex(), 'fire', DEFAULT_FILTERS)).toBe(true);
   });
   test('o contador soma só os filtros que estreitam a vista', () => {
-    expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'] })).toBe(1);
+    // A força do pixel é escolhida na legenda: não conta no painel de filtros.
+    expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'] })).toBe(0);
+    expect(filterCount('fire', { ...DEFAULT_FILTERS, levels: ['critical'] })).toBe(1);
     expect(filterCount('risk', { ...DEFAULT_FILTERS, tiers: ['very_high', 'high'], quietOnly: true })).toBe(3);
   });
   test('Fire now filtra pela força do fogo e pelo nível', () => {

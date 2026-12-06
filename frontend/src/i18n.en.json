@@ -196,14 +196,11 @@
   "'Focos por área · últimas 24 h'": "'Detections by area · last 24 h'",
   "'Focos vistos nas últimas 24 horas'": "'Hot spots seen in the last 24 hours'",
   "'Fogo agora'": "'Fire now'",
-  "'Forte'": "'Strong'",
-  "'Fraco'": "'Weak'",
   "'Hora da atualização indisponível'": "'Update time unavailable'",
   "'Imagem mais recente'": "'Latest image'",
   "'Inclinação do terreno pelo relevo SRTM da NASA; aparece de perto'": "'Terrain slope from NASA SRTM elevation; shows up close'",
   "'Inclinação'": "'Slope'",
   "'Link copiado'": "'Link copied'",
-  "'Médio'": "'Medium'",
   "'Nenhum foco nas últimas 24 h'": "'No hot spots in the last 24 h'",
   "'Olha 14 dias à frente'": "'Looks 14 days ahead'",
   "'Os dados podem estar atrasados'": "'Data may be delayed'",
@@ -212,7 +209,6 @@
   "'Potência do fogo, FRP (MW) · últimas 24 h'": "'Fire power, FRP (MW) · last 24 h'",
   "'Potência do fogo por área, FRP (MW) · 24 h'": "'Fire power by area, FRP (MW) · 24 h'",
   "'Quanto mais amarelo, mais focos na área.'": "'The more yellow, the more detections in the area.'",
-  "'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20), só das forças marcadas no filtro. Aproxime para ver as frentes.'": "'The more yellow, the more summed fire power in the area (NOAA-20), counting only the strengths selected in the filter. Zoom in to see the fronts.'",
   "'Risco indisponível nesta vista'": "'Risk not available for this view'",
   "'Risco nos próximos 14 dias'": "'Risk, next 14 days'",
   "'Setas mostram para onde o vento empurra o fogo (Open-Meteo, GFS/NOAA)'": "'Arrows show where the wind pushes the fire (Open-Meteo, GFS/NOAA)'",
@@ -234,7 +230,6 @@
   ">Desenhar área": "Draw area",
   ">Faixa de risco": "Risk tier",
   ">Filtros": "Filters",
-  ">Força do foco": "Fire strength",
   ">Indicadores": "Indicators",
   ">Legenda": "Legend",
   ">Limpar área": "Clear area",
@@ -268,7 +263,11 @@
   "`Risco calculado em ${brasiliaLabel(risk.scored_at)} (Brasília)`": "`Risk calculated ${brasiliaLabel(risk.scored_at)} (Brasília)`",
   "`Áreas na vista: ${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} muito acima do usual · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} acima do usual`": "`${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} critical · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} attention areas in view`",
   "`Áreas na vista: ${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} muito alto · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} alto`": "`${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} very high · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} high areas in view`",
-  ">Contorno tracejado: risco alto sem fogo agora": "Dashed outline: high risk, no fire now"
+  ">Contorno tracejado: risco alto sem fogo agora": "Dashed outline: high risk, no fire now",
+  "'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as frentes.'": "'The more yellow, the more summed fire power in the area (NOAA-20). The sum counts only pixels of the strength on show, and many weak pixels together also turn yellow. Zoom in to see the fronts.'",
+  "'Toque de novo na faixa para ver todas as forças.'": "'Tap the band again to see every strength.'",
+  "'Força de cada pixel: toque numa faixa para ver só ela.'": "'Strength of each pixel: tap a band to see only that one.'",
+  "\"Mostrar só uma força de pixel\"": "\"Show only one pixel strength\""
  },
  "src/hero/OrbitalOpening.tsx": {
   ">Explore uma área": "Explore an area",
@@ -428,7 +427,11 @@
   "`há ${Math.floor(hours * 60)} min`": "`${Math.floor(hours * 60)} min ago`",
   "`há ${Math.floor(hours)} h`": "`${Math.floor(hours)} h ago`",
   "`Área perto de ${place(lat, lon)}`": "`Area near ${place(lat, lon)}`",
-  "{ high: 'alta', nominal: 'média', low: 'baixa' }": "{ high: 'high', nominal: 'medium', low: 'low' }"
+  "{ high: 'alta', nominal: 'média', low: 'baixa' }": "{ high: 'high', nominal: 'medium', low: 'low' }",
+  "'Fracos'": "'Weak'",
+  "'Médios'": "'Medium'",
+  "'Fortes'": "'Strong'",
+  "{ low: 'só fracos', medium: 'só médios', high: 'só fortes' }": "{ low: 'weak only', medium: 'medium only', high: 'strong only' }"
  },
  "src/hero/mapLink.ts": {
   "`Terra indígena: $": "`Indigenous land: $",

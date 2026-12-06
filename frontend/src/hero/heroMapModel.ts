@@ -32,7 +32,6 @@ export const COUNT_GRADIENT = `linear-gradient(to right, ${[1, 2, 4, 8, 16, 32, 
 export const FRP_DOMAIN: [number, number] = [1, 1000];
 const frpScale = makeColorScale(FRP_DOMAIN);
 export const powerColor = (mw: number): string => frpScale(Math.min(FRP_DOMAIN[1], Math.max(FRP_DOMAIN[0], mw)));
-export const POWER_GRADIENT = `linear-gradient(to right, ${[1, 3, 10, 30, 100, 300, 1000].map(powerColor).join(', ')})`;
 export const isSaturated = (p: Pick<RecentPointProperties, 'confidence'>): boolean => p.confidence === 'high';
 /** No pixel saturado o FRP medido sai menor que o real: para a cor ele conta como pelo menos forte (regra da classe). */
 export const SATURATED_MIN_MW = 25;
@@ -53,6 +52,28 @@ export function shownMw(p: HexPower, intensities: readonly IntensityClass[] = IN
   if (intensities.length >= INTENSITIES.length || INTENSITIES.some((c) => typeof p[FRP_BY_CLASS[c]] !== 'number')) return p.frp_sum;
   return intensities.reduce((sum, c) => sum + (p[FRP_BY_CLASS[c]] ?? 0), 0);
 }
+/**
+ * A força de cada pixel pelo FRP, em faixas da mesma escala de cor do mapa. Os limites são os de
+ * config/alert_rules.json (intensity: medium_min_mw e high_min_mw); um teste confere que continuam iguais.
+ */
+export const STRENGTH_BANDS = [
+  { strength: 'low', label: 'Fracos', range: '< 5', from: FRP_DOMAIN[0], to: 5 },
+  { strength: 'medium', label: 'Médios', range: '5–25', from: 5, to: 25 },
+  { strength: 'high', label: 'Fortes', range: '≥ 25 MW', from: 25, to: FRP_DOMAIN[1] },
+] as const satisfies readonly { strength: IntensityClass; label: string; range: string; from: number; to: number }[];
+export type StrengthBand = (typeof STRENGTH_BANDS)[number];
+const logSpan = (from: number, to: number) => Math.log10(to) - Math.log10(from);
+/** Largura da faixa na barra (0 a 1), na escala logarítmica da cor. */
+export const bandWidth = (b: StrengthBand): number => logSpan(b.from, b.to) / logSpan(...FRP_DOMAIN);
+/** O pedaço da escala de cor que a faixa cobre. */
+export const bandGradient = (b: StrengthBand): string =>
+  `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => powerColor(b.from * (b.to / b.from) ** t)).join(', ')})`;
+/** Toque numa faixa: mostra só ela; tocar de novo na mesma volta a mostrar todas. */
+export const soloStrength = (current: readonly IntensityClass[], v: IntensityClass): IntensityClass[] =>
+  current.length === 1 && current[0] === v ? [...INTENSITIES] : [v];
+/** Quando só uma força está à mostra, o nome dela para a legenda fechada. */
+export const SOLO_LABEL: Record<IntensityClass, string> = { low: 'só fracos', medium: 'só médios', high: 'só fortes' };
+
 export const hexFireColor = (p: HexPower & Pick<RecentHexagonProperties, 'detections'>, intensities?: readonly IntensityClass[]): string => {
   const mw = shownMw(p, intensities);
   return mw === undefined ? countColor(p.detections) : powerColor(mw);
@@ -75,7 +96,8 @@ export const DEFAULT_FILTERS: HeroFilters = {
 /** Quantos filtros estão estreitando a vista (o contador do painel de filtros). */
 export function filterCount(mode: HeroMode, f: HeroFilters): number {
   if (mode === 'fire') {
-    return (f.intensities.length < INTENSITIES.length ? f.intensities.length : 0) + (f.levels.length < LEVELS.length ? f.levels.length : 0);
+    // A força do pixel é escolhida na legenda, não no painel de filtros: não entra no contador.
+    return f.levels.length < LEVELS.length ? f.levels.length : 0;
   }
   return (f.tiers.length < TIERS.length ? f.tiers.length : 0) + (f.quietOnly ? 1 : 0);
 }

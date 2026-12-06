@@ -907,3 +907,64 @@
 .hm-fc-fuel--dificil .hm-fc-action { color: #9a3412 !important; }
 .hm-fc-fuel--indireto { border-left-color: #b91c1c; background: #fef2f2; }
 .hm-fc-fuel--indireto .hm-fc-action { color: #991b1b !important; }
+
+/* Legenda do fogo agora: a barra de cor em três faixas de força do pixel, que também filtram o mapa. */
+.hm-bands {
+  display: flex;
+  gap: 2px;
+}
+.hm-band {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 0 3px;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  font-size: 10px;
+  line-height: 1.15;
+  color: #374151;
+}
+.hm-band i {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.hm-band strong {
+  font-size: 10.5px;
+  font-weight: 650;
+  padding-left: 2px;
+}
+.hm-band span {
+  color: #6b7280;
+  padding-left: 2px;
+  white-space: nowrap;
+}
+.hm-band[aria-pressed='true'] i {
+  height: 14px;
+  border: 2px solid #2f4fd6;
+}
+.hm-band[aria-pressed='true'] strong {
+  color: #2f4fd6;
+}
+.hm-band[data-dim='true'] {
+  opacity: 0.35;
+}
+.hm-band:focus-visible {
+  outline: 2px solid #2f4fd6;
+  outline-offset: 1px;
+}
+.hm-bands__hint {
+  font-style: italic;
+}
+.hm-legend__solo {
+  font-style: normal;
+  font-weight: 650;
+  color: #2f4fd6;
+}

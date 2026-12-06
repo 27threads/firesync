@@ -11,7 +11,6 @@ import {
   DEFAULT_FILTERS,
   HEX_FILL_OPACITY,
   hexQueryZoom,
-  INTENSITIES,
   LEVELS,
   MIN_ICON_HEX_RADIUS,
   TIERS,
@@ -27,7 +26,11 @@ import {
   hexFireColor,
   isSaturated,
   powerColor,
-  POWER_GRADIENT,
+  SOLO_LABEL,
+  STRENGTH_BANDS,
+  bandGradient,
+  bandWidth,
+  soloStrength,
   filterCount,
   groupByTier,
   hexSummary,
@@ -73,7 +76,6 @@ const SLOPE_MIN_ZOOM = 10;
 type MapLayerId = 'wind' | 'roads' | 'slope';
 /** Zoom of a shared link: the whole resolution 4 cell (about 42 km across) and its neighbours. */
 const LINK_ZOOM = 8;
-const STRENGTH_LABEL: Record<string, string> = { high: 'Forte', medium: 'Médio', low: 'Fraco' };
 const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n);
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Popup text for a click on the map. Every value is escaped before it becomes HTML. */
@@ -854,6 +856,7 @@ export default function HeroMap({ active, onNext }: Props) {
 
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
   const count = filterCount(mode, filters);
+  const solo = filters.intensities.length === 1 ? filters.intensities[0] : undefined;
   const risk = alerts?.risk;
   const fresh = data ? staleness(data.updated_at, clock) : null;
 
@@ -995,12 +998,6 @@ export default function HeroMap({ active, onNext }: Props) {
         </button>
         {filtersOpen && mode === 'fire' && (
           <>
-            <p className="hm-group">Força do foco</p>
-            {[...INTENSITIES].map((v) => (
-              <button key={v} type="button" className="hm-row" aria-pressed={filters.intensities.includes(v)} onClick={() => setFilters({ ...filters, intensities: toggle(filters.intensities, v) })}>
-                <i className={`hm-dot hm-dot--${v}`} /> {STRENGTH_LABEL[v]}
-              </button>
-            ))}
             <p className="hm-group">Comparado ao usual (ícone no mapa)</p>
             {LEVELS.map((v) => (
               <button key={v} type="button" className="hm-row" aria-pressed={filters.levels.includes(v)} onClick={() => setFilters({ ...filters, levels: toggle(filters.levels, v) })}>
@@ -1118,7 +1115,10 @@ export default function HeroMap({ active, onNext }: Props) {
 
       <section className={`hm-legend${legendOpen ? ' hm-legend--open' : ''}`} aria-label="Legenda">
         <button type="button" className="hm-legend__head" aria-expanded={legendOpen} onClick={() => setLegendOpen((v) => !v)}>
-          <span>Legenda</span>
+          <span>
+            Legenda
+            {mode === 'fire' && solo && <em className="hm-legend__solo"> · {SOLO_LABEL[solo]}</em>}
+          </span>
           <span aria-hidden="true" className={legendOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
             ▾
           </span>
@@ -1127,17 +1127,45 @@ export default function HeroMap({ active, onNext }: Props) {
           (mode === 'fire' ? (
             <>
               <h3>{pixels ? 'Potência do fogo, FRP (MW) · últimas 24 h' : power ? 'Potência do fogo por área, FRP (MW) · 24 h' : 'Focos por área · últimas 24 h'}</h3>
-              <div className="hm-gradient" style={{ background: power ? POWER_GRADIENT : COUNT_GRADIENT }} />
-              <div className="hm-gradient-labels">
-                <span>1{power ? ' MW' : ''}</span>
-                <span>{power ? '30' : '10'}</span>
-                <span>{power ? '1.000+' : '100+'}</span>
-              </div>
+              {power ? (
+                <>
+                  {/* A barra de cor é o filtro: cada faixa é uma força de pixel; um toque mostra só ela. */}
+                  <div className="hm-bands" role="group" aria-label="Mostrar só uma força de pixel">
+                    {STRENGTH_BANDS.map((b) => (
+                      <button
+                        key={b.strength}
+                        type="button"
+                        className="hm-band"
+                        style={{ flexBasis: `${(bandWidth(b) * 100).toFixed(1)}%` }}
+                        aria-pressed={solo === b.strength}
+                        data-dim={solo && solo !== b.strength ? 'true' : undefined}
+                        onClick={() => setFilters({ ...filters, intensities: soloStrength(filters.intensities, b.strength) })}
+                      >
+                        <i style={{ background: bandGradient(b) }} />
+                        <strong>{b.label}</strong>
+                        <span>{b.range}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <small className="hm-bands__hint">
+                    {solo ? 'Toque de novo na faixa para ver todas as forças.' : 'Força de cada pixel: toque numa faixa para ver só ela.'}
+                  </small>
+                </>
+              ) : (
+                <>
+                  <div className="hm-gradient" style={{ background: COUNT_GRADIENT }} />
+                  <div className="hm-gradient-labels">
+                    <span>1</span>
+                    <span>10</span>
+                    <span>100+</span>
+                  </div>
+                </>
+              )}
               <small>
                 {pixels
                   ? 'Cada área é uma frente de fogo estimada: pixels vizinhos juntos. A cor da área é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
                   : power
-                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20), só das forças marcadas no filtro. Aproxime para ver as frentes.'
+                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as frentes.'
                     : 'Quanto mais amarelo, mais focos na área.'}
               </small>
               <p className="hm-sym-title">Acima do usual para a época</p>
