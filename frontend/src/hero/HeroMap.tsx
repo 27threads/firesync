@@ -106,6 +106,7 @@ export default function HeroMap({ active, onNext }: Props) {
   const leafletRef = useRef<typeof import('leaflet') | null>(null);
   const hexLayer = useRef<LayerGroup | null>(null);
   const tileLayer = useRef<TileLayer | null>(null);
+  const backdropLayer = useRef<TileLayer | null>(null);
   const shapeLayer = useRef<LayerGroup | null>(null);
   const windLayer = useRef<LayerGroup | null>(null);
   const roadsLayer = useRef<TileLayer | null>(null);
@@ -291,10 +292,19 @@ export default function HeroMap({ active, onNext }: Props) {
       attribution: `${base.attribution}${basemap === 'latest' ? `, ${imageDate}` : ''}`,
       maxNativeZoom: base.near ? base.near.maxNativeZoom : base.maxNativeZoom,
       maxZoom: base.near ? 19 : 14,
+      keepBuffer: 4,
     }).addTo(map);
     layer.bringToBack();
+    // De perto, o Sentinel-2 demora (~2 s por tile no EOX): por baixo dele fica o Blue Marble ampliado, que já está
+    // em cache, para o mapa nunca ficar vazio enquanto a imagem nítida chega.
+    const backdrop = base.near
+      ? L.tileLayer(base.url, { minZoom: base.near.fromZoom, maxZoom: 19, maxNativeZoom: base.maxNativeZoom, keepBuffer: 4 }).addTo(map)
+      : null;
+    backdrop?.bringToBack();
     tileLayer.current?.remove();
+    backdropLayer.current?.remove();
     tileLayer.current = layer;
+    backdropLayer.current = backdrop;
   }, [basemap, imageDate, ready]);
 
   // O mapa tem o tamanho certo só depois que a descida termina.
