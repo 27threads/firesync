@@ -1,5 +1,6 @@
 import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
 import { buildFireCard, distanceText, frontGoes, frontPowerLines, goesLine, powerLine } from './fireCard';
+import { cardHtml } from './fireCardHtml';
 import { frpColor } from './heroMapModel';
 import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
 import { arrowLength, arrowShape, compass, compassWord, downwindDeg, interpolateWind, parseWeather, weatherUrl, windGrid, type Weather } from './weather';
@@ -242,5 +243,53 @@ describe('GOES-19: o fogo ainda está ativo?', () => {
     const card = buildFireCard({ point, lat: -9, lon: -45, now });
     expect(card.sections[0]!.lines[1]).toBe('Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)');
     expect(card.sections[0]!.note).toContain('não confirmado não quer dizer apagado');
+  });
+});
+
+describe('card do foco em blocos, para bater o olho', () => {
+  const point: RecentPointProperties = { satellite: 'N20', acquired_utc: '2026-11-15T14:00:00Z', confidence: 'nominal', intensity: 'high', daynight: 'D', frp: 31 };
+  const now = Date.parse('2026-11-15T17:10:00Z');
+  const weather = { lat: -10.5, lon: -48.25, windKmh: 2, windFromDeg: 270, gustKmh: 1, tempC: 22, rh: 96, time: 't' };
+
+  it('vento, umidade, temperatura e inclinação viram números com rótulo curto; rajada menor que o vento não aparece', () => {
+    const card = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather, terrain: { elevationM: 170, slope: 0.03 } });
+    const wind = card.sections[1]!;
+    expect(wind.headline).toBe('Fogo tende a ir para leste');
+    expect(wind.headlineDeg).toBe(90);
+    expect(wind.tiles!.map((t) => [t.label, t.value, t.hint])).toEqual([
+      ['Vento', '2 km/h', 'de oeste'],
+      ['Umidade', '96%', 'ar úmido'],
+      ['Temperatura', '22 °C', undefined],
+      ['Inclinação', '3%', 'plano · 170 m alt.'],
+    ]);
+    expect(wind.extra).toEqual([]);
+  });
+
+  it('ar seco e morro forte ficam em destaque; a vegetação diz o que fazer em poucas palavras', () => {
+    const dry = { ...weather, windKmh: 25, gustKmh: 40, tempC: 36, rh: 18 };
+    const card = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: dry, terrain: { elevationM: 400, slope: 0.4 } });
+    const tiles = card.sections[1]!.tiles!;
+    expect(tiles.filter((t) => t.warn).map((t) => t.label)).toEqual(['Vento', 'Umidade', 'Temperatura', 'Inclinação']);
+    expect(tiles[0]!.hint).toBe('de oeste · rajadas 40');
+    const fire = card.sections[2]!;
+    expect(fire.tiles!.map((t) => t.value)).toEqual(['31 MW']);
+    expect(fire.fuels!.map((f) => f.name)).toEqual(['Campo ou pastagem', 'Cerrado', 'Floresta']);
+    expect(fire.fuels!.every((f) => f.flame && f.action.length < 45)).toBe(true);
+  });
+
+  it('úmido demais e sem vento ainda: texto curto', () => {
+    const wet = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: { ...weather, rh: 100, tempC: 15 }, terrain: 'loading' });
+    expect(wet.sections[1]!.extra).toEqual(['Terreno: buscando…']);
+    expect(wet.sections[2]!.fuels!.some((f) => f.level === 'umido' && f.action === 'Úmido demais: não avança')).toBe(true);
+    const waiting = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: 'loading' });
+    expect(waiting.sections[2]!.extra).toEqual(['Chama provável: espera o vento']);
+  });
+
+  it('o HTML escapa o texto e gira a seta para onde o fogo vai', () => {
+    const card = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather, terrain: { elevationM: 170, slope: 0.03 } });
+    const html = cardHtml({ ...card, title: '<b>x</b>' });
+    expect(html).toContain('&#60;b&#62;x');
+    expect(html).toContain('rotate(90deg)');
+    expect(html).toContain('hm-fc-tile');
   });
 });
