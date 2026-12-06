@@ -30,7 +30,7 @@ A proposta é uma **bolinha de chat** no canto do site que responde essas pergun
 - Responder, em linguagem natural, perguntas sobre focos por região (bioma), período, janela recente, alerta, risco dos próximos 14 dias e "onde está queimando agora".
 - **Todo número vem dos casos de uso que já existem.** O modelo só escolhe a ferramenta, preenche os parâmetros e redige o texto.
 - Toda resposta com número traz um botão que aplica a mesma área e período na tela (calendário de verdade) e, quando fizer sentido, o download do ZIP de auditoria.
-- **Responde no idioma da pergunta.** Decisão do Eduardo em 15/11/2026, registrada como exceção na regra de idioma do [CLAUDE.md](../../CLAUDE.md#regras-de-código): o jurado pergunta em inglês e recebe em inglês; a brigada pergunta em português e recebe em português. O texto fixo do painel (botão, placeholder, chips, erros) continua em inglês.
+- **Responde no idioma da pergunta.** Decisão do Eduardo em 15/11/2026, registrada como exceção na regra de idioma do [CLAUDE.md](../../CLAUDE.md#regras-de-código): o jurado pergunta em inglês e recebe em inglês; a brigada pergunta em português e recebe em português. O texto fixo do painel (botão, placeholder, chips, erros) segue o idioma que o usuário escolheu no site (PR #188): português em `/`, inglês em `/en/`. Os textos entram no dicionário `frontend/src/i18n.en.json` como o resto da interface.
 - Crédito ao NASA FIRMS visível no painel do chat.
 - **Continua respondendo quando a cota do provedor acaba** (ver "Provedores e cota").
 
