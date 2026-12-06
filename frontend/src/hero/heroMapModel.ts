@@ -93,13 +93,12 @@ export const DEFAULT_FILTERS: HeroFilters = {
   quietOnly: false,
 };
 
-/** Quantos filtros estão estreitando a vista (o contador do painel de filtros). */
+/** Quantos filtros estão estreitando a vista (o contador do card de legenda e filtros): cada item escondido conta um. */
 export function filterCount(mode: HeroMode, f: HeroFilters): number {
   if (mode === 'fire') {
-    // A força do pixel é escolhida na legenda, não no painel de filtros: não entra no contador.
-    return f.levels.length < LEVELS.length ? f.levels.length : 0;
+    return LEVELS.length - f.levels.length + (f.intensities.length < INTENSITIES.length ? 1 : 0);
   }
-  return (f.tiers.length < TIERS.length ? f.tiers.length : 0) + (f.quietOnly ? 1 : 0);
+  return TIERS.length - f.tiers.length + (f.quietOnly ? 1 : 0);
 }
 
 /** Um hexágono aparece no mapa conforme a aba e os filtros. */
