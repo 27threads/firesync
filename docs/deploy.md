@@ -75,3 +75,7 @@ O `--build` também atualiza a API, que passa a mandar `frp`, `goes` e os pixels
 - SSH só por chave: `PasswordAuthentication no` e `PermitRootLogin no` no `sshd_config`, e `fail2ban` ligado.
 - No Cloudflare, uma regra de rate limiting no WAF para `/api/v1/calendar` e `/api/v1/export`, além do limite da própria API.
 - A API roda com um usuário sem privilégio dentro do container (`backend/Dockerfile`).
+
+## Página em inglês (/en/)
+
+O `npm run build` do frontend agora gera as duas páginas: `/` em português e `/en/` em inglês (build em modo `en`, que troca os textos pelo dicionário `frontend/src/i18n.en.json`). O comando de build no Cloudflare continua `npm run build`. A escolha do usuário (seletor PT/EN no topo) fica salva no navegador (`firesync.lang`) e vale nas próximas visitas. Mudou um texto em português? O teste `src/i18n.dictionary.test.ts` avisa qual chave do inglês precisa ser atualizada.

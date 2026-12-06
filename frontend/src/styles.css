@@ -225,6 +225,23 @@ select {
   border-bottom-color: var(--fog-400);
 }
 
+.lang-switch {
+  padding: 4px 9px;
+  border: 1px solid var(--fog-400);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--fog-200);
+  text-decoration: none;
+}
+
+.lang-switch:hover,
+.lang-switch:focus-visible {
+  color: #fff;
+  border-color: var(--fog-200);
+}
+
 .masthead__credit {
   margin: 0;
   font-size: 13px;
