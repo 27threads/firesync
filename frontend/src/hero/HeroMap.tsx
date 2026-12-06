@@ -51,8 +51,6 @@ import './heroMap.css';
 interface Props {
   /** O mapa só reage a toque e roda quando a descida do globo terminou. */
   active: boolean;
-  /** Voltar ao globo (zoom mínimo atingido ou botão do globo). */
-  onReturn: () => void;
   /** Descer para o explorador. */
   onNext: () => void;
 }
@@ -111,7 +109,7 @@ function cellAt(cells: RecentDetectionsHexagonsResponse | null, lat: number, lon
   return null;
 }
 
-export default function HeroMap({ active, onReturn, onNext }: Props) {
+export default function HeroMap({ active, onNext }: Props) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const leafletRef = useRef<typeof import('leaflet') | null>(null);
@@ -412,8 +410,8 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
     const root = rootRef.current;
     const topControls = root ? [...root.querySelectorAll<HTMLElement>('.hm-toolbar, .hm-right')].map((el) => el.offsetTop + el.offsetHeight) : [];
     const topPad = Math.min(Math.max(0, ...topControls) + 8, map.getSize().y / 2);
-    // Embaixo ficam os botões "Voltar ao globo" e "Ver o calendário": o popup também fica acima deles.
-    const bottomControls = root ? [...root.querySelectorAll<HTMLElement>('.hm-next, .hm-back')].map((el) => root.offsetHeight - el.offsetTop) : [];
+    // Embaixo fica o botão "Ver o calendário": o popup também fica acima dele.
+    const bottomControls = root ? [...root.querySelectorAll<HTMLElement>('.hm-next')].map((el) => root.offsetHeight - el.offsetTop) : [];
     const bottomPad = Math.min(Math.max(0, ...bottomControls) + 8, map.getSize().y / 3);
     const popup = (maxWidth: number) => ({
       className: 'hm-popup',
@@ -1239,13 +1237,6 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
           O calendário abaixo agora mostra <b>{announced}</b> · Ver
         </button>
       )}
-
-      <button type="button" className="hm-back" onClick={onReturn}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m6 15 6-6 6 6" />
-        </svg>
-        Voltar ao globo
-      </button>
 
       <button type="button" className="hm-next" onClick={onNext}>
         Ver o calendário do fogo

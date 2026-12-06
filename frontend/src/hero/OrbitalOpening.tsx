@@ -8,9 +8,6 @@ import { OPENING_AUDIENCE, OPENING_CHAPTERS, OPENING_DATA_CREDIT } from './openi
 const OrbitalScene = lazy(() => import('./OrbitalScene'));
 const HeroMap = lazy(() => import('./HeroMap'));
 
-// Ponto do scroll em que cada capítulo do texto aparece (o mesmo corte de chapterAt).
-const CHAPTER_STOPS = [0, 0.3, 0.7];
-
 function goToExplorer() {
   document.getElementById('explore')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 }
@@ -85,18 +82,6 @@ export function OrbitalOpening() {
     };
   }, []);
 
-  const showChapter = (index: number) => {
-    const element = section.current;
-    if (!element) return;
-    if (prefersReducedMotion()) {
-      setChapter(index);
-      return;
-    }
-    const distance = Math.max(1, element.offsetHeight - window.innerHeight * (1 + MAP_ARRIVAL_HOLD));
-    const top = window.scrollY + element.getBoundingClientRect().top + distance * (CHAPTER_STOPS[index] ?? 0);
-    window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  };
-
   const content = OPENING_CHAPTERS[chapter] ?? OPENING_CHAPTERS[0];
 
   return (
@@ -107,7 +92,7 @@ export function OrbitalOpening() {
         </Suspense>
         {mountMap && !prefersReducedMotion() && (
           <Suspense fallback={null}>
-            <HeroMap active={mapActive} onReturn={() => showChapter(0)} onNext={goToExplorer} />
+            <HeroMap active={mapActive} onNext={goToExplorer} />
           </Suspense>
         )}
         <div className="opening__copy">

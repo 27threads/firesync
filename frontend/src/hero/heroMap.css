@@ -126,8 +126,19 @@
   text-align: left;
   padding: 2px 4px 6px;
 }
+/* Abrir e recolher: área de clique de pelo menos 32 px de altura, também no celular (mínimo de 24 px). */
+.hm-filters__head,
+.hm-legend__head {
+  min-height: 32px;
+}
 .hm-caret {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  font-size: 16px;
   transition: transform 0.15s;
 }
 .hm-caret--open {
@@ -649,33 +660,10 @@
   font-size: 12.5px;
 }
 
-/* The way back up to the opening, now that the wheel over the map only zooms. */
-.hm-back {
-  position: absolute;
-  top: 60px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9) !important;
-  font-size: 12px;
-}
-.hm-back svg {
-  width: 14px;
-  height: 14px;
-}
 /* On the phone the legend and the zoom take the bottom corners: the two buttons stack above the legend, open or closed. */
 @media (max-width: 899px) {
   .hm-next {
     bottom: calc(var(--hm-foot, 30px) + var(--hm-legend, 40px) + 18px);
-  }
-  .hm-back {
-    top: auto;
-    bottom: calc(var(--hm-foot, 30px) + var(--hm-legend, 40px) + 70px);
   }
   .hm-announce {
     bottom: calc(var(--hm-foot, 30px) + var(--hm-legend, 40px) + 106px);
