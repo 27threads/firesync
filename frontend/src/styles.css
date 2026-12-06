@@ -2421,3 +2421,9 @@ div.assistant-msg {
 .cal-duo .calendar-block {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Legenda: área de risco sem fogo agora (contorno tracejado no mapa). */
+.hm-swatch--dashed {
+  background: transparent;
+  border: 2px dashed #ef6c1a;
+}
