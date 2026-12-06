@@ -184,6 +184,10 @@ export interface RecentHexagonProperties {
   n_high: number;
   /** Potência somada na área na janela (MW), do mesmo satélite das contagens. */
   frp_sum?: number;
+  /** A mesma potência separada pela força de cada pixel (fraco, médio, forte); a cor do mapa segue o filtro de força. */
+  frp_low?: number;
+  frp_medium?: number;
+  frp_high?: number;
   alert_cell?: string;
   alert_level?: AlertLevel | null;
   risk_prob?: number | null;

@@ -300,6 +300,7 @@ Sempre GeoJSON, que o Leaflet desenha direto, sem precisar da biblioteca H3 no f
     { "type": "Feature",
       "geometry": { "type": "Polygon", "coordinates": [[[-60.31, -3.05], [-60.22, -2.97], [-60.11, -3.01], [-60.10, -3.12], [-60.19, -3.20], [-60.30, -3.16], [-60.31, -3.05]]] },
       "properties": { "h3": "85a8100ffffffff", "detections": 37, "n_low": 21, "n_medium": 12, "n_high": 4, "frp_sum": 612.3,
+                      "frp_low": 48.1, "frp_medium": 151.6, "frp_high": 412.6,
                       "alert_cell": "84a8101ffffffff", "alert_level": "critical" } }
   ],
   "alerts": {
@@ -321,6 +322,7 @@ Sempre GeoJSON, que o Leaflet desenha direto, sem precisar da biblioteca H3 no f
 - O front pinta os hexágonos com a mesma paleta do calendário (cividis em escala log).
 - `n_low`, `n_medium` e `n_high` são a contagem por classe de intensidade, e somam `detections`.
 - `frp_sum` é a potência somada do fogo na célula (MW), na janela e no mesmo satélite das contagens. O mapa colore o hexágono por ela (DECIDIDO, Weberson, 05/12/2026: a potência é a medida principal do mapa de agora). Não corrige o pixel saturado, que mede menos que o real.
+- `frp_low`, `frp_medium` e `frp_high` são a mesma potência separada pela classe de intensidade de cada pixel, e somam `frp_sum` (a menos do arredondamento). Com o filtro de força do mapa, a cor do hexágono soma só as classes marcadas (DECIDIDO, Weberson, 06/12/2026: com "só fortes", o mais amarelo é onde há mais fogo forte).
 - De perto, o front junta os pixels vizinhos (centros a menos de 600 m) em **frentes de fogo**, como o mapa de incêndios do Google: um contorno por fogo (envoltório convexo dos pixels, área aproximada, não o limite do que queimou), colorido pela potência somada. A regra fica em `frontend/src/hero/fireFronts.ts`.
 - **`alert_cell` e `alert_level` (RFC 0003):** o nível de urgência (`normal`, `attention`, `critical`) da célula H3 de **resolução 4** que contém o hexágono, pela mesma regra `v1` do `recent`, aplicada à contagem diária da própria célula. A resolução 4 é a unidade em que a `v1` foi testada no backtest, por isso o nível é sempre o dela, mesmo quando o mapa mostra hexágonos menores (zoom 5 a 7). `null` quando a célula não tem histórico.
 
