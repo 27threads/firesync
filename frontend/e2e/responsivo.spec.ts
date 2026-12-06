@@ -75,15 +75,15 @@ test.describe('Responsividade', () => {
     await expect(link).toHaveAttribute('href', '/img/curva_deteccao_2024.png');
   });
 
-  test('R8: no celular, os controles do mapa do hero não se cobrem, com a legenda aberta ou fechada', async ({ page }) => {
+  test('R8: no celular, os controles do mapa do hero não se cobrem, com o card de legenda e filtros aberto ou fechado', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
     // O mapa do hero só monta quando a abertura chega nele.
     await page.getByText('Explore uma área', { exact: true }).first().click();
     await expect(page.locator('.hm-next')).toBeVisible({ timeout: 15_000 });
     const pares = [
-      ['.hm-toolbar', '.hm-filters'],
+      ['.hm-toolbar', '.hm-key'],
       ['.hm-toolbar', '.hm-right'],
-      ['.hm-legend', '.hm-next'],
+      ['.hm-key', '.hm-next'],
       ['.hm-zoom', '.hm-next'],
     ];
     const sobrepostos = () =>
@@ -98,7 +98,7 @@ test.describe('Responsividade', () => {
           .map((par) => par.join(' x '));
       }, pares);
     expect(await sobrepostos()).toEqual([]);
-    await page.locator('.hm-legend__head').dispatchEvent('click');
+    await page.locator('.hm-key__head').dispatchEvent('click');
     expect(await sobrepostos()).toEqual([]);
   });
 

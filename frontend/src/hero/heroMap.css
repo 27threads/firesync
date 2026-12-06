@@ -28,11 +28,10 @@
 }
 
 .hm-toolbar,
-.hm-filters,
+.hm-key,
 .hm-status,
 .hm-indicators,
 .hm-panel,
-.hm-legend,
 .hm-popover {
   background: rgba(255, 255, 255, 0.96);
   border-radius: 10px;
@@ -103,20 +102,22 @@
   font: inherit;
 }
 
-.hm-filters {
+/* Legenda e filtros num card só, no canto de cima à esquerda; rola por dentro se a tela for baixa. */
+.hm-key {
   position: absolute;
   top: 12px;
   left: 12px;
   width: 178px;
-  padding: 8px 8px 10px;
-  max-height: calc(100% - 12px - 70px);
+  padding: 6px 8px;
+  max-height: calc(100% - 12px - var(--hm-foot, 30px) - 20px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.hm:has(.hm-legend--open) .hm-filters {
-  max-height: calc(100% - 12px - 252px);
+.hm-key--open {
+  width: 236px;
+  padding: 6px 10px 10px;
 }
-.hm-filters__head,
-.hm-legend__head,
+.hm-key__head,
 .hm-grouphead {
   display: flex;
   align-items: center;
@@ -127,9 +128,9 @@
   padding: 2px 4px 6px;
 }
 /* Abrir e recolher: área de clique de pelo menos 32 px de altura, também no celular (mínimo de 24 px). */
-.hm-filters__head,
-.hm-legend__head {
+.hm-key__head {
   min-height: 32px;
+  font-size: 13px;
 }
 .hm-caret {
   margin-left: auto;
@@ -156,12 +157,6 @@
   color: #fff;
   font-size: 11px;
   font-weight: 600;
-}
-.hm-group {
-  font-size: 11px;
-  color: #6b7280;
-  margin: 8px 4px 2px;
-  line-height: 1.3;
 }
 .hm-row {
   display: flex;
@@ -446,36 +441,106 @@
   margin-left: 0;
 }
 
-.hm-legend {
-  position: absolute;
-  left: 12px;
-  /* Always above the footer, whose height changes with the tab and the screen width (it hid the controls before). */
-  bottom: calc(var(--hm-foot, 30px) + 10px);
-  width: auto;
-  padding: 4px 8px;
+.hm-key__note {
+  margin: -4px 4px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2f4fd6;
+}
+.hm-key__body {
+  display: flex;
+  flex-direction: column;
+}
+/* Cada bloco do card: título curto, os itens (que são o filtro) e uma nota; uma linha fina separa os blocos. */
+.hm-key__sec {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  padding: 8px 0;
+  border-top: 1px solid #e5e7eb;
 }
-.hm-legend--open {
-  width: 224px;
-  padding: 6px 10px 8px;
+.hm-key__sec:first-child {
+  border-top: 0;
+  padding-top: 2px;
 }
-.hm-legend__head {
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 2px;
+.hm-key h3 {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #4b5563;
+  margin: 0 0 2px;
 }
-.hm-legend h3 {
-  font-size: 11.5px;
-  font-weight: 650;
-  margin: 0;
-}
-.hm-legend small {
+.hm-key small {
   font-size: 10px;
   line-height: 1.3;
   color: #6b7280;
+}
+/* Item da legenda que também filtra: marcado aparece no mapa; desmarcado fica apagado. */
+.hm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.hm-check:hover {
+  background: #f1f3f6;
+}
+.hm-check:focus-visible {
+  outline: 2px solid #2f4fd6;
+  outline-offset: 1px;
+}
+.hm-check > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.hm-check > span small {
+  font-size: 10px;
+}
+.hm-check::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid #9aa1ab;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.hm-check[aria-pressed='true']::after {
+  content: '✓';
+  background: #2f4fd6;
+  border-color: #2f4fd6;
+  color: #fff;
+}
+.hm-check[aria-pressed='false']:not(.hm-check--option) > * {
+  opacity: 0.4;
+}
+.hm-key__how summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2f4fd6;
+  padding: 6px 0 2px;
+  border-top: 1px solid #e5e7eb;
+  list-style-position: inside;
+}
+.hm-key__how small {
+  display: block;
+  margin-top: 4px;
 }
 .hm-gradient {
   height: 10px;
@@ -487,11 +552,6 @@
   justify-content: space-between;
   font-size: 10px;
   color: #6b7280;
-}
-.hm-sym-title {
-  font-size: 10px;
-  color: #6b7280;
-  margin: 3px 0 0;
 }
 .hm-sym {
   display: flex;
@@ -581,10 +641,15 @@
     transform: none;
     max-width: none;
   }
-  /* Right below the toolbar, however many lines it wraps to. */
-  .hm-filters {
+  /* Right below the toolbar, however many lines it wraps to; open, it goes over the status and stops above the buttons. */
+  .hm-key {
     top: calc(var(--hm-top, 88px) + 8px);
     width: min(178px, calc(50vw - 18px));
+    max-height: calc(100% - var(--hm-top, 88px) - 8px - var(--hm-foot, 30px) - 70px);
+  }
+  .hm-key.hm-key--open {
+    width: min(260px, calc(100vw - 24px));
+    z-index: 12;
   }
   /* Status and Indicators stay at the top right, like on a large screen; the status shows only its main line. */
   .hm-right {
@@ -597,9 +662,8 @@
 }
 
 .hm-toolbar,
-.hm-filters,
+.hm-key,
 .hm-right,
-.hm-legend,
 .hm-zoom,
 .hm-next,
 .hm-footnote {
@@ -658,16 +722,6 @@
   color: #fff !important;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
   font-size: 12.5px;
-}
-
-/* On the phone the legend and the zoom take the bottom corners: the two buttons stack above the legend, open or closed. */
-@media (max-width: 899px) {
-  .hm-next {
-    bottom: calc(var(--hm-foot, 30px) + var(--hm-legend, 40px) + 18px);
-  }
-  .hm-announce {
-    bottom: calc(var(--hm-foot, 30px) + var(--hm-legend, 40px) + 106px);
-  }
 }
 
 /* Sigla dos estados (divisas do IBGE) sobre a imagem de satélite. */
@@ -962,9 +1016,4 @@
 }
 .hm-bands__hint {
   font-style: italic;
-}
-.hm-legend__solo {
-  font-style: normal;
-  font-weight: 650;
-  color: #2f4fd6;
 }

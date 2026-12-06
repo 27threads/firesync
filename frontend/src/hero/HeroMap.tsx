@@ -131,8 +131,8 @@ export default function HeroMap({ active, onNext }: Props) {
   const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
   const [imageDate] = useState(() => latestImageDate(new Date()));
   const [filters, setFilters] = useState<HeroFilters>(DEFAULT_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(() => window.innerWidth >= 900);
-  const [legendOpen, setLegendOpen] = useState(() => window.innerHeight >= 760);
+  // Legenda e filtros num card só: aberto na tela grande, recolhido no celular.
+  const [keyOpen, setKeyOpen] = useState(() => window.innerWidth >= 900);
   const [panelOpen, setPanelOpen] = useState(link !== null);
   const [shown, setShown] = useState(PAGE);
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
@@ -160,19 +160,17 @@ export default function HeroMap({ active, onNext }: Props) {
   const footRef = useRef<HTMLElement>(null);
 
   // The footer grows to two or three lines (Risk tab, narrow screens): the controls above it follow its height.
-  // On the phone the toolbar wraps and the legend opens and closes: the panels below and the buttons above them follow too.
+  // On the phone the toolbar wraps: the panels below it follow too.
   useEffect(() => {
     const foot = footRef.current;
     const root = rootRef.current;
     const toolbar = root?.querySelector<HTMLElement>('.hm-toolbar');
-    const legend = root?.querySelector<HTMLElement>('.hm-legend');
-    if (!foot || !root || !toolbar || !legend || typeof ResizeObserver === 'undefined') return;
+    if (!foot || !root || !toolbar || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       root.style.setProperty('--hm-foot', `${foot.offsetHeight}px`);
       root.style.setProperty('--hm-top', `${toolbar.offsetTop + toolbar.offsetHeight}px`);
-      root.style.setProperty('--hm-legend', `${legend.offsetHeight}px`);
     });
-    [foot, toolbar, legend].forEach((el) => observer.observe(el));
+    [foot, toolbar].forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, []);
 
@@ -988,37 +986,137 @@ export default function HeroMap({ active, onNext }: Props) {
         )}
       </nav>
 
-      <section className="hm-filters" aria-label="Filtros">
-        <button type="button" className="hm-filters__head" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
-          <strong>Filtros</strong>
+      {/* Legenda e filtros num card só: cada item da legenda que dá para esconder é também o filtro dele. */}
+      <section className={`hm-key${keyOpen ? ' hm-key--open' : ''}`} aria-label="Legenda e filtros">
+        <button type="button" className="hm-key__head" aria-expanded={keyOpen} onClick={() => setKeyOpen((v) => !v)}>
+          <strong>Legenda e filtros</strong>
           {count > 0 && <span className="hm-count">{count}</span>}
-          <span aria-hidden="true" className={filtersOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
+          <span aria-hidden="true" className={keyOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
             ▾
           </span>
         </button>
-        {filtersOpen && mode === 'fire' && (
-          <>
-            <p className="hm-group">Comparado ao usual (ícone no mapa)</p>
-            {LEVELS.map((v) => (
-              <button key={v} type="button" className="hm-row" aria-pressed={filters.levels.includes(v)} onClick={() => setFilters({ ...filters, levels: toggle(filters.levels, v) })}>
-                {v === 'normal' ? <i className="hm-ring" /> : <i className={`hm-icon hm-icon--${v}`}>!</i>} {v === 'normal' ? 'Dentro do usual (sem ícone)' : levelName(v)}
-              </button>
-            ))}
-          </>
+        {!keyOpen && mode === 'fire' && solo && <p className="hm-key__note">{SOLO_LABEL[solo]}</p>}
+        {keyOpen && mode === 'fire' && (
+          <div className="hm-key__body">
+            <div className="hm-key__sec">
+              <h3>{pixels ? 'Potência do fogo, FRP (MW) · últimas 24 h' : power ? 'Potência do fogo por área, FRP (MW) · 24 h' : 'Focos por área · últimas 24 h'}</h3>
+              {power ? (
+                <>
+                  {/* A barra de cor é o filtro: cada faixa é uma força de pixel; um toque mostra só ela. */}
+                  <div className="hm-bands" role="group" aria-label="Mostrar só uma força de pixel">
+                    {STRENGTH_BANDS.map((b) => (
+                      <button
+                        key={b.strength}
+                        type="button"
+                        className="hm-band"
+                        style={{ flexBasis: `${(bandWidth(b) * 100).toFixed(1)}%` }}
+                        aria-pressed={solo === b.strength}
+                        data-dim={solo && solo !== b.strength ? 'true' : undefined}
+                        onClick={() => setFilters({ ...filters, intensities: soloStrength(filters.intensities, b.strength) })}
+                      >
+                        <i style={{ background: bandGradient(b) }} />
+                        <strong>{b.label}</strong>
+                        <span>{b.range}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <small className="hm-bands__hint">
+                    {solo ? 'Toque de novo na faixa para ver todas as forças.' : 'Força de cada pixel: toque numa faixa para ver só ela.'}
+                  </small>
+                </>
+              ) : (
+                <>
+                  <div className="hm-gradient" style={{ background: COUNT_GRADIENT }} />
+                  <div className="hm-gradient-labels">
+                    <span>1</span>
+                    <span>10</span>
+                    <span>100+</span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="hm-key__sec" role="group" aria-label="Comparado ao usual">
+              <h3>Comparado ao usual</h3>
+              {LEVELS.map((v) => (
+                <button key={v} type="button" className="hm-check" aria-pressed={filters.levels.includes(v)} onClick={() => setFilters({ ...filters, levels: toggle(filters.levels, v) })}>
+                  {v === 'normal' ? <i className="hm-ring" /> : <i className={`hm-icon hm-icon--${v}`}>!</i>}
+                  <span>{v === 'normal' ? 'Dentro do usual (sem ícone)' : levelName(v)}</span>
+                </button>
+              ))}
+              <small>Os ícones aparecem ao aproximar. Toque num item para esconder ou mostrar.</small>
+            </div>
+
+            {(layers.wind || layers.slope) && (
+              <div className="hm-key__sec">
+                <h3>Camadas ligadas</h3>
+                {layers.wind && (
+                  <p className="hm-sym">
+                    <svg className="hm-wind-key" viewBox="0 0 40 16" aria-hidden="true">
+                      <path d="M4 8h12M12 5l4 3-4 3" />
+                      <path d="M20 8h17M33 4.5l4 3.5-4 3.5" />
+                    </svg>
+                    Vento agora: a seta mostra para onde o fogo é empurrado; mais comprida, mais forte
+                    {windRange && ` (${Math.round(windRange[0])} a ${Math.round(windRange[1])} km/h na vista)`}
+                  </p>
+                )}
+                {layers.slope && (
+                  <p className="hm-sym">
+                    {(['suave', 'forte', 'muito_forte'] as const).map((k) => (
+                      <i key={k} className="hm-swatch" style={{ background: `rgba(${SLOPE_COLOR[k].slice(0, 3).join(',')},0.8)` }} />
+                    ))}{' '}
+                    Inclinação 10–20%, 20–35%, acima de 35%
+                  </p>
+                )}
+              </div>
+            )}
+
+            <details className="hm-key__how">
+              <summary>Como ler o mapa</summary>
+              <small>
+                {pixels
+                  ? 'Cada área é uma frente de fogo estimada: pixels vizinhos juntos. A cor da área é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
+                  : power
+                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as frentes.'
+                    : 'Quanto mais amarelo, mais focos na área.'}
+              </small>
+              <small>
+                De perto, cada quadrado é um pixel de 375 m do VIIRS onde houve fogo em algum lugar dentro dele, na passagem mais
+                recente dos satélites NOAA-20 e NOAA-21. Clique para ver a hora, a potência, o vento, o terreno e o acesso.
+              </small>
+            </details>
+          </div>
         )}
-        {filtersOpen && mode === 'risk' && (
-          <>
-            <p className="hm-group">Faixa de risco</p>
-            {TIERS.map((v) => (
-              <button key={v} type="button" className="hm-row" aria-pressed={filters.tiers.includes(v)} onClick={() => setFilters({ ...filters, tiers: toggle(filters.tiers, v) })}>
-                <i className="hm-swatch" style={{ background: TIER_COLOR[v] }} /> {TIER_LABEL[v]}
+        {keyOpen && mode === 'risk' && (
+          <div className="hm-key__body">
+            <div className="hm-key__sec" role="group" aria-label="Faixa de risco">
+              <h3>Risco de fogo nos próximos 14 dias</h3>
+              {TIERS.map((t) => {
+                const share = risk?.tiers.find((x) => x.tier === t)?.historical_share;
+                return (
+                  <button key={t} type="button" className="hm-check" aria-pressed={filters.tiers.includes(t)} onClick={() => setFilters({ ...filters, tiers: toggle(filters.tiers, t) })}>
+                    <i className="hm-swatch" style={{ background: TIER_COLOR[t] }} />
+                    <span>
+                      {TIER_LABEL[t]}
+                      {share != null && <small>{`houve fogo em ${Math.round(share * 100)}% dos casos passados`}</small>}
+                    </span>
+                  </button>
+                );
+              })}
+              <small>Toque numa faixa para esconder ou mostrar.</small>
+            </div>
+            <div className="hm-key__sec">
+              <h3>Áreas</h3>
+              <button type="button" className="hm-check hm-check--option" aria-pressed={filters.quietOnly} onClick={() => setFilters({ ...filters, quietOnly: !filters.quietOnly })}>
+                <i className="hm-ring hm-ring--quiet" />
+                <span>Só as sem focos agora</span>
               </button>
-            ))}
-            <p className="hm-group">Áreas</p>
-            <button type="button" className="hm-row" aria-pressed={filters.quietOnly} onClick={() => setFilters({ ...filters, quietOnly: !filters.quietOnly })}>
-              <i className="hm-ring hm-ring--quiet" /> Sem focos agora
-            </button>
-          </>
+              <p className="hm-sym">
+                <i className="hm-swatch hm-swatch--dashed" /> Contorno tracejado: risco alto sem fogo agora
+              </p>
+              <small>"Acima do usual" = acima do normal para esta época do ano.</small>
+            </div>
+          </div>
         )}
       </section>
 
@@ -1112,116 +1210,6 @@ export default function HeroMap({ active, onNext }: Props) {
           </aside>
         )}
       </div>
-
-      <section className={`hm-legend${legendOpen ? ' hm-legend--open' : ''}`} aria-label="Legenda">
-        <button type="button" className="hm-legend__head" aria-expanded={legendOpen} onClick={() => setLegendOpen((v) => !v)}>
-          <span>
-            Legenda
-            {mode === 'fire' && solo && <em className="hm-legend__solo"> · {SOLO_LABEL[solo]}</em>}
-          </span>
-          <span aria-hidden="true" className={legendOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
-            ▾
-          </span>
-        </button>
-        {legendOpen &&
-          (mode === 'fire' ? (
-            <>
-              <h3>{pixels ? 'Potência do fogo, FRP (MW) · últimas 24 h' : power ? 'Potência do fogo por área, FRP (MW) · 24 h' : 'Focos por área · últimas 24 h'}</h3>
-              {power ? (
-                <>
-                  {/* A barra de cor é o filtro: cada faixa é uma força de pixel; um toque mostra só ela. */}
-                  <div className="hm-bands" role="group" aria-label="Mostrar só uma força de pixel">
-                    {STRENGTH_BANDS.map((b) => (
-                      <button
-                        key={b.strength}
-                        type="button"
-                        className="hm-band"
-                        style={{ flexBasis: `${(bandWidth(b) * 100).toFixed(1)}%` }}
-                        aria-pressed={solo === b.strength}
-                        data-dim={solo && solo !== b.strength ? 'true' : undefined}
-                        onClick={() => setFilters({ ...filters, intensities: soloStrength(filters.intensities, b.strength) })}
-                      >
-                        <i style={{ background: bandGradient(b) }} />
-                        <strong>{b.label}</strong>
-                        <span>{b.range}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <small className="hm-bands__hint">
-                    {solo ? 'Toque de novo na faixa para ver todas as forças.' : 'Força de cada pixel: toque numa faixa para ver só ela.'}
-                  </small>
-                </>
-              ) : (
-                <>
-                  <div className="hm-gradient" style={{ background: COUNT_GRADIENT }} />
-                  <div className="hm-gradient-labels">
-                    <span>1</span>
-                    <span>10</span>
-                    <span>100+</span>
-                  </div>
-                </>
-              )}
-              <small>
-                {pixels
-                  ? 'Cada área é uma frente de fogo estimada: pixels vizinhos juntos. A cor da área é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
-                  : power
-                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as frentes.'
-                    : 'Quanto mais amarelo, mais focos na área.'}
-              </small>
-              <p className="hm-sym-title">Acima do usual para a época</p>
-              <p className="hm-sym">
-                <i className="hm-icon hm-icon--critical" title="Muito acima do usual para esta época do ano">
-                  !
-                </i>{' '}
-                Muito acima do usual
-                <i className="hm-icon hm-icon--attention" title="Acima do usual para esta época do ano">
-                  !
-                </i>{' '}
-                Acima do usual
-              </p>
-              <small>Sem ícone = dentro do usual. Os ícones aparecem ao aproximar.</small>
-              <small>
-                De perto, cada quadrado é um pixel de 375 m do VIIRS onde houve fogo em algum lugar dentro dele, na passagem mais
-                recente dos satélites NOAA-20 e NOAA-21. Clique para ver a hora, a potência, o vento, o terreno e o acesso.
-              </small>
-              {layers.wind && (
-                <p className="hm-sym">
-                  <svg className="hm-wind-key" viewBox="0 0 40 16" aria-hidden="true">
-                    <path d="M4 8h12M12 5l4 3-4 3" />
-                    <path d="M20 8h17M33 4.5l4 3.5-4 3.5" />
-                  </svg>
-                  Vento agora: a seta mostra para onde o fogo é empurrado; mais comprida, mais forte
-                  {windRange && ` (${Math.round(windRange[0])} a ${Math.round(windRange[1])} km/h na vista)`}
-                </p>
-              )}
-              {layers.slope && (
-                <p className="hm-sym">
-                  {(['suave', 'forte', 'muito_forte'] as const).map((k) => (
-                    <i key={k} className="hm-swatch" style={{ background: `rgba(${SLOPE_COLOR[k].slice(0, 3).join(',')},0.8)` }} />
-                  ))}{' '}
-                  Inclinação 10–20%, 20–35%, acima de 35%
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <h3>Risco de fogo nos próximos 14 dias</h3>
-              {TIERS.map((t) => {
-                const share = risk?.tiers.find((x) => x.tier === t)?.historical_share;
-                return (
-                  <p key={t} className="hm-sym">
-                    <i className="hm-swatch" style={{ background: TIER_COLOR[t] }} /> {TIER_LABEL[t]}
-                    {share != null && ` · houve fogo em ${Math.round(share * 100)}% dos casos passados`}
-                  </p>
-                );
-              })}
-              <p className="hm-sym">
-                <i className="hm-swatch hm-swatch--dashed" /> Contorno tracejado: risco alto sem fogo agora
-              </p>
-              <small>"Acima do usual" = acima do normal para esta época do ano.</small>
-            </>
-          ))}
-      </section>
 
       <button
         type="button"

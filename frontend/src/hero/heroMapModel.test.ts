@@ -126,9 +126,11 @@ describe('filtros do mapa', () => {
     expect(hexVisible(hex(), 'fire', DEFAULT_FILTERS)).toBe(true);
   });
   test('o contador soma só os filtros que estreitam a vista', () => {
-    // A força do pixel é escolhida na legenda: não conta no painel de filtros.
-    expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'] })).toBe(0);
-    expect(filterCount('fire', { ...DEFAULT_FILTERS, levels: ['critical'] })).toBe(1);
+    // Legenda e filtros são um card só: a força escolhida na barra de cor também conta.
+    expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'] })).toBe(1);
+    // Cada item escondido conta um: só "Muito acima do usual" marcado esconde dois.
+    expect(filterCount('fire', { ...DEFAULT_FILTERS, levels: ['critical'] })).toBe(2);
+    expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'], levels: ['critical', 'attention'] })).toBe(2);
     expect(filterCount('risk', { ...DEFAULT_FILTERS, tiers: ['very_high', 'high'], quietOnly: true })).toBe(3);
   });
   test('Fire now filtra pela força do fogo e pelo nível', () => {
