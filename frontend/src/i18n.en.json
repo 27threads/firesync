@@ -268,7 +268,8 @@
   "`Link para ${name}`": "`Link to ${name}`",
   "`Risco calculado em ${brasiliaLabel(risk.scored_at)} (Brasília)`": "`Risk calculated ${brasiliaLabel(risk.scored_at)} (Brasília)`",
   "`Áreas na vista: ${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} muito acima do usual · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} acima do usual`": "`${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} critical · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} attention areas in view`",
-  "`Áreas na vista: ${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} muito alto · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} alto`": "`${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} very high · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} high areas in view`"
+  "`Áreas na vista: ${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} muito alto · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} alto`": "`${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} very high · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} high areas in view`",
+  ">Contorno tracejado: risco alto sem fogo agora": "Dashed outline: high risk, no fire now"
  },
  "src/hero/OrbitalOpening.tsx": {
   ">Explore uma área": "Explore an area",

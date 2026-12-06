@@ -385,6 +385,11 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
   }, [view, active, reload, mode]);
 
   const alerts = data?.alerts;
+  // Contorno das áreas de risco sem fogo agora (aviso antecipado): h3-js só carrega quando a camada de risco abre.
+  const [h3, setH3] = useState<typeof import('h3-js') | null>(null);
+  useEffect(() => {
+    if (mode === 'risk' && !h3) void import('h3-js').then(setH3);
+  }, [mode, h3]);
   const priorities = useMemo(
     () => (alerts?.priority ?? []).filter((cell) => priorityVisible(cell, mode, filters)),
     [alerts, mode, filters],
@@ -516,6 +521,20 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
       return;
     }
     const shares = Object.fromEntries((data.alerts?.risk?.tiers ?? []).map((t) => [t.tier, t.historical_share]));
+    // Aviso antecipado: áreas de risco alto ou muito alto sem fogo nos últimos 7 dias não têm hexágono de foco, então
+    // vêm da lista da API e são desenhadas por inteiro, com contorno tracejado (sem fogo agora). Os focos ficam por cima.
+    if (mode === 'risk' && h3) {
+      for (const cell of priorities) {
+        if (!cell.risk_tier || (cell.detections_7d ?? 0) > 0) continue;
+        const latlngs = h3.cellToBoundary(cell.h3) as [number, number][];
+        const [lng, lat] = cell.center;
+        const fill = TIER_COLOR[cell.risk_tier];
+        const props = { h3: cell.h3, detections: 0, n_low: 0, n_medium: 0, n_high: 0, alert_level: cell.alert_level, risk_prob: cell.risk_prob, risk_tier: cell.risk_tier };
+        L.polygon(latlngs, { color: fill, weight: 2, dashArray: '6 4', fillColor: fill, fillOpacity: HEX_FILL_OPACITY * 0.6 })
+          .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(props, lat!, lng!, data.hours, shares)), 300))
+          .addTo(layer);
+      }
+    }
     for (const f of data.features) {
       const p = f.properties;
       if (!hexVisible(p, mode, filters)) continue;
@@ -555,7 +574,7 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
         }
       }
     }
-  }, [data, cells, mode, filters, zoomTick, ready]);
+  }, [data, cells, mode, filters, zoomTick, ready, h3, priorities]);
 
   // Card de um pixel: abre na hora com o que o satélite diz e completa com vento, relevo e acesso quando chegam.
   const enrichCard = useCallback(async (card: import('leaflet').Popup, f: RecentPointFeature, cell: CellContext | null, front?: FrontSummary) => {
@@ -1163,6 +1182,9 @@ export default function HeroMap({ active, onReturn, onNext }: Props) {
                   </p>
                 );
               })}
+              <p className="hm-sym">
+                <i className="hm-swatch hm-swatch--dashed" /> Contorno tracejado: risco alto sem fogo agora
+              </p>
               <small>"Acima do usual" = acima do normal para esta época do ano.</small>
             </>
           ))}
