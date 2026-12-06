@@ -4,7 +4,10 @@ import {
   HERO_AREA_EVENT,
   announceArea,
   hexQueryZoom,
+  hexFireColor,
   hexSummary,
+  powerColor,
+  shownMw,
   place,
   pointSummary,
   ZERO_COLOR,
@@ -52,6 +55,39 @@ describe('escala de cor dos hot spots (cividis, logarítmica)', () => {
     expect(luminance(countColor(10))).toBeGreaterThan(luminance(countColor(1)));
     expect(luminance(countColor(100))).toBeGreaterThan(luminance(countColor(10)));
     expect(countColor(5000)).toBe(countColor(100));
+  });
+});
+
+describe('cor do hexágono segue o filtro de força', () => {
+  // 20 pixels fracos somam mais que 1 forte: com tudo marcado, a área fraca é a mais amarela.
+  const weakArea = { detections: 20, frp_sum: 60, frp_low: 60, frp_medium: 0, frp_high: 0 };
+  const strongArea = { detections: 3, frp_sum: 52, frp_low: 2, frp_medium: 0, frp_high: 50 };
+
+  it('com todas as forças, a cor é a soma de tudo', () => {
+    expect(shownMw(weakArea)).toBe(60);
+    expect(hexFireColor(weakArea)).toBe(powerColor(60));
+  });
+
+  it('com só fortes, a área de fogo forte fica mais amarela que a de muitos fracos', () => {
+    expect(shownMw(strongArea, ['high'])).toBe(50);
+    expect(shownMw(weakArea, ['high'])).toBe(0);
+    expect(hexFireColor(strongArea, ['high'])).toBe(powerColor(50));
+  });
+
+  it('com só fracos, a área forte perde o amarelo', () => {
+    expect(shownMw(strongArea, ['low'])).toBe(2);
+    expect(shownMw(strongArea, ['low', 'medium'])).toBe(2);
+  });
+
+  it('sem a divisão por força (API anterior), volta à soma de tudo', () => {
+    expect(shownMw({ frp_sum: 52 }, ['high'])).toBe(52);
+    expect(shownMw({}, ['high'])).toBeUndefined();
+  });
+
+  it('o card diz quanto da potência está nas forças marcadas', () => {
+    const p = { h3: 'x', n_low: 2, n_medium: 0, n_high: 1, ...strongArea } as RecentHexagonProperties;
+    expect(hexSummary(p, 0, 0, 24, {}, ['low']).lines).toContain('Nas forças marcadas no filtro: 2 MW');
+    expect(hexSummary(p, 0, 0, 24).lines.some((l) => l.startsWith('Nas forças'))).toBe(false);
   });
 });
 

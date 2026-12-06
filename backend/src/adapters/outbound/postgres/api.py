@@ -179,7 +179,10 @@ class PostgresApiReader(PostgresHistoryRepository):
         self.cursor.execute(f"""SELECT h3, count(*)::bigint AS detections, min(datahora_utc) AS first_acquired,
             count(*) FILTER (WHERE intensity='low')::bigint AS n_low,
             count(*) FILTER (WHERE intensity='medium')::bigint AS n_medium,
-            count(*) FILTER (WHERE intensity='high')::bigint AS n_high, sum(frp)::float AS frp_sum
+            count(*) FILTER (WHERE intensity='high')::bigint AS n_high, sum(frp)::float AS frp_sum,
+            coalesce(sum(frp) FILTER (WHERE intensity='low'), 0)::float AS frp_low,
+            coalesce(sum(frp) FILTER (WHERE intensity='medium'), 0)::float AS frp_medium,
+            coalesce(sum(frp) FILTER (WHERE intensity='high'), 0)::float AS frp_high
             FROM (SELECT h3, datahora_utc, frp, {intensity} AS intensity FROM focos WHERE {where}) selected GROUP BY h3""",
             (*intensity_params, *params))
         grouped = self.cursor.fetchall()

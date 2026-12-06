@@ -535,7 +535,7 @@ export default function HeroMap({ active, onNext }: Props) {
         const fill = TIER_COLOR[cell.risk_tier];
         const props = { h3: cell.h3, detections: 0, n_low: 0, n_medium: 0, n_high: 0, alert_level: cell.alert_level, risk_prob: cell.risk_prob, risk_tier: cell.risk_tier };
         L.polygon(latlngs, { color: fill, weight: 2, dashArray: '6 4', fillColor: fill, fillOpacity: HEX_FILL_OPACITY * 0.6 })
-          .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(props, lat!, lng!, data.hours, shares)), 300))
+          .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(props, lat!, lng!, data.hours, shares, filters.intensities)), 300))
           .addTo(layer);
       }
     }
@@ -545,7 +545,7 @@ export default function HeroMap({ active, onNext }: Props) {
       const ring = f.geometry.coordinates[0] ?? [];
       if (ring.length < 3) continue;
       const risk = mode === 'risk' && p.risk_tier;
-      const fill = risk ? TIER_COLOR[p.risk_tier!] : hexFireColor(p);
+      const fill = risk ? TIER_COLOR[p.risk_tier!] : hexFireColor(p, filters.intensities);
       const fire = p.detections > 0;
       const latlngs = ring.map(([lng, lat]) => [lat!, lng!] as [number, number]);
       const centreLat = ring.reduce((sum, c) => sum + (c[1] ?? 0), 0) / ring.length;
@@ -558,7 +558,7 @@ export default function HeroMap({ active, onNext }: Props) {
         weight: risk && fire && near ? 2.5 : near ? 1.2 : 2.5,
         fillOpacity: HEX_FILL_OPACITY,
       })
-        .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(p, centreLat, centreLng, data.hours, shares)), 300))
+        .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(p, centreLat, centreLng, data.hours, shares, filters.intensities)), 300))
         .addTo(layer);
       // Ícone de alerta: só quando o hexágono já comporta o símbolo.
       const level = p.alert_level;
@@ -1126,7 +1126,7 @@ export default function HeroMap({ active, onNext }: Props) {
         {legendOpen &&
           (mode === 'fire' ? (
             <>
-              <h3>{pixels ? 'Potência do fogo (MW) · últimas 24 h' : power ? 'Potência do fogo por área (MW) · 24 h' : 'Focos por área · últimas 24 h'}</h3>
+              <h3>{pixels ? 'Potência do fogo, FRP (MW) · últimas 24 h' : power ? 'Potência do fogo por área, FRP (MW) · 24 h' : 'Focos por área · últimas 24 h'}</h3>
               <div className="hm-gradient" style={{ background: power ? POWER_GRADIENT : COUNT_GRADIENT }} />
               <div className="hm-gradient-labels">
                 <span>1{power ? ' MW' : ''}</span>
@@ -1137,7 +1137,7 @@ export default function HeroMap({ active, onNext }: Props) {
                 {pixels
                   ? 'Cada área é uma frente de fogo estimada: pixels vizinhos juntos. A cor da área é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
                   : power
-                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). Aproxime para ver as frentes.'
+                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20), só das forças marcadas no filtro. Aproxime para ver as frentes.'
                     : 'Quanto mais amarelo, mais focos na área.'}
               </small>
               <p className="hm-sym-title">Acima do usual para a época</p>

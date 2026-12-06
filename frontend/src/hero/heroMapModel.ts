@@ -42,8 +42,21 @@ export const effectiveMw = (p: Pick<RecentPointProperties, 'confidence' | 'frp' 
   typeof p.frp !== 'number' ? CLASS_MW[p.intensity] : isSaturated(p) ? Math.max(p.frp, SATURATED_MIN_MW) : p.frp;
 export const frpColor = (p: Pick<RecentPointProperties, 'confidence' | 'frp' | 'intensity'>): string => powerColor(effectiveMw(p));
 /** Cor do hexágono: pela potência somada; sem ela (API anterior), pela contagem. */
-export const hexFireColor = (p: Pick<RecentHexagonProperties, 'frp_sum' | 'detections'>): string =>
-  typeof p.frp_sum === 'number' ? powerColor(p.frp_sum) : countColor(p.detections);
+const FRP_BY_CLASS = { low: 'frp_low', medium: 'frp_medium', high: 'frp_high' } as const;
+type HexPower = Pick<RecentHexagonProperties, 'frp_sum' | 'frp_low' | 'frp_medium' | 'frp_high'>;
+/**
+ * Potência da área só nas forças marcadas no filtro: com "só fortes", o mais amarelo é onde há mais fogo forte.
+ * Sem a divisão por força (API anterior), a soma de tudo; sem potência nenhuma, undefined.
+ */
+export function shownMw(p: HexPower, intensities: readonly IntensityClass[] = INTENSITIES): number | undefined {
+  if (typeof p.frp_sum !== 'number') return undefined;
+  if (intensities.length >= INTENSITIES.length || INTENSITIES.some((c) => typeof p[FRP_BY_CLASS[c]] !== 'number')) return p.frp_sum;
+  return intensities.reduce((sum, c) => sum + (p[FRP_BY_CLASS[c]] ?? 0), 0);
+}
+export const hexFireColor = (p: HexPower & Pick<RecentHexagonProperties, 'detections'>, intensities?: readonly IntensityClass[]): string => {
+  const mw = shownMw(p, intensities);
+  return mw === undefined ? countColor(p.detections) : powerColor(mw);
+};
 
 export interface HeroFilters {
   intensities: IntensityClass[];
@@ -148,10 +161,14 @@ export function hexSummary(
   lon: number,
   hours: number,
   shares: Partial<Record<RiskTier, number>> = {},
+  intensities: readonly IntensityClass[] = INTENSITIES,
 ): MapSummary {
   const lines = [p.detections > 0 ? `${p.detections} focos nas últimas ${hours} h` : `Nenhum foco nas últimas ${hours} h`];
   if (p.detections > 0 && typeof p.frp_sum === 'number')
     lines.push(`Potência somada: ${p.frp_sum.toLocaleString('pt-BR', { maximumFractionDigits: p.frp_sum < 10 ? 1 : 0 })} MW`);
+  const shown = shownMw(p, intensities);
+  if (p.detections > 0 && shown !== undefined && shown !== p.frp_sum)
+    lines.push(`Nas forças marcadas no filtro: ${shown.toLocaleString('pt-BR', { maximumFractionDigits: shown < 10 ? 1 : 0 })} MW`);
   if (p.detections > 0) lines.push(`Força do foco: ${p.n_high} forte · ${p.n_medium} médio · ${p.n_low} fraco`);
   if (p.alert_level) lines.push(LEVEL_SENTENCE[p.alert_level]);
   if (p.risk_tier) {

@@ -136,7 +136,8 @@ def test_map_without_alert_data_keeps_the_old_shape(rules_given, cell_daily, ale
             'data_through': TODAY, 'coverage_start': VIIRS_START, 'cell_daily': cell_daily}
     body = map_result(MapQuery.parse('-60,-15,-45,-5', '24', '4'), rows, 'x', alert_rules if rules_given else None)
     assert 'alerts' not in body
-    assert set(body['features'][0]['properties']) == {'h3', 'detections', 'n_low', 'n_medium', 'n_high', 'frp_sum'}
+    assert set(body['features'][0]['properties']) == {'h3', 'detections', 'n_low', 'n_medium', 'n_high', 'frp_sum',
+                                                     'frp_low', 'frp_medium', 'frp_high'}
 
 
 def test_normal_cells_are_not_in_the_priority_list(alert_rules):

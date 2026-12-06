@@ -62,7 +62,8 @@ def test_postgres_all_routes_and_filtered_map(api):
     parent = h3.cell_to_parent(h3.int_to_str(cell), 4)
     # A semana de 2026 (3) passa do P75 do normal (0) mas não chega ao piso de 10: Atenção (RFC 0003).
     assert map_body['features'][0]['properties'] == {'h3': h3.int_to_str(cell), 'detections': 3, 'n_low': 1, 'n_medium': 1,
-                                                     'n_high': 1, 'frp_sum': 12.0, 'alert_cell': parent,
+                                                     'n_high': 1, 'frp_sum': 12.0, 'frp_low': 4.0, 'frp_medium': 5.0,
+                                                     'frp_high': 3.0, 'alert_cell': parent,
                                                      'alert_level': 'attention'}
     assert map_body['alerts']['data_through'] == '2026-11-14'
     assert [(p['h3'], p['alert_level'], p['detections_7d']) for p in map_body['alerts']['priority']] == [(parent, 'attention', 3)]
@@ -174,6 +175,8 @@ def test_custom_intensity_thresholds_agree_for_points_and_hexagons(api_database,
     assert sorted(p['intensity'] for p in rows['points']) == ['high', 'high', 'medium']
     assert rows['hexagons'][0]['n_high'] == 2
     assert rows['hexagons'][0]['frp_sum'] == 12      # NOAA-20 only: 4 + 5 + 3 MW
+    # The same power split by the strength classes of these rules: 4 and 5 MW are high, 3 MW is medium.
+    assert (rows['hexagons'][0]['frp_low'], rows['hexagons'][0]['frp_medium'], rows['hexagons'][0]['frp_high']) == (0, 3, 9)
 
 
 def test_map_data_through_follows_the_coverage_not_the_last_day_with_detections(api_database, alert_rules):
