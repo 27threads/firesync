@@ -1,11 +1,19 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
+import { i18nPlugin } from './i18nPlugin';
 
 const apiProxyTarget = process.env.VITE_DEV_API_PROXY || 'http://localhost:8000';
 
-export default defineConfig({
-  plugins: [react()],
+// Dois builds: o normal gera a página em português (/); o do modo "en" gera /en/ com os textos trocados pelo
+// dicionário, na mesma pasta dist. Em desenvolvimento, `npm run dev:en` abre a versão em inglês em /en/.
+export default defineConfig(({ mode }) => ({
+  plugins: mode === 'en' ? [i18nPlugin(__dirname), react()] : [react()],
+  build: {
+    emptyOutDir: mode !== 'en',
+    rollupOptions: { input: mode === 'en' ? resolve(__dirname, 'en/index.html') : resolve(__dirname, 'index.html') },
+  },
   // O JSON de exemplo fica em docs/ (fonte de verdade do contrato), fora da pasta do front.
   server: {
     port: 5173,
@@ -32,4 +40,4 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test-setup.ts'],
   },
-});
+}));

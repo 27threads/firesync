@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>firesync · Two satellites. One fire history.</title>
+    <meta name="description" content="A harmonized record of MODIS and VIIRS fire detections since 2003. See whether recent fire activity is typical for a place and season. Data: NASA FIRMS." />
+    <meta property="og:title" content="firesync · Two satellites. One fire history." />
+    <meta property="og:description" content="MODIS and VIIRS fire detections on one comparable scale since 2003, with recent activity compared to what is typical. Data: NASA FIRMS." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#111315" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <a class="skip-link" href="#explore">Skip to the explorer</a>
+
+    <header class="masthead">
+      <a class="brand" href="#top" aria-label="firesync, back to top">
+        <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="4" height="4" /><rect x="7" y="4" width="4" height="4" /><rect x="12" y="4" width="4" height="4" /><rect x="17" y="4" width="4" height="4" /><rect x="2" y="9" width="4" height="4" /><rect x="7" y="9" width="4" height="4" /><rect x="12" y="9" width="4" height="4" /><rect x="17" y="9" width="4" height="4" /><rect x="2" y="14" width="4" height="4" /><rect x="7" y="14" width="4" height="4" /></svg>
+        firesync
+      </a>
+      <nav class="masthead__nav" aria-label="Main">
+        <a href="#explore">Explore</a>
+        <a href="#method">Method</a>
+        <a href="#credits">Data</a>
+      </nav>
+      <a class="lang-switch" href="/" hreflang="pt-BR" lang="pt-BR" data-lang="pt" aria-label="Ler em português">PT</a>
+      <p class="masthead__credit">Data: <a href="https://firms.modaps.eosdis.nasa.gov/" rel="noopener">NASA FIRMS</a></p>
+    </header>
+
+    <main>
+      <div id="top">
+        <div id="opening-root">
+          <section class="opening opening--static" aria-labelledby="opening-title">
+            <div class="opening__copy">
+              <h1 id="opening-title" class="opening__brand">firesync<span>.</span></h1>
+              <div class="opening__chapter">
+                <h2>Is this fire normal?<br />Here, this season.</h2>
+                <p>NASA FIRMS shows where fire is. firesync tells you if it's normal.</p>
+              </div>
+              <a class="btn btn--primary" href="#explore">Explore an area</a>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section id="explore" class="explore" aria-labelledby="explore-title">
+        <div id="tool-root"></div>
+        <noscript><p class="explore__noscript">The explorer needs JavaScript. The method and data sources below are readable without it.</p></noscript>
+      </section>
+
+      <section id="method" class="method" aria-labelledby="method-title">
+        <div class="method__inner">
+          <header class="method__head">
+            <h2 id="method-title">Method</h2>
+            <p class="method__intro">
+              firesync counts satellite fire detections, the hot spots recorded by NASA FIRMS. It puts two generations
+              of sensors on one scale, so a change in the calendar reflects a change on the ground and not a change of
+              satellite.
+            </p>
+          </header>
+
+          <figure class="method__diagram" aria-labelledby="diagram-title">
+            <figcaption>
+              <h3 id="diagram-title">How harmonization works</h3>
+              <p>A conceptual timeline of the sources. It shows which sensor feeds each period, not measured values.</p>
+            </figcaption>
+            <div class="method__diagram-scroll">
+              <svg viewBox="0 0 960 312" role="img" aria-label="MODIS Aqua feeds the series from January 2003 to January 2012 through a conversion factor calibrated in the 2012 to 2024 overlap with VIIRS S-NPP. VIIRS S-NPP is observed from February 2012 to October 2026, and VIIRS NOAA-20 from November 2026 onward.">
+                <defs>
+                  <pattern id="dia-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <line x1="0" y1="0" x2="0" y2="6" class="dia-hatch-line" />
+                  </pattern>
+                </defs>
+                <g class="dia-axis">
+                  <line x1="170" y1="286" x2="930" y2="286" />
+                  <g><line x1="170" y1="282" x2="170" y2="290" /><text x="170" y="304">2003</text></g>
+                  <g><line x1="322" y1="282" x2="322" y2="290" /><text x="322" y="304">2008</text></g>
+                  <g><line x1="443.6" y1="282" x2="443.6" y2="290" /><text x="443.6" y="304">2012</text></g>
+                  <g><line x1="565.2" y1="282" x2="565.2" y2="290" /><text x="565.2" y="304">2016</text></g>
+                  <g><line x1="686.8" y1="282" x2="686.8" y2="290" /><text x="686.8" y="304">2020</text></g>
+                  <g><line x1="808.4" y1="282" x2="808.4" y2="290" /><text x="808.4" y="304">2024</text></g>
+                </g>
+
+                <rect class="dia-calibration" x="443.6" y="30" width="395.2" height="96" />
+                <text class="dia-note" x="452" y="24">Overlap 2012–2024: one factor per biome, month and day or night, for each year</text>
+
+                <text class="dia-lane-label" x="0" y="58">MODIS Aqua</text>
+                <text class="dia-lane-sub" x="0" y="74">C6.1 · 1 km pixels</text>
+                <rect class="dia-lane dia-lane--used" x="170" y="50" width="276" height="14" />
+                <rect class="dia-lane dia-lane--ref" x="446" y="54" width="393" height="6" />
+
+                <text class="dia-lane-label" x="0" y="104">VIIRS S-NPP</text>
+                <text class="dia-lane-sub" x="0" y="120">C2 · 375 m pixels</text>
+                <rect class="dia-lane dia-lane--used" x="446" y="96" width="449" height="14" />
+
+                <text class="dia-lane-label" x="0" y="150">VIIRS NOAA-20</text>
+                <text class="dia-lane-sub" x="0" y="166">C2 · 375 m pixels</text>
+                <rect class="dia-lane dia-lane--used" x="895" y="142" width="35" height="14" />
+
+                <path class="dia-flow" d="M300 64 C300 140 300 170 300 214" />
+                <path class="dia-flow" d="M670 110 C670 150 670 180 670 214" />
+                <path class="dia-flow" d="M912 156 C912 180 912 196 912 214" />
+                <text class="dia-note" x="308" y="150">× factor</text>
+
+                <text class="dia-lane-label dia-lane-label--out" x="0" y="232">firesync series</text>
+                <text class="dia-lane-sub" x="0" y="248">VIIRS scale, monthly</text>
+                <rect class="dia-out dia-out--estimated" x="170" y="218" width="276" height="22" />
+                <rect class="dia-out dia-out--observed" x="446" y="218" width="484" height="22" />
+                <line class="dia-switch" x1="446" y1="210" x2="446" y2="248" />
+                <text class="dia-note" x="170" y="262">Estimated: median of 13 calibration</text>
+                <text class="dia-note" x="170" y="276">scenarios, with a P5–P95 range</text>
+                <text class="dia-note" x="454" y="264">Observed by VIIRS, no conversion</text>
+                <text class="dia-note dia-note--strong" x="454" y="206">Feb 2012</text>
+              </svg>
+            </div>
+          </figure>
+
+          <figure class="method__diagram method__figure" aria-labelledby="curve-title">
+            <figcaption>
+              <h3 id="curve-title">Why the two satellites disagree</h3>
+              <p>
+                When VIIRS detects a fire, how often does MODIS also detect it? MODIS misses most weak fires (under 2 MW:
+                seen 15 to 18% of the time) and sees most strong ones (25 MW or more: 71 to 87%). Because VIIRS sees many
+                more small fires, the two raw counts cannot be compared directly, so firesync converts MODIS to the VIIRS
+                scale before building the calendar.
+              </p>
+              <p>
+                Based on 2024 data, in areas where MODIS was observing, with up to 90 minutes between the two passes. It
+                explains the gap and is not used to compute the calendar. It probably understates how much MODIS misses,
+                because areas where MODIS saw no fire at all are left out.
+              </p>
+            </figcaption>
+            <img src="/img/curva_deteccao_2024.png" width="910" height="546" loading="lazy"
+              alt="Line chart: the chance that MODIS also detects a fire seen by VIIRS rises with fire power, by day from 15% under 2 MW to 71% at 25 MW or more, and by night from 18% to 87%." />
+            <a class="method__figure-full" href="/img/curva_deteccao_2024.png">Open the detection curve at full size</a>
+          </figure>
+
+          <div class="method__points">
+            <article>
+              <h3>Why the sensors need harmonizing</h3>
+              <p>
+                VIIRS pixels are smaller than MODIS pixels, so VIIRS records many more detections over the same fires.
+                Joining the raw counts would make 2012 look like a jump in fire activity. firesync converts the MODIS
+                Aqua record to the VIIRS scale with factors calibrated in the years both sensors flew.
+              </p>
+            </article>
+            <article>
+              <h3>Checked against INPE</h3>
+              <p>
+                Compared with the independent fire series of INPE (Programa Queimadas), the harmonized series rises and
+                falls in the same years in all six biomes, with a monthly correlation of 0.94 to 0.99. The 2012 satellite
+                switch creates no artificial jump in the Amazon (−0.6%), nor in the Cerrado, Caatinga and Pantanal (up to
+                about 7%). In the Atlantic Forest (−12.7%), the ratio to INPE drifts gradually across the whole series,
+                including after 2012, when no conversion is applied. In the Pampa (+12.3%), the result depends on years
+                with very few fires.
+              </p>
+            </article>
+            <article>
+              <h3>Estimated and observed</h3>
+              <p>
+                January 2003 to January 2012 is estimated from MODIS Aqua and marked with hatching. From February 2012
+                the record is observed by VIIRS: S-NPP until October 2026, NOAA-20 from November 2026.
+              </p>
+            </article>
+            <article>
+              <h3>The uncertainty range</h3>
+              <p>
+                Each estimated month shows the median across the calibration years and the 5th to 95th percentile of
+                those scenarios. In a leave-one-year-out test, the observed value fell inside this range in 68% to 80%
+                of the months, depending on the biome. Observed VIIRS months carry no conversion range.
+              </p>
+            </article>
+            <article>
+              <h3>A consistent reference</h3>
+              <p>
+                Monthly anomalies and the latest complete year's comparison use the median of the reference years,
+                rather than the mean. They use all available complete years from 2003, excluding the year being
+                compared, so changing the displayed period does not change that year's reference. Recent days use
+                the median of comparable windows from earlier VIIRS years.
+              </p>
+            </article>
+            <article>
+              <h3>Detections are not fires</h3>
+              <p>
+                A large fire covers many pixels and produces many detections. Only nominal and high-confidence
+                detections of vegetation fires are counted. A month with a satellite outage is marked as missing data,
+                which is different from a month with zero detections.
+              </p>
+            </article>
+            <article>
+              <h3>Fire card, for firefighters</h3>
+              <p>
+                Up close, each detection shows its real 375 m pixel. The fire card follows the order of someone heading
+                to the field: when and where; wind and terrain; strength and likely flame, with the tactic from the
+                Andrews and Rothermel table; the nearest road and water; and whether the area is above usual. The flame
+                is a field estimate for grassland, savanna and forest, not a measurement, and must be checked on site.
+              </p>
+            </article>
+            <article>
+              <h3>Context, not forecast</h3>
+              <p>
+                The typical range for recent days is the spread (P25 to P75) of the same dates, within 15 days, in other
+                VIIRS years. It describes natural year-to-year variation. firesync describes the past and the present;
+                it does not forecast fire.
+              </p>
+            </article>
+          </div>
+
+          <details class="method__notes">
+            <summary>Full method notes</summary>
+            <div class="prose">
+              <h3>One scale for two sensors</h3>
+              <p>
+                VIIRS sees many more hot spots than MODIS over the same area. To put both on the VIIRS scale, we compare
+                MODIS Aqua and VIIRS S-NPP in the years both were flying (2012 to 2024). For every biome, month of the
+                year and day or night overpass we compute a conversion factor, one per calibration year.
+              </p>
+              <ul>
+                <li>January 2003 to January 2012: estimated from MODIS Aqua × factor, shown with an uncertainty range.</li>
+                <li>February 2012 to October 2026: observed by VIIRS S-NPP.</li>
+                <li>November 2026 onward: observed by VIIRS NOAA-20.</li>
+              </ul>
+              <h3>How the alert is assessed</h3>
+              <p>
+                Normal, Attention and Critical describe recent detection activity compared with the usual level for
+                that time of year. The alert compares the last 7 days with a seasonal reference drawn from the same
+                dates, within 15 days, in other years.
+              </p>
+              <p>
+                The retrospective test evaluates weekly alerts from 2013 to 2024, then checks the following 14 days.
+                A high-detection outcome means at least 10 VIIRS detections and a total above the seasonal 90th
+                percentile. The comparison is a simple persistence rule: high activity this week continues into the
+                next period. Both rules are compared at the same alert frequency.
+              </p>
+              <h4>Local-area results</h4>
+              <p>
+                Rule v1, backtested 2013–2024 on H3 resolution 4 cells (about 1,770 km²): when it flagged Critical, the
+                next 14 days had unusually high VIIRS detections 26.6% of the time, 6.0 points more than a simple
+                persistence rule at the same alert frequency (95% interval: 4.1 to 8.0 points, resampling whole years).
+                The gain held in all 12 years. Under a stricter definition of a high-detection period (above the 95th
+                percentile), the gain is small and its interval reaches zero. It measures detections, not burned area.
+              </p>
+              <p>
+                The levels work as a scale of recent risk. Across the test cells, the following 14 days had unusually
+                high detections after 2.6% of Normal weeks, 10.7% of Attention weeks and 26.6% of Critical weeks,
+                against 4.2% on average. These are past frequencies, not a forecast, and they describe the test cells
+                on average, not each area drawn on the map. The levels do not catch everything: 52% of the
+                high-detection periods followed a week rated Normal.
+              </p>
+              <h4>Why a simple rule and not a trained model</h4>
+              <p>
+                We also trained a machine-learning model (gradient boosting) on 13 years of fire history plus rainfall,
+                temperature, humidity, wind and El Niño data, tested year by year on years it had not seen (2017 to
+                2023). With the same number of alerts, it was right only 0.9 percentage points more often than rule v1,
+                and the weather and El Niño data did not improve it. We kept the simpler rule, which anyone can check.
+              </p>
+              <h4>Whole-biome results</h4>
+              <p>
+                Local-area performance does not carry over to a whole biome: over a whole biome, rule v1 did not beat
+                the persistence rule in five of six biomes. So for biomes we only report how often each level occurred
+                in 2013–2024: Amazon 8.7% of weeks Critical and 17.1% Attention; Caatinga 2.7% and 18.4%; Cerrado
+                3.5% and 17.8%; Atlantic Forest 4.2% and 20.4%; Pampa 10.9% and 16.0%; Pantanal 13.8% and 13.5%.
+              </p>
+              <h4>Historical example: Pantanal, 2020</h4>
+              <p>
+                The Pantanal case compares alert levels with the date of the Mato Grosso do Sul emergency decree
+                (<a href="https://www.semadesc.ms.gov.br/?p=108045" rel="noopener">Decree 080/2020, official state source</a>).
+                With rule v1, the Pantanal reached Critical 40 days before the decree (24 July 2020) and stayed at
+                Attention or Critical until it. In the other two known events, the continuous lead time was 20 days
+                (Amazon, 2019) and 15 days (Pantanal, 2024). An alert before a decree indicates
+                elevated activity before the official response; it does not show that the alert predicted a fire
+                before it started. This case is an illustration, not statistical evidence.
+              </p>
+              <h3>14-day risk map, checked against NASA burned area</h3>
+              <p>
+                The risk tiers on the map come from a gradient boosting model that gives each H3 cell the chance of
+                relevant fire (10 or more VIIRS detections) in the next 14 days. It learns from VIIRS, so we checked it
+                with an independent NASA product: MODIS burned area, MCD64A1 v061 (500 m scars, with the day each pixel
+                burned). For every Sunday from 2021 to 2024, the model was trained only on earlier years and scored the
+                2,128 Amazon cells; we then measured the area NASA mapped as burned in the next 14 days, about 440,000
+                predictions. Both pass criteria were fixed before the run.
+              </p>
+              <ul>
+                <li>Burned area fell tier by tier in all four years. The very high tier was 11% of the predictions and
+                  held 75.5% of all burned area.</li>
+                <li>A place that burned got a higher score than one that did not in about 9 of 10 pairs (AUC 0.898,
+                  0.880 to 0.904 by year; the criterion was 0.80).</li>
+                <li>69% of the places that burned were flagged high or very high. Only 37% of the weeks with 10 or more
+                  VIIRS detections have a mapped scar of 1 km² or more, so part of the misses is missing reference data:
+                  69% is a floor.</li>
+              </ul>
+              <h3>Limits</h3>
+              <p>
+                The conversion assumes the ratio between the sensors in 2003 to 2011 was similar to the calibration
+                years. This cannot be tested, because there is no VIIRS before 2012; the range measures variation
+                between years, not this risk.
+              </p>
+              <p>
+                The alert and its test outcome use the same VIIRS sensor. The test measures subsequent satellite
+                detections, not burned area. The 14-day risk map was compared with NASA MCD64A1 burned area (above);
+                the alert rule itself was not.
+                The seasonal reference excludes the evaluated year but includes later years, so this is a
+                retrospective assessment, not a historical forecast using only information available at the time.
+              </p>
+              <p>
+                The intensity class (low, medium, high) helps prioritize where to look, but it does not replace field
+                information, wind or the advance of the fire front.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="credits" class="credits" aria-labelledby="credits-title">
+        <div class="credits__inner">
+          <h2 id="credits-title">Data &amp; credits</h2>
+          <ul>
+            <li>Fire detections: <a href="https://firms.modaps.eosdis.nasa.gov/" rel="noopener">NASA FIRMS</a>, MODIS C6.1 (Aqua) and VIIRS C2 (S-NPP, NOAA-20). On the map of now, NOAA-21 too: in each place, only the most recent pass. Counts and the calendar use a single satellite.</li>
+            <li>Fire still active: <a href="https://www.goes-r.gov/" rel="noopener">GOES-19</a> (NOAA, ABI fire product), every 10 min, with a ~2 km pixel. It only confirms VIIRS detections in the card: small fires may not show up.</li>
+            <li>Biome boundaries: IBGE, Biomas do Brasil 1:250,000.</li>
+            <li>Place names in the priority list and state borders on the map: IBGE, Malha Municipal 2024 (municipalities, merged into states); MMA, Cadastro Nacional de Unidades de Conservação (conservation units); Funai, Terras Indígenas (indigenous lands).</li>
+            <li>Reference series for validation: INPE, Programa Queimadas.</li>
+            <li>Burned area for checking the risk map: <a href="https://lpdaac.usgs.gov/products/mcd64a1v061/" rel="noopener">NASA MCD64A1 v061</a> (MODIS Burned Area, 500 m), from NASA LP DAAC.</li>
+            <li>Historical alert example: Government of Mato Grosso do Sul, <a href="https://www.semadesc.ms.gov.br/?p=108045" rel="noopener">Decree 080/2020</a>, environmental emergency in the Pantanal (24 July 2020).</li>
+            <li>Base maps: <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" rel="noopener">NASA EOSDIS GIBS</a> (Blue Marble Shaded Relief and Bathymetry, VIIRS Black Marble, VIIRS NOAA-20 Corrected Reflectance true color of the previous full day, Coastlines), with coastline data from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors.</li>
+            <li>Close-up imagery (from zoom 9): <a href="https://s2maps.eu" rel="noopener">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), license <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="noopener">CC BY-NC-SA 4.0</a>.</li>
+            <li>Opening globe: Earth imagery from <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" rel="noopener">NASA EOSDIS GIBS</a> (BlueMarble_ShadedRelief_Bathymetry); Aqua and Suomi NPP spacecraft models from <a href="https://github.com/nasa/NASA-3D-Resources" rel="noopener">NASA 3D Resources</a> (Brian E. Kumanchik and Christian A. Lopez, NASA). Orbits and sizes are illustrative. No NASA endorsement is implied.</li>
+            <li>Current wind, temperature and humidity on the map: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (NOAA GFS model), CC BY 4.0.</li>
+            <li>Roads, rivers and water points: <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL), through OpenStreetMap tiles, <a href="https://openfreemap.org" rel="noopener">OpenFreeMap</a> vector tiles (yellow roads) and the Overpass API.</li>
+            <li>Terrain slope: NASA SRTM elevation (30 m), through the terrarium images of <a href="https://registry.opendata.aws/terrain-tiles/" rel="noopener">AWS Terrain Tiles</a>. NASADEM, a reprocessing of the same SRTM, is the next source change.</li>
+            <li>Likely flame: Rothermel model (1972) with Anderson fuel models (1982), Simard moisture (1968), Byram flame length (1959) and the Andrews and Rothermel tactics table (1982). It is an estimate, not calibrated for Brazil.</li>
+            <li>Color scale: cividis (Nuñez, Anderton and Renslow, 2018), through d3-scale-chromatic.</li>
+            <li>Interface libraries: React, Vite, D3, GSAP, three.js, Leaflet, and Leaflet-Geoman. Typeface: Archivo (SIL Open Font License), through Fontsource.</li>
+            <li>Built for the NASA Space Apps Challenge 2026, challenge "MODIS and VIIRS Hot Spots". Parts of the code were written with AI assistance (Claude Code, OpenAI Codex, Antigravity and Lovable); the full list is in the project repository.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Data: <a href="https://firms.modaps.eosdis.nasa.gov/" rel="noopener">NASA FIRMS</a>. We acknowledge the use of data and imagery from LANCE FIRMS operated by NASA's Earth Science Data and Information System (ESDIS).</p>
+    </footer>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
