@@ -3,9 +3,9 @@
 // Funções puras: o mapa busca o vento, o relevo e o acesso e chama de novo quando cada um chega.
 import type { AlertLevel, GoesStatus, RecentPointProperties, RiskTier } from '../api/types';
 import type { Access, Nearest } from './access';
-import { estimateFire, TACTIC_TEXT } from './fireBehavior';
+import { estimateFire, TACTIC_TEXT, type Tactic } from './fireBehavior';
 import { agoLabel, brasiliaLabel, levelName, place, TIER_LABEL } from './heroMapModel';
-import { SLOPE_TEXT, slopeClass, type PointTerrain } from './terrain';
+import { SLOPE_TEXT, slopeClass, type PointTerrain, type SlopeClass } from './terrain';
 import { compassWord, downwindDeg, type Weather } from './weather';
 
 /** Algo que o card busca fora: ainda chegando, falhou, ou o valor. */
@@ -44,9 +44,38 @@ export interface FrontSummary {
   goes?: GoesStatus;
 }
 
+/** Ícones do card (SVG em HeroMap): os dados mais comuns ganham ícone para bater o olho. */
+export type CardIcon = 'wind' | 'drop' | 'temp' | 'slope' | 'power' | 'ruler' | 'pixels';
+
+/** Um número grande com rótulo curto: vento, umidade, inclinação, potência. */
+export interface CardTile {
+  icon: CardIcon;
+  label: string;
+  value: string;
+  hint?: string;
+  /** Destaque de atenção (ar seco, morro forte, sensor no limite). */
+  warn?: boolean;
+}
+
+/** Uma vegetação na estimativa de chama: nome curto, chama, avanço e o que fazer. */
+export interface FuelRow {
+  name: string;
+  flame: string | null;
+  spread: string | null;
+  action: string;
+  level: 'umido' | Tactic;
+}
+
 export interface CardSection {
   heading: string;
   lines: string[];
+  /** Frase em destaque no topo da seção, com seta girada para `headlineDeg` (para onde o fogo vai). */
+  headline?: string;
+  headlineDeg?: number;
+  tiles?: CardTile[];
+  fuels?: FuelRow[];
+  /** Linhas que continuam como texto quando a seção tem blocos (ex.: "Vento: buscando…"). */
+  extra?: string[];
   /** Nota pequena embaixo da seção (fonte, aviso de estimativa). */
   note?: string;
 }
@@ -63,6 +92,66 @@ const num = (n: number, digits = 0) => n.toLocaleString('pt-BR', { minimumFracti
 
 export function distanceText(m: number): string {
   return m < 1000 ? `${num(Math.round(m / 10) * 10)} m` : `${num(m / 1000, 1)} km`;
+}
+
+const SLOPE_SHORT: Record<SlopeClass, string> = {
+  plano: 'plano',
+  suave: 'suave',
+  forte: 'forte: sobe rápido',
+  muito_forte: 'muito forte: sobe muito rápido',
+};
+
+/** O que fazer, em poucas palavras. */
+const ACTION: Record<Tactic, string> = {
+  manual: 'Ataque direto, ferramentas manuais',
+  maquinas: 'Máquinas, caminhão-pipa ou aceiro',
+  dificil: 'Ataque indireto, aceiro, apoio aéreo',
+  indireto: 'Não atacar de frente: proteger pessoas',
+};
+
+/** Blocos de vento e terreno: só os que já chegaram. */
+export function weatherTiles(w: Weather | null, t: PointTerrain | null): CardTile[] {
+  const tiles: CardTile[] = [];
+  if (w) {
+    tiles.push({
+      icon: 'wind',
+      label: 'Vento',
+      value: `${num(w.windKmh)} km/h`,
+      hint: `de ${compassWord(w.windFromDeg)}` + (w.gustKmh > w.windKmh ? ` · rajadas ${num(w.gustKmh)}` : ''),
+      warn: w.windKmh >= 20,
+    });
+    tiles.push({ icon: 'drop', label: 'Umidade', value: `${num(w.rh)}%`, hint: w.rh < 30 ? 'ar seco' : w.rh >= 70 ? 'ar úmido' : undefined, warn: w.rh < 30 });
+    tiles.push({ icon: 'temp', label: 'Temperatura', value: `${num(w.tempC)} °C`, warn: w.tempC >= 35 });
+  }
+  if (t) {
+    const cls = slopeClass(t.slope);
+    tiles.push({
+      icon: 'slope',
+      label: 'Inclinação',
+      value: `${num(t.slope * 100)}%`,
+      hint: `${SLOPE_SHORT[cls]} · ${num(t.elevationM)} m alt.`,
+      warn: cls === 'forte' || cls === 'muito_forte',
+    });
+  }
+  return tiles;
+}
+
+/** Potência em blocos: de um pixel ou da frente inteira. */
+export function powerTiles(p: Pick<RecentPointProperties, 'frp' | 'confidence' | 'intensity'>, f?: FrontSummary): CardTile[] {
+  const strength = STRENGTH[p.intensity] ?? p.intensity;
+  if (f) {
+    const extent: CardTile = { icon: 'ruler', label: 'Extensão', value: `${num(Math.max(f.lengthKm, 0.4), 1)} km`, hint: 'de ponta a ponta' };
+    if (f.frpSum === null) return [{ icon: 'pixels', label: 'Pixels com fogo', value: `${f.pixels}` }, extent];
+    const mw = num(f.frpSum, f.frpSum < 10 ? 1 : 0);
+    return [
+      { icon: 'power', label: 'Potência total', value: `${f.saturated ? '> ' : ''}${mw} MW`, hint: `${f.pixels} pixels` + (f.saturated ? ' · sensor no limite' : ''), warn: f.saturated },
+      extent,
+    ];
+  }
+  if (typeof p.frp !== 'number') return [{ icon: 'power', label: 'Força do foco', value: strength }];
+  const mw = num(p.frp, p.frp < 10 ? 1 : 0);
+  const saturated = p.confidence === 'high';
+  return [{ icon: 'power', label: 'Potência', value: `${saturated ? '> ' : ''}${mw} MW`, hint: `força ${strength}` + (saturated ? ' · sensor no limite' : ''), warn: saturated }];
 }
 
 const nearestText = (n: Nearest) => `${n.label}, a ${distanceText(n.distanceM)} para ${compassWord(n.bearingDeg)}`;
@@ -169,15 +258,37 @@ export function buildFireCard(input: FireCardInput): FireCard {
     const t = terrain as PointTerrain;
     windLines.push(`Terreno: ${num(t.slope * 100)}% de inclinação, ${SLOPE_TEXT[slopeClass(t.slope)]} · altitude ${num(t.elevationM)} m`);
   }
-  sections.push({ heading: 'Vento e terreno', lines: windLines, note: 'Vento: Open-Meteo (GFS/NOAA), agora · Relevo: SRTM da NASA' });
+  const wOk = wPending ? null : (weather as Weather);
+  const tOk = tPending ? null : (terrain as PointTerrain);
+  sections.push({
+    heading: 'Vento e terreno',
+    lines: windLines,
+    ...(wOk ? { headline: `Fogo tende a ir para ${compassWord(downwindDeg(wOk.windFromDeg))}`, headlineDeg: downwindDeg(wOk.windFromDeg) } : {}),
+    tiles: weatherTiles(wOk, tOk),
+    extra: [wPending, tPending].filter((l): l is string => l !== null),
+    note: 'Vento: Open-Meteo (GFS/NOAA), agora · Relevo: SRTM da NASA',
+  });
 
   // 3. Força e chama provável.
   const fireLines = front ? frontPowerLines(front) : [powerLine(p)];
+  const fuels: FuelRow[] = [];
   let fireNote: string | undefined;
   if (weather && weather !== 'loading' && weather !== 'error') {
     const slope = terrain && terrain !== 'loading' && terrain !== 'error' ? terrain.slope : 0;
     for (const e of estimateFire(weather, slope)) {
       const flame = e.fire.flameM;
+      const ros = e.fire.rosMPerMin;
+      fuels.push(
+        flame <= 0
+          ? { name: e.model.name.split(' (')[0]!, flame: null, spread: null, action: 'Úmido demais: não avança', level: 'umido' }
+          : {
+              name: e.model.name.split(' (')[0]!,
+              flame: `${num(flame, 1)} m`,
+              spread: ros < 0.1 ? '< 0,1 m/min' : `${num(ros, ros < 10 ? 1 : 0)} m/min`,
+              action: ACTION[e.tactic],
+              level: e.tactic,
+            },
+      );
       fireLines.push(
         flame <= 0
           ? `${e.model.name}: úmido demais para o fogo avançar`
@@ -188,7 +299,14 @@ export function buildFireCard(input: FireCardInput): FireCard {
   } else {
     fireLines.push('Chama provável: espera o vento');
   }
-  sections.push({ heading: 'Força e chama provável', lines: fireLines, note: fireNote });
+  sections.push({
+    heading: 'Força e chama provável',
+    lines: fireLines,
+    tiles: powerTiles(p, front),
+    fuels,
+    extra: fuels.length ? [] : ['Chama provável: espera o vento'],
+    note: fireNote,
+  });
 
   // 4. Estrada e água.
   const aPending = pendingLine(access, 'Estrada e água');

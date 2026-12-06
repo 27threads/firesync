@@ -367,7 +367,32 @@
   "`Água: ${nearestText(a.water)}`": "`Water: ${nearestText(a.water)}`",
   "{ high: 'alta', nominal: 'média', low: 'baixa' }": "{ high: 'high', nominal: 'medium', low: 'low' }",
   "{ high: 'forte', medium: 'média', low: 'fraca' }": "{ high: 'strong', medium: 'medium', low: 'weak' }",
-  "{ high: 'forte', medium: 'médio', low: 'fraco' }": "{ high: 'Strong', medium: 'Medium', low: 'Weak' }"
+  "{ high: 'forte', medium: 'médio', low: 'fraco' }": "{ high: 'Strong', medium: 'Medium', low: 'Weak' }",
+  "forte: 'forte: sobe rápido'": "forte: 'steep: climbs fast'",
+  "muito_forte: 'muito forte: sobe muito rápido'": "muito_forte: 'very steep: climbs very fast'",
+  "plano: 'plano',\n  suave: 'suave',": "plano: 'flat',\n  suave: 'gentle',",
+  "'Ataque direto, ferramentas manuais'": "'Direct attack, hand tools'",
+  "'Máquinas, caminhão-pipa ou aceiro'": "'Machines, water truck or firebreak'",
+  "'Ataque indireto, aceiro, apoio aéreo'": "'Indirect attack, firebreak, air support'",
+  "'Não atacar de frente: proteger pessoas'": "'Do not attack head-on: protect people'",
+  "`de ${compassWord(w.windFromDeg)}`": "`from ${compassWord(w.windFromDeg)}`",
+  "` · rajadas ${num(w.gustKmh)}`": "` · gusts ${num(w.gustKmh)}`",
+  "'Umidade'": "'Humidity'",
+  "'ar seco'": "'dry air'",
+  "'ar úmido'": "'humid air'",
+  "'Temperatura'": "'Temperature'",
+  "'Inclinação'": "'Slope'",
+  " · ${num(t.elevationM)} m alt.`": " · ${num(t.elevationM)} m elev.`",
+  "'Extensão'": "'Length'",
+  "'de ponta a ponta'": "'end to end'",
+  "'Pixels com fogo'": "'Pixels on fire'",
+  "'Potência total'": "'Total power'",
+  " pixels` + (f.saturated ? ' · sensor no limite' : '')": " pixels` + (f.saturated ? ' · sensor at its limit' : '')",
+  "'Força do foco'": "'Fire strength'",
+  "'Potência'": "'Power'",
+  "`força ${strength}` + (saturated ? ' · sensor no limite' : '')": "`${strength} strength` + (saturated ? ' · sensor at its limit' : '')",
+  "`Fogo tende a ir para ${compassWord(downwindDeg(wOk.windFromDeg))}`": "`Fire tends to move ${compassWord(downwindDeg(wOk.windFromDeg))}`",
+  "'Úmido demais: não avança'": "'Too wet: does not spread'"
  },
  "src/hero/heroMapModel.ts": {
   "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'L' : 'O'}": "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}",
@@ -584,5 +609,8 @@
   "`Nos últimos 7 dias, os satélites viram ${formatCount(window.detections)} ${spots} aqui. Uma semana comum nesta época tem ${usual}.`": "`In the last 7 days, satellites spotted ${formatCount(window.detections)} ${spots} here. A usual week at this time of year has ${usual}.`",
   "`cerca de ${formatWindowValue(window.typical_median)}`": "`about ${formatWindowValue(window.typical_median)}`",
   "`de ${formatCount(low)} a ${formatCount(high)}`": "`${formatCount(low)} to ${formatCount(high)}`"
+ },
+ "src/hero/fireCardHtml.ts": {
+  "class=\"hm-fc-nums\">chama ": "class=\"hm-fc-nums\">flame "
  }
 }

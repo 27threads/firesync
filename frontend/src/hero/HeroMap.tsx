@@ -41,7 +41,8 @@ import {
 } from './heroMapModel';
 import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
-import { buildFireCard, frontGoes, type CellContext, type FireCard, type FireCardInput, type FrontSummary } from './fireCard';
+import { cardHtml } from './fireCardHtml';
+import { buildFireCard, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
@@ -79,16 +80,6 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCode
 const popupHtml = ({ title, lines }: MapSummary) =>
   `<div class="hm-pop"><strong>${escape(title)}</strong>${lines.map((line) => `<span>${escape(line)}</span>`).join('')}</div>`;
 /** Card de um foco, em seções na ordem de quem combate. */
-const cardHtml = ({ title, sections }: FireCard) =>
-  `<div class="hm-pop hm-card-fire"><strong>${escape(title)}</strong>${sections
-    .map(
-      (s, i) =>
-        `<section><h4><b>${i + 1}</b> ${escape(s.heading)}</h4>${s.lines.map((l) => `<span>${escape(l)}</span>`).join('')}${
-          s.note ? `<small>${escape(s.note)}</small>` : ''
-        }</section>`,
-    )
-    .join('')}</div>`;
-
 /** A célula H3 que contém um ponto (teste de ponto no polígono). */
 function cellAt(cells: RecentDetectionsHexagonsResponse | null, lat: number, lon: number): CellContext | null {
   if (!cells) return null;
