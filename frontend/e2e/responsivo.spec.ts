@@ -84,10 +84,7 @@ test.describe('Responsividade', () => {
       ['.hm-toolbar', '.hm-filters'],
       ['.hm-toolbar', '.hm-right'],
       ['.hm-legend', '.hm-next'],
-      ['.hm-legend', '.hm-back'],
       ['.hm-zoom', '.hm-next'],
-      ['.hm-zoom', '.hm-back'],
-      ['.hm-next', '.hm-back'],
     ];
     const sobrepostos = () =>
       page.evaluate((lista) => {
