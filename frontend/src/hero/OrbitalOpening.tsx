@@ -6,7 +6,17 @@ import { parseAreaLink } from './mapLink';
 import { OPENING_AUDIENCE, OPENING_CHAPTERS, OPENING_DATA_CREDIT } from './openingCopy';
 
 const OrbitalScene = lazy(() => import('./OrbitalScene'));
-const HeroMap = lazy(() => import('./HeroMap'));
+const loadHeroMap = () => import('./HeroMap');
+const HeroMap = lazy(loadHeroMap);
+
+// Quando a pessoa começa a rolar, o código do mapa e o Leaflet já vêm, para o mapa abrir sem espera.
+let mapCodeRequested = false;
+function preloadMapCode() {
+  if (mapCodeRequested) return;
+  mapCodeRequested = true;
+  void loadHeroMap().catch(() => undefined);
+  void import('../controls/leafletLoader').then(({ loadLeafletWithGeoman }) => loadLeafletWithGeoman()).catch(() => undefined);
+}
 
 function goToExplorer() {
   document.getElementById('explore')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -19,6 +29,11 @@ export function OrbitalOpening() {
   const [chapter, setChapter] = useState(0);
   const [mapActive, setMapActive] = useState(false);
   const [mountMap, setMountMap] = useState(false);
+  // Um link de área compartilhado abre direto no mapa: o globo 3D (three.js e a textura da Terra) só carrega se a
+  // pessoa subir de volta. Com movimento reduzido o mapa não abre, então o globo vem sempre.
+  const [areaLink] = useState(() => Boolean(parseAreaLink(window.location.search)) && !prefersReducedMotion());
+  const jumped = useRef(false);
+  const [showScene, setShowScene] = useState(!areaLink);
   // Sem botão de pausa (pedido do Eduardo): o globo para sozinho só com movimento reduzido.
   const [playing] = useState(() => !prefersReducedMotion());
   // A mesma regra de openingLayout, que a cena usa para enquadrar o globo.
@@ -49,7 +64,9 @@ export function OrbitalOpening() {
       progress.current = Math.abs(target - value) < 0.001 ? target : value;
       element.style.setProperty('--journey-progress', progress.current.toFixed(3));
       element.style.setProperty('--map-blend', smoothPhase(progress.current, 0.9, 0.98).toFixed(3));
+      if (progress.current > 0.02) preloadMapCode();
       if (progress.current > 0.4) setMountMap(true);
+      if ((!areaLink || jumped.current) && target < 0.99) setShowScene(true);
       setMapActive(progress.current >= 0.98 && target >= 0.98);
       // Com movimento reduzido a seção não rola: o capítulo muda só pelos botões.
       if (!prefersReducedMotion()) setChapter(chapterAt(progress.current));
@@ -70,9 +87,10 @@ export function OrbitalOpening() {
     window.history.scrollRestoration = 'manual';
     let timer = 0;
     const go = () => {
-      timer = window.setTimeout(() =>
-        window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top + element.offsetHeight - window.innerHeight, behavior: 'instant' }),
-      );
+      timer = window.setTimeout(() => {
+        window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top + element.offsetHeight - window.innerHeight, behavior: 'instant' });
+        jumped.current = true;
+      });
     };
     if (document.readyState === 'complete') go();
     else window.addEventListener('load', go, { once: true });
@@ -87,9 +105,13 @@ export function OrbitalOpening() {
   return (
     <section ref={section} className="opening" data-layout={stacked ? 'stacked' : 'side'} aria-labelledby="opening-title">
       <div className="opening__sticky">
-        <Suspense fallback={<div className="orbital-canvas" />}>
-          <OrbitalScene playing={playing} progress={progress} />
-        </Suspense>
+        {showScene ? (
+          <Suspense fallback={<div className="orbital-canvas" />}>
+            <OrbitalScene playing={playing} progress={progress} />
+          </Suspense>
+        ) : (
+          <div className="orbital-canvas" />
+        )}
         {mountMap && !prefersReducedMotion() && (
           <Suspense fallback={null}>
             <HeroMap active={mapActive} onNext={goToExplorer} />

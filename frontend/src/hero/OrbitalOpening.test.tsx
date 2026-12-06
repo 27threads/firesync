@@ -39,6 +39,24 @@ describe('OrbitalOpening with a shared area link', () => {
     scrollTo.mockRestore();
   });
 
+  it('does not load the 3D globe for a link: it opens on the map, the globe only comes if the person scrolls back up', async () => {
+    window.history.replaceState(null, '', '/?at=-3.1,-52.2&view=risk');
+    // Sem movimento reduzido (o jsdom não tem matchMedia e conta como reduzido, que mostra sempre o globo).
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    render(<OrbitalOpening />);
+    // Antes do salto para o mapa (no jsdom a página não rola de verdade, então depois dele o globo volta).
+    expect(screen.queryByTestId('scene')).toBeNull();
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    scrollTo.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('loads the 3D globe right away without a link', async () => {
+    render(<OrbitalOpening />);
+    expect(await screen.findByTestId('scene')).toBeInTheDocument();
+  });
+
   it('stays on the globe without a link', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     render(<OrbitalOpening />);

@@ -350,8 +350,13 @@ export default function HeroMap({ active, onNext }: Props) {
   }, [ready, active]);
 
   // Busca os dados da área visível. Os dados anteriores ficam na tela enquanto os novos chegam.
+  // O primeiro pedido sai sem espera assim que o mapa existe, ainda na descida do globo, para os focos
+  // já estarem no mapa quando ele aparece; os seguintes esperam o mapa parar de mexer.
+  const firstFetch = useRef(true);
   useEffect(() => {
-    if (!active || !view) return;
+    if (!view) return;
+    const delay = firstFetch.current ? 0 : 400;
+    firstFetch.current = false;
     const controller = new AbortController();
     setLoading(true);
     setError('');
@@ -376,12 +381,12 @@ export default function HeroMap({ active, onNext }: Props) {
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
         });
-    }, 400);
+    }, delay);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [view, active, reload, mode]);
+  }, [view, reload, mode]);
 
   const alerts = data?.alerts;
   // Contorno das áreas de risco sem fogo agora (aviso antecipado): h3-js só carrega quando a camada de risco abre.
@@ -609,8 +614,9 @@ export default function HeroMap({ active, onNext }: Props) {
     const L = leafletRef.current;
     const group = windLayer.current;
     if (!L || !group) return;
-    // As setas antigas ficam até as novas chegarem; só somem quando a camada é desligada.
-    if (!layers.wind || !active || !view) {
+    // As setas antigas ficam até as novas chegarem; só somem quando a camada é desligada. Como os focos, as
+    // setas são pedidas já na descida do globo.
+    if (!layers.wind || !view) {
       group.clearLayers();
       setWindRange(null);
       setWindInfo('idle');
@@ -661,7 +667,7 @@ export default function HeroMap({ active, onNext }: Props) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [layers.wind, active, view, ready]);
+  }, [layers.wind, view, ready]);
 
   // Estradas, rios e nomes do OpenStreetMap por cima da imagem de satélite, meio transparentes.
   useEffect(() => {
