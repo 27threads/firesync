@@ -209,6 +209,18 @@
   "`Extensão de ${item.lengthKm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`": "`${item.lengthKm.toLocaleString('en-US', { maximumFractionDigits: 1 })} km long`",
   ">GOES vê fogo agora": "GOES sees fire now"
  },
+ "src/hero/PlaceSearchBox.tsx": {
+  "'Carregando os nomes…'": "'Loading place names…'",
+  "'A busca não carregou. Toque na caixa para tentar de novo.'": "'The search did not load. Tap the box to try again.'",
+  "'Nenhum lugar com esse nome.'": "'No place with that name.'",
+  "\"Buscar local: município, unidade de conservação ou terra indígena\"": "\"Search for a place: municipality, protected area or indigenous land\"",
+  "\"Buscar município, UC ou terra indígena\"": "\"Search municipality, protected area or indigenous land\"",
+  "\"Lugares encontrados\"": "\"Places found\""
+ },
+ "src/hero/placeSearch.ts": {
+  "'Unidade de conservação'": "'Protected area'",
+  "'Terra indígena'": "'Indigenous land'"
+ },
  "src/hero/OrbitalOpening.tsx": {
   ">Explore uma área": "Explore an area",
   ">Terra e satélites: NASA · Escala e órbitas ilustrativas": "Earth and spacecraft: NASA · Illustrative scale and orbits"

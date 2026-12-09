@@ -161,10 +161,12 @@ Quem está no campo pensa em município, unidade de conservação ou terra indí
 | Camada | Fonte | Regra |
 | --- | --- | --- |
 | Município e UF | IBGE, Malha Municipal 2024 | O que contém o centro da célula. Na costa e na fronteira, o que mais cobre a célula |
-| Unidades de conservação | MMA, CNUC (2024) | As que cobrem 1% da célula ou mais (≈ 18 km²), da maior para a menor parte, até 3 nomes. O CNUC grava em maiúsculas: o nome vira título |
-| Terras indígenas | Funai, `tis_poligonais` (WFS, com `maxFeatures`, sem ele o servidor responde 403) | A mesma regra das unidades de conservação |
+| Unidades de conservação | MMA, CNUC (2024) | As que cobrem 1% da célula ou mais (≈ 18 km²), da maior para a menor parte, até 3 nomes. O CNUC grava em maiúsculas: o nome vira título, com as siglas (APA, RPPN, ARIE) em maiúsculas |
+| Terras indígenas | Funai, `tis_poligonais` (WFS, com `maxFeatures`, sem ele o servidor responde 403; em 09/12/2026 respondeu 403 mesmo com ele) | A mesma regra das unidades de conservação |
 
 **Divisas dos estados no mapa do site.** `python lugares.py --estados ../frontend/public/brazil-states.geojson` (sem banco) junta os municípios da mesma malha do IBGE por UF, simplifica em ~1 km, tira as ilhas menores que ~12 km² e grava o contorno externo de cada estado, com o ponto da sigla dentro dele. Os municípios simplificados não encostam perfeitamente, e a união saía com buracos falsos (1.070 só no Pará): eram quase todo o peso do arquivo, que caiu de 1,6 MB para 243 KB (73 KB comprimido). O arquivo fica versionado no front; refazer só com malha nova do IBGE.
+
+**Índice da busca por nome no site.** `python lugares.py --busca ../frontend/public/places-index.json` (sem banco) grava cada município, unidade de conservação e terra indígena como `[nome, tipo, UF, oeste, sul, leste, norte]`: `m`, `u` ou `t`, a caixa em volta com 3 casas (~110 m). Um nome em vários polígonos vira um lugar só, com a caixa de todos. A UF de uma área protegida é a do município onde cai um ponto da sua maior parte. O site baixa o arquivo só quando a pessoa toca na busca (571 KB, 170 KB comprimido). A versão de 09/12/2026 tem 5.573 municípios e 2.717 unidades de conservação, e ainda não tem as terras indígenas: o geoserver da Funai respondeu 403. Para incluí-las, ponha o `tis_poligonais.zip` em `data/raw/funai/` e rode o comando de novo.
 
 A parte da célula é medida em área (projeção South America Albers Equal Area), não em graus. Lidas só as colunas usadas: outras colunas dos arquivos da Funai e do MMA têm texto cortado no meio de um caractere e quebram a leitura.
 

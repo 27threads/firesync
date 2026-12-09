@@ -80,6 +80,10 @@ def test_um_nome_repetido_em_dois_poligonos_aparece_uma_vez():
     ("PARQUE NACIONAL DO XINGU E DAS ÁGUAS", "Parque Nacional do Xingu e das Águas"),
     ("Kayapó", "Kayapó"),
     ("  Terra   do Meio ", "Terra do Meio"),
+    ("APA CABREÚVA", "APA Cabreúva"),
+    ("RPPN FAZENDA SÃO JOSÉ", "RPPN Fazenda São José"),
+    ("PARQUE NATURAL MUNICIPAL DE CASTANHAL/PARÁ", "Parque Natural Municipal de Castanhal/Pará"),
+    ("RESERVA (XINGU) SANTA-MARIA", "Reserva (Xingu) Santa-Maria"),
 ])
 def test_nome_em_maiusculas_vira_titulo_com_as_palavras_curtas_em_minusculas(bruto, limpo):
     assert lugares.titulo(bruto) == limpo
@@ -152,3 +156,24 @@ def test_estados_sem_as_frestas_entre_municipios_nem_as_ilhotas():
     partes = list(getattr(pa, "geoms", [pa]))
     assert all(len(p.interiors) == 0 for p in partes)
     assert not any(p.bounds[0] >= 5 for p in partes)
+
+
+def test_indice_de_busca_tem_municipios_e_areas_protegidas_com_a_caixa_e_a_uf():
+    """Busca por nome no site: cada lugar com o tipo, a UF e a caixa (oeste, sul, leste, norte) para o mapa ir até ele."""
+    mun = camada([(box(0, 0, 1, 1), {"nome": "Altamira", "uf": "PA"}), (box(1, 0, 2, 1), {"nome": "Vizinho", "uf": "MT"})])
+    ucs = camada([(box(0.2, 0.2, 0.4, 0.4), {"nome": "FLORESTA NACIONAL DE ALTAMIRA"})])
+    # Uma terra indígena em dois polígonos vira um lugar só, com a caixa dos dois; a UF é a de onde fica a maior parte.
+    tis = camada([(box(1.1, 0.1, 1.9, 0.9), {"nome": "Kayapó"}), (box(0.8, 0.1, 0.9, 0.2), {"nome": "Kayapó"})])
+    indice = lugares.indice_busca(mun, ucs, tis)
+    assert indice["places"] == [
+        ["Altamira", "m", "PA", 0, 0, 1, 1],
+        ["Vizinho", "m", "MT", 1, 0, 2, 1],
+        ["Floresta Nacional de Altamira", "u", "PA", 0.2, 0.2, 0.4, 0.4],
+        ["Kayapó", "t", "MT", 0.8, 0.1, 1.9, 0.9],
+    ]
+    assert len(indice["sources"]) == 3
+
+
+def test_indice_de_busca_arredonda_a_caixa_para_o_arquivo_ficar_pequeno():
+    mun = camada([(box(0.123456, 0.987654, 1.5, 1.25), {"nome": "A", "uf": "PA"})])
+    assert lugares.indice_busca(mun, vazio().iloc[0:0], vazio().iloc[0:0])["places"] == [["A", "m", "PA", 0.123, 0.988, 1.5, 1.25]]

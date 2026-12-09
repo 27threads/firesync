@@ -47,6 +47,8 @@ import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type Po
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
 import { Icon } from '../ui/Icon';
+import PlaceSearchBox from './PlaceSearchBox';
+import type { PlaceEntry } from './placeSearch';
 import { triageFromFronts, triageFromHexagons, triageSummary, type FrontInput, type TriageItem } from './triage';
 import './heroMap.css';
 
@@ -798,6 +800,11 @@ export default function HeroMap({ active, onNext }: Props) {
     );
   };
 
+  // Lugar escolhido na busca: o mapa enquadra o município ou a área protegida inteira, sem passar do zoom de perto.
+  const goToPlace = useCallback((place: PlaceEntry) => {
+    mapRef.current?.fitBounds(place.bounds, { maxZoom: 11, animate: false });
+  }, []);
+
   // De perto, a ocorrência tem os pixels: o mapa chega mais perto que de longe, onde a ocorrência é uma célula.
   const focusItem = useCallback((item: TriageItem) => {
     const map = mapRef.current;
@@ -955,6 +962,7 @@ export default function HeroMap({ active, onNext }: Props) {
             </button>
           ))}
         </div>
+        <PlaceSearchBox onPick={goToPlace} />
         <span className="hm-area-label">Área</span>
         <label className="hm-select">
           <span className="visually-hidden">Região</span>
