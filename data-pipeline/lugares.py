@@ -13,9 +13,13 @@ Baixa as camadas que faltam em data/raw/ (fora do git) e troca a tabela inteira 
 
 Divisas dos estados no mapa do site (sem banco): python lugares.py --estados ../frontend/public/brazil-states.geojson
 Junta os municípios da mesma malha do IBGE por UF, simplifica em ~1 km e grava um GeoJSON pequeno, versionado no front.
+
+Índice da busca por nome no site (sem banco): python lugares.py --busca ../frontend/public/places-index.json
+Cada município, unidade de conservação e terra indígena com a UF e a caixa em volta, para o mapa ir até o lugar.
 """
 import argparse
 import json
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -38,6 +42,7 @@ MAX_NOMES = 3
 SIMPLIFICA_ESTADOS = 0.01   # ~1 km: a divisa só precisa ser vista no mapa, e o arquivo fica pequeno
 CASAS_ESTADOS = 3            # ~110 m de precisão nas coordenadas do GeoJSON
 MIN_ILHA = 0.001             # graus² (≈ 12 km²): ilhas menores somem do desenho da divisa
+SIGLAS = {"APA", "ARIE", "ESEC", "FLONA", "MONA", "PARNA", "RDS", "REBIO", "RESEX", "RPPN", "RVS"}
 PALAVRAS_CURTAS = {"a", "à", "ao", "as", "da", "das", "de", "do", "dos", "e", "em", "na", "nas", "no", "nos", "o", "os"}
 
 
@@ -46,12 +51,12 @@ def carregar_fontes(caminho=ROOT / "lugares.json"):
 
 
 def titulo(nome):
-    """O CNUC grava os nomes em maiúsculas. Vira título, com as palavras curtas em minúsculas; o resto fica como veio."""
+    """O CNUC grava os nomes em maiúsculas. Vira título, com as palavras curtas em minúsculas e as siglas (APA, RPPN) em maiúsculas; o resto fica como veio."""
     palavras = nome.split()
     if nome != nome.upper():
         return " ".join(palavras)
-    return " ".join(p.lower() if i and p.lower() in PALAVRAS_CURTAS else "-".join(s.capitalize() for s in p.split("-"))
-                    for i, p in enumerate(palavras))
+    return " ".join(p if p in SIGLAS else p.lower() if i and p.lower() in PALAVRAS_CURTAS
+                    else re.sub(r"(^|[-/(])(\w)", lambda m: m[1] + m[2].upper(), p.lower()) for i, p in enumerate(palavras))
 
 
 def ler_camada(fonte):
@@ -133,6 +138,32 @@ def estados_geojson(municipios):
     return {"type": "FeatureCollection", "features": features}
 
 
+def _caixa(geometria):
+    oeste, sul, leste, norte = geometria.bounds
+    return [round(v, CASAS_ESTADOS) for v in (oeste, sul, leste, norte)]
+
+
+def indice_busca(municipios, unidades, terras, fontes=None):
+    """Lugares para a busca por nome: [nome, tipo (m, u ou t), UF, oeste, sul, leste, norte].
+
+    Um nome em vários polígonos (terra indígena em partes) vira um lugar só, com a caixa de todas as partes. A UF de
+    uma área protegida é a do município onde fica um ponto da sua maior parte; fora de todo município, fica vazia."""
+    fontes = fontes or carregar_fontes()
+    lugares = [[r.nome, "m", r.uf, *_caixa(r.geometry)]
+               for r in municipios.dissolve(by=["nome", "uf"], as_index=False).sort_values(["nome", "uf"]).itertuples()]
+    for tipo, camada in (("u", unidades), ("t", terras)):
+        if camada.empty:
+            continue
+        juntas = camada.assign(nome=camada["nome"].map(titulo)).dissolve(by="nome", as_index=False).sort_values("nome")
+        pontos = juntas.set_geometry(juntas.geometry.map(
+            lambda g: max(getattr(g, "geoms", [g]), key=lambda p: p.area).representative_point()), crs=juntas.crs)
+        ufs = gpd.sjoin(pontos[["nome", "geometry"]], municipios[["uf", "geometry"]].to_crs(juntas.crs),
+                        how="left", predicate="within").drop_duplicates("nome").set_index("nome")["uf"]
+        lugares += [[r.nome, tipo, ufs.get(r.nome) if isinstance(ufs.get(r.nome), str) else "", *_caixa(r.geometry)]
+                    for r in juntas.itertuples()]
+    return {"sources": [f["fonte"] for f in fontes.values()], "places": lugares}
+
+
 def celulas_da_cobertura(conn):
     """Células de resolução 4 que contêm alguma célula da cobertura (`celula_regiao`)."""
     filhas = conn.execute("SELECT h3 FROM celula_regiao").fetchall()
@@ -154,9 +185,17 @@ def gravar(conn, linhas):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--estados", type=Path, help="grava só o GeoJSON das divisas dos estados neste arquivo (sem banco)")
+    ap.add_argument("--busca", type=Path, help="grava só o índice da busca por nome neste arquivo (sem banco)")
     a = ap.parse_args()
     inicio = time.monotonic()
     fontes = carregar_fontes()
+    if a.busca:
+        camadas = {nome: ler_camada(f) for nome, f in fontes.items()}
+        indice = indice_busca(camadas["municipios"], camadas["unidades_conservacao"], camadas["terras_indigenas"], fontes)
+        a.busca.write_text(json.dumps(indice, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        log.info("search_index_saved", places=len(indice["places"]), file=str(a.busca), bytes=a.busca.stat().st_size,
+                 duration_ms=ms_desde(inicio))
+        return
     if a.estados:
         fc = estados_geojson(ler_camada(fontes["municipios"]))
         a.estados.write_text(json.dumps(fc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

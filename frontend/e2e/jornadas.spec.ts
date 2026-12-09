@@ -140,5 +140,18 @@ test.describe('Jornadas do usuário', () => {
     await escolherRegiao(page);
     await expect(page.getByRole('alert')).toContainText(/30 segundos/i);
   });
+
+  test('J13: digita o nome do município, escolhe na lista e o mapa vai até lá', async ({ page }) => {
+    await simularApi(page);
+    await page.goto('/');
+    await irAoMapa(page);
+    const busca = page.getByRole('combobox', { name: /buscar local/i });
+    await busca.fill('castanhal');
+    const lugar = page.getByRole('option', { name: 'Castanhal, PA' });
+    await expect(lugar).toBeVisible();
+    await busca.press('Enter');
+    await expect(busca).toHaveValue('Castanhal, PA');
+    await expect(page.getByRole('listbox', { name: /lugares encontrados/i })).toHaveCount(0);
+  });
 });
 
