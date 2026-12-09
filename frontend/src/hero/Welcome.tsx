@@ -73,27 +73,34 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
     };
   }, [choose]);
 
-  // Quem prefere o zoom não fica preso na pergunta. Na primeira visita o globo só tem um caminho: rolar a página para
-  // baixo (o gesto de quem chega num site), para cima ou a pinça descem até o Brasil. Voltando do mapa (a pessoa
-  // afastou além do Brasil), continuar afastando não faz nada; aproximar, como no mapa (rolar para cima ou a pinça),
-  // desce de novo. O resto do giro que fez uma passagem não conta (`wheelGate`).
-  const pinch = useRef(0);
+  // Quem prefere o zoom não fica preso na pergunta. No computador, só rolar para cima aproxima, como no mapa: rolar
+  // para cima (ou a pinça do trackpad) desce o globo até o Brasil; rolar para baixo só lembra o aviso. No celular,
+  // deslizar o dedo para cima (o gesto de rolar a página) ou afastar dois dedos desce. O resto do giro que fez uma
+  // passagem entre globo e mapa não conta (`wheelGate`).
+  const touchStart = useRef<{ y: number; spread: number } | null>(null);
   const zoomIn = (target: EventTarget) => {
     if (risingNow || (target instanceof Element && target.closest('.hm-search'))) return;
     choose({ kind: 'brazil' });
   };
-  const onWheel = (event: React.WheelEvent) => {
-    if (wheelGate.pass() === 'held' || event.deltaY === 0) return;
-    if (!rising || event.deltaY < 0) zoomIn(event.target);
-  };
   const [touch] = useState(() => window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  const hint = touch ? 'Deslize o dedo para cima para ver o mapa' : rising ? 'Role para cima para voltar ao mapa' : 'Role para cima para ver o mapa';
+  // O aviso fica poucos segundos na tela e volta quando a pessoa rola para o lado que não leva ao mapa.
   const [hintOn, setHintOn] = useState(true);
+  const hintTimer = useRef(0);
+  const flashHint = useCallback(() => {
+    setHintOn(true);
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHintOn(false), HINT_MS);
+  }, []);
   useEffect(() => {
-    if (risingNow) return;
-    const off = window.setTimeout(() => setHintOn(false), HINT_MS);
-    return () => window.clearTimeout(off);
-  }, [risingNow]);
-  const hint = touch ? 'Afaste dois dedos para ver o mapa' : rising ? 'Role para cima para voltar ao mapa' : 'Role para ver o mapa';
+    if (!risingNow) flashHint();
+    return () => window.clearTimeout(hintTimer.current);
+  }, [risingNow, flashHint]);
+  const onWheel = (event: React.WheelEvent) => {
+    if (wheelGate.pass() === 'held') return;
+    if (event.deltaY < 0) zoomIn(event.target);
+    else if (event.deltaY > 0 && !risingNow) flashHint();
+  };
   const spread = (touches: React.TouchList) => {
     const a = touches[0];
     const b = touches[1];
@@ -110,10 +117,14 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
       data-rising={risingNow ? 'true' : 'false'}
       onWheel={onWheel}
       onTouchStart={(event) => {
-        pinch.current = spread(event.touches);
+        touchStart.current = { y: event.touches[0]?.clientY ?? 0, spread: spread(event.touches) };
       }}
       onTouchMove={(event) => {
-        if (pinch.current > 0 && spread(event.touches) > pinch.current * 1.25) zoomIn(event.target);
+        const start = touchStart.current;
+        if (!start) return;
+        const swipedUp = event.touches.length === 1 && start.y - (event.touches[0]?.clientY ?? start.y) > 40;
+        const pinchedOut = start.spread > 0 && spread(event.touches) > start.spread * 1.25;
+        if (swipedUp || pinchedOut) zoomIn(event.target);
       }}
     >
       <div className="welcome__globe">
@@ -148,7 +159,7 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
         </div>
       </div>
       <p className="welcome__hint" data-on={hintOn && !risingNow ? 'true' : 'false'} aria-hidden={!hintOn}>
-        {!touch && <Icon name={rising ? 'arrow-up' : 'chevron-down'} size={16} />}
+        <Icon name="arrow-up" size={16} />
         {hint}
       </p>
     </section>

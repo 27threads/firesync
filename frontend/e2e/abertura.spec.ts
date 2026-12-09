@@ -81,19 +81,25 @@ test.describe('roda do mouse', () => {
     await expect(pergunta).toBeVisible();
   });
 
-  test('A7: na primeira visita, rolar para baixo desce do globo ao mapa, e o resto do giro (inércia do trackpad) não volta ao globo', async ({ page }) => {
+  test('A7: no globo só rolar para cima aproxima: para baixo não sai do lugar; para cima desce ao mapa, e o resto do giro (inércia do trackpad) não mexe no mapa', async ({ page }) => {
     await page.goto('/');
     const pergunta = page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' });
     await expect(pergunta).toBeVisible();
     await page.mouse.move(640, 360);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(1600);
+    await expect(pergunta).toBeVisible();
+    await page.waitForTimeout(500);
     for (let i = 0; i < 45; i += 1) {
-      await page.mouse.wheel(0, 60);
+      await page.mouse.wheel(0, -60);
       await page.waitForTimeout(50);
     }
     await expect(pergunta).toHaveCount(0);
     await page.waitForTimeout(800);
     await expect(pergunta).toHaveCount(0);
     await expect(page.locator('.hm[data-active="true"]')).toBeAttached();
+    // O resto do giro que desceu o globo não aproximou o mapa: ele abre no Brasil inteiro.
+    expect(await vistaZoom(page)).toBeLessThan(4.05);
   });
 });
 

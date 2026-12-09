@@ -1212,9 +1212,11 @@
   border-radius: 999px;
   background: rgba(17, 24, 39, 0.8);
   color: #fff;
+  width: max-content;
+  max-width: calc(100% - 32px);
   font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: center;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.6s ease;

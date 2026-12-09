@@ -587,9 +587,9 @@
   ">O navegador pede permissão. A posição fica só neste aparelho.": "Your browser asks for permission. Your position stays on this device only.",
   ">ou busque um lugar": "or search for a place",
   ">Ver o Brasil inteiro": "See all of Brazil",
-  "'Afaste dois dedos para ver o mapa'": "'Spread two fingers to see the map'",
   "'Role para cima para voltar ao mapa'": "'Scroll up to go back to the map'",
-  "'Role para ver o mapa'": "'Scroll to see the map'"
+  "'Deslize o dedo para cima para ver o mapa'": "'Swipe up to see the map'",
+  "'Role para cima para ver o mapa'": "'Scroll up to see the map'"
  },
  "src/hero/pins.ts": {
   "{ front: 'Frente de combate', command: 'Centro de comando' }": "{ front: 'Fire front', command: 'Command post' }",

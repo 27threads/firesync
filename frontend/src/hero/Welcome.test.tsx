@@ -51,18 +51,31 @@ describe('Welcome: o mundo, a proposta de valor e a pergunta da localização', 
   // A roda é um gesto só para o globo e o mapa: cada teste começa depois de uma pausa, como um giro novo.
   const pause = () => act(() => vi.advanceTimersByTime(2000));
 
-  it('na primeira visita, rolar a página para baixo desce o globo até o Brasil (e para cima também: só há um caminho)', () => {
-    for (const deltaY of [300, -300]) {
-      const onDone = vi.fn();
-      const { unmount } = render(<Welcome onDone={onDone} />);
-      pause();
-      const dialog = screen.getByRole('dialog', { name: /quer ver o fogo perto de você/i });
-      fireEvent.wheel(dialog, { deltaY });
-      expect(dialog).toHaveAttribute('data-leaving', 'true');
-      pause();
-      expect(onDone).toHaveBeenCalledWith({ kind: 'brazil' });
-      unmount();
-    }
+  it('no computador só rolar para cima aproxima: rolar para cima desce o globo até o Brasil; para baixo não, e o aviso volta', () => {
+    const onDone = vi.fn();
+    render(<Welcome onDone={onDone} />);
+    const dialog = screen.getByRole('dialog', { name: /quer ver o fogo perto de você/i });
+    const hint = screen.getByText('Role para cima para ver o mapa');
+    act(() => vi.advanceTimersByTime(HINT_MS));
+    expect(hint).toHaveAttribute('data-on', 'false');
+    fireEvent.wheel(dialog, { deltaY: 300 });
+    expect(hint).toHaveAttribute('data-on', 'true');
+    pause();
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.wheel(dialog, { deltaY: -300 });
+    expect(dialog).toHaveAttribute('data-leaving', 'true');
+    pause();
+    expect(onDone).toHaveBeenCalledWith({ kind: 'brazil' });
+  });
+
+  it('no celular, deslizar para rolar a página para baixo também desce o globo até o Brasil', () => {
+    const onDone = vi.fn();
+    render(<Welcome onDone={onDone} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.touchStart(dialog, { touches: [{ clientX: 200, clientY: 600 }] });
+    fireEvent.touchMove(dialog, { touches: [{ clientX: 200, clientY: 540 }] });
+    pause();
+    expect(onDone).toHaveBeenCalledWith({ kind: 'brazil' });
   });
 
   it('a pinça do trackpad (Ctrl + roda) e a dos dedos na tela também entram', () => {
@@ -121,9 +134,9 @@ describe('Welcome: o mundo, a proposta de valor e a pergunta da localização', 
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it('diz como chegar ao mapa pela roda: rolar na primeira visita, rolar para cima ao voltar do mapa', () => {
+  it('diz como chegar ao mapa pela roda: rolar para cima, na primeira visita e ao voltar do mapa', () => {
     const { unmount } = render(<Welcome onDone={vi.fn()} />);
-    const hint = screen.getByText('Role para ver o mapa');
+    const hint = screen.getByText('Role para cima para ver o mapa');
     expect(hint).toHaveAttribute('data-on', 'true');
     // Some sozinho em poucos segundos, para não poluir a tela.
     act(() => vi.advanceTimersByTime(HINT_MS));
