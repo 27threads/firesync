@@ -5,7 +5,7 @@ import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, Re
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
 import { loadRoads, paintRoadNames, paintRoads, ROAD_NAMES_MIN_ZOOM, ROAD_OPACITY, ROADS_MIN_ZOOM, sourceTile } from './roads';
-import { BASEMAPS, basemapUrlAt, DEFAULT_BASEMAP, latestImageDate, latestImageLabel, type BasemapId } from './basemap';
+import { BASEMAP, basemapUrlAt } from './basemap';
 import {
   COUNT_GRADIENT,
   DEFAULT_FILTERS,
@@ -163,8 +163,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   const [savedView] = useState(() => (link ? null : loadView(browserStorage())));
   const [mode, setMode] = useState<HeroMode>(link?.mode ?? 'fire');
   // Clear view first: it is the image the globe lands on. "Latest image" shows the real last full day (smoke, clouds).
-  const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
-  const [imageDate] = useState(() => latestImageDate(new Date()));
   const [filters, setFilters] = useState<HeroFilters>(DEFAULT_FILTERS);
   // Legenda e filtros num card só: aberto na tela grande, recolhido no celular.
   const [keyOpen, setKeyOpen] = useState(false);
@@ -332,36 +330,34 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     };
   }, [link]);
 
-  // Imagem de fundo: troca a camada do GIBS quando o usuário escolhe outra.
+  // Imagem de fundo: a vista limpa, posta quando o mapa abre.
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapRef.current;
     if (!L || !map) return;
     // Uma camada só; na vista limpa, o tile de perto vem do Sentinel-2 e o de longe do Blue Marble.
-    const base = BASEMAPS[basemap];
+    const base = BASEMAP;
     const Layer = L.TileLayer.extend({
       getTileUrl(coords: { x: number; y: number; z: number }) {
-        return L.Util.template(basemapUrlAt(base, coords.z), { x: coords.x, y: coords.y, z: coords.z, date: imageDate });
+        return L.Util.template(basemapUrlAt(base, coords.z), { x: coords.x, y: coords.y, z: coords.z });
       },
     }) as unknown as new (url: string, o: import('leaflet').TileLayerOptions) => TileLayer;
     const layer = new Layer(base.url, {
-      attribution: `${base.attribution}${basemap === 'latest' ? `, ${imageDate}` : ''}`,
-      maxNativeZoom: base.near ? base.near.maxNativeZoom : base.maxNativeZoom,
-      maxZoom: base.near ? 19 : 14,
+      attribution: base.attribution,
+      maxNativeZoom: base.near.maxNativeZoom,
+      maxZoom: 19,
       keepBuffer: 4,
     }).addTo(map);
     layer.bringToBack();
     // De perto, o Sentinel-2 demora (~2 s por tile no EOX): por baixo dele fica o Blue Marble ampliado, que já está
     // em cache, para o mapa nunca ficar vazio enquanto a imagem nítida chega.
-    const backdrop = base.near
-      ? L.tileLayer(base.url, { minZoom: base.near.fromZoom, maxZoom: 19, maxNativeZoom: base.maxNativeZoom, keepBuffer: 4 }).addTo(map)
-      : null;
-    backdrop?.bringToBack();
+    const backdrop = L.tileLayer(base.url, { minZoom: base.near.fromZoom, maxZoom: 19, maxNativeZoom: base.maxNativeZoom, keepBuffer: 4 }).addTo(map);
+    backdrop.bringToBack();
     tileLayer.current?.remove();
     backdropLayer.current?.remove();
     tileLayer.current = layer;
     backdropLayer.current = backdrop;
-  }, [basemap, imageDate, ready]);
+  }, [ready]);
 
   // Ao ficar ativo (e ao carregar), o mapa mede de novo o espaço que ocupa.
   useEffect(() => {
@@ -1469,18 +1465,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           </aside>
         )}
       </div>
-
-      <button
-        type="button"
-        className="hm-basemap"
-        aria-pressed={basemap === 'latest'}
-        onClick={() => setBasemap((b) => (b === 'latest' ? 'clear' : 'latest'))}
-        title={basemap === 'latest' ? 'Voltar à vista limpa (NASA Blue Marble; de perto, Sentinel-2 sem nuvens)' : latestImageLabel(imageDate)}
-      >
-        <Icon name="image" size={16} />
-        {basemap === 'latest' ? 'Vista limpa' : 'Imagem mais recente'}
-      </button>
-      {basemap === 'latest' && <p className="hm-imagedate">{latestImageLabel(imageDate)}</p>}
 
       <div className="hm-layers" role="group" aria-label="Camadas para o combate">
         {(

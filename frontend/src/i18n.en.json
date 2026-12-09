@@ -128,7 +128,6 @@
   "'Focos por área · últimas 24 h'": "'Detections by area · last 24 h'",
   "'Fogo agora'": "'Fire now'",
   "'Hora da atualização indisponível'": "'Update time unavailable'",
-  "'Imagem mais recente'": "'Latest image'",
   "'Inclinação do terreno pelo relevo SRTM da NASA; aparece de perto'": "'Terrain slope from NASA SRTM elevation; shows up close'",
   "'Inclinação'": "'Slope'",
   "'Link copiado'": "'Link copied'",
@@ -142,8 +141,6 @@
   "'Risco nos próximos 14 dias'": "'Risk, next 14 days'",
   "'Setas mostram para onde o vento empurra o fogo (Open-Meteo, GFS/NOAA)'": "'Arrows show where the wind pushes the fire (Open-Meteo, GFS/NOAA)'",
   "'Vento agora'": "'Wind now'",
-  "'Vista limpa'": "'Clear view'",
-  "'Voltar à vista limpa (NASA Blue Marble; de perto, Sentinel-2 sem nuvens)'": "'Back to the clear view (NASA Blue Marble; up close, cloud-free Sentinel-2)'",
   "'indisponível'": "'unavailable'",
   "'pt-BR'": "'en-GB'",
   "'© <a href=\"https://www.openstreetmap.org/copyright\" rel=\"noopener\">colaboradores do OpenStreetMap</a>'": "'© <a href=\"https://www.openstreetmap.org/copyright\" rel=\"noopener\">OpenStreetMap contributors</a>'",
@@ -277,10 +274,7 @@
   "'água'": "'water'"
  },
  "src/hero/basemap.ts": {
-  "'pt-BR'": "'en-GB'",
-  "`Imagem de satélite de ${day} (NASA VIIRS, NOAA-20)`": "`Satellite image of ${day} (NASA VIIRS, NOAA-20)`",
-  "`Imagens: ${GIBS_CREDIT} · Blue Marble; de perto, ${EOX_CREDIT}`": "`Imagery: ${GIBS_CREDIT} · Blue Marble; up close, ${EOX_CREDIT}`",
-  "`Imagens: ${GIBS_CREDIT} · VIIRS NOAA-20 cor verdadeira`": "`Imagery: ${GIBS_CREDIT} · VIIRS NOAA-20 true color`"
+  "`Imagens: ${GIBS_CREDIT} · Blue Marble; de perto, ${EOX_CREDIT}`": "`Imagery: ${GIBS_CREDIT} · Blue Marble; up close, ${EOX_CREDIT}`"
  },
  "src/hero/fireBehavior.ts": {
   "'Campo ou pastagem'": "'Grassland or pasture'",
