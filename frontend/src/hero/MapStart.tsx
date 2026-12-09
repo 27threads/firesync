@@ -15,7 +15,7 @@ export function MapStart({ onNext }: { onNext: () => void }) {
   return (
     <>
       <Suspense fallback={null}>
-        <HeroMap active onNext={onNext} start={start} onLeaveToGlobe={() => setWelcome('rising')} />
+        <HeroMap active onNext={onNext} start={start} onLeaveToGlobe={() => setWelcome('rising')} covered={welcome !== null} />
       </Suspense>
       {welcome && (
         <Welcome

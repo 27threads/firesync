@@ -234,7 +234,9 @@
   ">Remover ponto": "Remove spot",
   ">O que é este lugar? O ponto fica só neste aparelho.": "What is this place? The spot stays on this device only.",
   ">Frente de combate": "Fire front",
-  ">Centro de comando": "Command post"
+  ">Centro de comando": "Command post",
+  "'Use dois dedos para aproximar ou afastar'": "'Use two fingers to zoom in or out'",
+  "'Role para cima para aproximar, para baixo para afastar'": "'Scroll up to zoom in, down to zoom out'"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -584,7 +586,10 @@
   ">Usar minha localização": "Use my location",
   ">O navegador pede permissão. A posição fica só neste aparelho.": "Your browser asks for permission. Your position stays on this device only.",
   ">ou busque um lugar": "or search for a place",
-  ">Ver o Brasil inteiro": "See all of Brazil"
+  ">Ver o Brasil inteiro": "See all of Brazil",
+  "'Role para cima para voltar ao mapa'": "'Scroll up to go back to the map'",
+  "'Deslize o dedo para cima para ver o mapa'": "'Swipe up to see the map'",
+  "'Role para cima para ver o mapa'": "'Scroll up to see the map'"
  },
  "src/hero/pins.ts": {
   "{ front: 'Frente de combate', command: 'Centro de comando' }": "{ front: 'Fire front', command: 'Command post' }",
