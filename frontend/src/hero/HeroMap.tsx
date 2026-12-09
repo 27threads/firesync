@@ -1436,7 +1436,7 @@ export default function HeroMap({ active, onNext }: Props) {
             })
               .filter(Boolean)
               .join(' · ')}
-            . {risk && `Calculado em ${brasiliaLabel(risk.scored_at)} (Brasília).`} <a href="#method">Quão confiável é isso?</a>
+            . {risk && `Calculado em ${brasiliaLabel(risk.scored_at)} (Brasília).`} <a href="metodo/">Quão confiável é isso?</a>
           </span>
         )}
         <span>
