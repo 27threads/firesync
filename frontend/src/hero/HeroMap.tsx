@@ -135,7 +135,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
   const slopeLayer = useRef<import('leaflet').GridLayer | null>(null);
   const [ready, setReady] = useState(false);
   // Camadas para quem combate: vento ligado de início; estradas e inclinação quando a pessoa pede.
-  const [layers, setLayers] = useState<Record<MapLayerId, boolean>>({ wind: true, roads: false, slope: false });
+  // O mapa abre limpo: o vento e a legenda ficam à mão, mas desligados (pedido do Weberson em 09/12/2026).
+  const [layers, setLayers] = useState<Record<MapLayerId, boolean>>({ wind: false, roads: false, slope: false });
   const [windInfo, setWindInfo] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
   // Vento mais fraco e mais forte entre as leituras da vista, para a legenda.
   const [windRange, setWindRange] = useState<[number, number] | null>(null);
@@ -154,7 +155,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
   const [imageDate] = useState(() => latestImageDate(new Date()));
   const [filters, setFilters] = useState<HeroFilters>(DEFAULT_FILTERS);
   // Legenda e filtros num card só: aberto na tela grande, recolhido no celular.
-  const [keyOpen, setKeyOpen] = useState(() => window.innerWidth >= 900);
+  const [keyOpen, setKeyOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(link !== null);
   const [shown, setShown] = useState(PAGE);
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});

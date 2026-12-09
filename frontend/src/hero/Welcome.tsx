@@ -70,8 +70,37 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
     };
   }, [choose]);
 
+  // Quem prefere o zoom não fica preso na pergunta: aproximar (rolar para baixo, como no mapa, ou a pinça) desce o
+  // globo até o Brasil. Voltando do mapa, o fim do giro que afastou não conta enquanto o globo sobe.
+  const pinch = useRef(0);
+  const zoomIn = (target: EventTarget) => {
+    if (risingNow || (target instanceof Element && target.closest('.hm-search'))) return;
+    choose({ kind: 'brazil' });
+  };
+  const spread = (touches: React.TouchList) => {
+    const a = touches[0];
+    const b = touches[1];
+    return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
+  };
+
   return (
-    <section className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-question" data-leaving={leaving ? 'true' : 'false'} data-rising={risingNow ? 'true' : 'false'}>
+    <section
+      className="welcome"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-question"
+      data-leaving={leaving ? 'true' : 'false'}
+      data-rising={risingNow ? 'true' : 'false'}
+      onWheel={(event) => {
+        if (event.ctrlKey ? event.deltaY < 0 : event.deltaY > 0) zoomIn(event.target);
+      }}
+      onTouchStart={(event) => {
+        pinch.current = spread(event.touches);
+      }}
+      onTouchMove={(event) => {
+        if (pinch.current > 0 && spread(event.touches) > pinch.current * 1.25) zoomIn(event.target);
+      }}
+    >
       <div className="welcome__globe">
         <Suspense fallback={null}>
           <OrbitalScene playing={playing} progress={progress} stackedShift={-60} />

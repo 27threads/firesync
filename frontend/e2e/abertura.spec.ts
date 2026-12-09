@@ -39,6 +39,14 @@ test('A4: no Brasil inteiro, afastar o mapa volta ao globo visto de longe', asyn
   await expect(pergunta).toBeHidden();
 });
 
+test('A5: o mapa abre limpo, com o vento desligado e a legenda recolhida', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
+  await page.goto('/');
+  await expect(page.locator('.hm[data-active="true"]')).toBeAttached();
+  await expect(page.getByRole('button', { name: /vento agora/i })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.hm-key__head')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test.describe('com a localização liberada', () => {
   test.use({ geolocation: { latitude: -10.18, longitude: -48.33 }, permissions: ['geolocation'] });
 
