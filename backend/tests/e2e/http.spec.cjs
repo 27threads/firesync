@@ -42,6 +42,7 @@ test('uses all five real endpoints and downloads the audit ZIP', async ({ page }
   expect(bytes.includes(Buffer.from('detections.csv'))).toBe(true);
 
   await page.locator('#top').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Mais opções' }).click();
   await page.getByRole('button', { name: /coordenadas/i }).click();
   await page.getByLabel(/latitude/i).fill('48.8');
   await page.getByLabel(/longitude/i).fill('2.3');
