@@ -68,8 +68,10 @@ test.describe('Responsividade', () => {
     }
   });
 
-  test('R6: a curva de detecção do Method abre em tamanho cheio', async ({ page }) => {
-    await abrirSemApi(page, CELULAR);
+  test('R6: a curva de detecção do Método abre em tamanho cheio, na página do Método', async ({ page }) => {
+    await page.setViewportSize(CELULAR);
+    await page.goto('/metodo/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Método' })).toBeVisible();
     const link = page.getByRole('link', { name: /curva de detecção em tamanho real/i });
     await expect(link).toHaveAttribute('href', '/img/curva_deteccao_2024.png');
   });

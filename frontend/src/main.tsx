@@ -2,31 +2,12 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/archivo/wdth.css';
 import { App } from './App';
-import { LANG, LANG_KEY, otherLangPath, preferredRedirect } from './i18n';
+import { setupLanguage } from './langSwitch';
 import { prefersReducedMotion } from './hero/heroIntro';
 import { OrbitalOpening } from './hero/OrbitalOpening';
 import './styles.css';
 
-// Idioma: a escolha fica salva no navegador; o botão PT/EN leva à mesma vista no outro idioma.
-const savedLang = (() => {
-  try {
-    return localStorage.getItem(LANG_KEY);
-  } catch {
-    return null;
-  }
-})();
-const redirect = preferredRedirect(LANG, savedLang, location.search, location.hash);
-if (redirect) location.replace(redirect);
-document.querySelector<HTMLAnchorElement>('.lang-switch')?.addEventListener('click', (event) => {
-  event.preventDefault();
-  const next = LANG === 'en' ? 'pt' : 'en';
-  try {
-    localStorage.setItem(LANG_KEY, next);
-  } catch {
-    // Sem armazenamento, troca só desta vez.
-  }
-  location.assign(otherLangPath(LANG, location.search, location.hash));
-});
+setupLanguage();
 
 // O cabeçalho quebra em mais linhas nas telas estreitas: a altura medida é a que o mapa desconta para caber na janela.
 const masthead = document.querySelector<HTMLElement>('.masthead');

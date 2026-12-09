@@ -2,13 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // O index.html carrega o texto fixo (intro, Method, Data & credits) para a página ficar completa sem JS.
-function loadIndexHtml(): Document {
-  const html = readFileSync(join(__dirname, '..', 'index.html'), 'utf-8');
+function loadIndexHtml(file = 'index.html'): Document {
+  const html = readFileSync(join(__dirname, '..', file), 'utf-8');
   return new DOMParser().parseFromString(html, 'text/html');
 }
 
 describe('index.html (static page shell)', () => {
   const doc = loadIndexHtml();
+  // O Método está na página própria (metodo/index.html) desde a fase 1.
+  const methodDoc = loadIndexHtml('metodo/index.html');
 
   it('está em português, com título e meta description', () => {
     expect(doc.documentElement.lang).toBe('pt-BR');
@@ -23,10 +25,12 @@ describe('index.html (static page shell)', () => {
     expect(credit?.textContent).toMatch(/NASA FIRMS/);
   });
 
-  it('has a Método section and a Dados e créditos section', () => {
+  it('has a Dados e créditos section; the Método has its own page, linked from the menu', () => {
     const headings = Array.from(doc.querySelectorAll('h2')).map((h) => h.textContent);
-    expect(headings).toContain('Método');
+    expect(headings).not.toContain('Método');
     expect(headings).toContain('Dados e créditos');
+    expect(doc.getElementById('method')).toBeNull();
+    expect(doc.querySelector('.masthead__nav a[href="metodo/"]')?.textContent).toBe('Método');
   });
 
   it('lists every data source and mapping library in Data & credits', () => {
@@ -68,7 +72,7 @@ describe('index.html (static page shell)', () => {
 
   // Resultados da frente B (docs/decisoes-harmonizacao.md, seções 4 e 5, e docs/rfcs/0003-modelo-risco.md).
   it('reports the comparison with INPE, including the biomes that do not fit', () => {
-    const method = doc.getElementById('method')?.textContent ?? '';
+    const method = methodDoc.getElementById('method')?.textContent ?? '';
     expect(method).toMatch(/INPE/);
     expect(method).toContain('−0,6%');
     expect(method).toMatch(/Mata Atlântica/);
@@ -76,7 +80,7 @@ describe('index.html (static page shell)', () => {
   });
 
   it('shows the detection curve with alt text and its limits', () => {
-    const img = doc.querySelector('#method img[src$="curva_deteccao_2024.png"]');
+    const img = methodDoc.querySelector('#method img[src$="curva_deteccao_2024.png"]');
     expect(img?.getAttribute('alt') ?? '').toMatch(/MODIS/);
     const caption = img?.closest('figure')?.querySelector('figcaption')?.textContent ?? '';
     expect(caption).toMatch(/não é usada para calcular o calendário/);
@@ -84,7 +88,7 @@ describe('index.html (static page shell)', () => {
   });
 
   it('explains why a trained model was not adopted for the alert', () => {
-    const method = doc.getElementById('method')?.textContent ?? '';
+    const method = methodDoc.getElementById('method')?.textContent ?? '';
     expect(method).toMatch(/aprendizado de máquina/);
     expect(method).toMatch(/0,9 ponto percentual/);
     expect(method).toMatch(/regra v1/);
@@ -92,7 +96,7 @@ describe('index.html (static page shell)', () => {
 
   // Rodada final da v1 no banco (issue #84) e intervalo de 95% (PR #85).
   it('reports the measured result of rule v1, its interval and its weak spot', () => {
-    const method = (doc.getElementById('method')?.textContent ?? '').replace(/\s+/g, ' ');
+    const method = (methodDoc.getElementById('method')?.textContent ?? '').replace(/\s+/g, ' ');
     expect(method).toContain('26,6%');
     expect(method).toMatch(/6,0 pontos a mais que uma regra simples de persistência/);
     expect(method).toMatch(/4,1 a 8,0/);
@@ -101,14 +105,14 @@ describe('index.html (static page shell)', () => {
   });
 
   it('shows how often each level was followed by high detections, and what the levels miss', () => {
-    const method = doc.getElementById('method')?.textContent ?? '';
+    const method = methodDoc.getElementById('method')?.textContent ?? '';
     expect(method).toContain('2,6%');
     expect(method).toContain('10,7%');
     expect(method).toMatch(/52%/);
   });
 
   it('gives biome frequencies and the Pantanal 2020 lead time instead of pending notes', () => {
-    const method = doc.getElementById('method')?.textContent ?? '';
+    const method = methodDoc.getElementById('method')?.textContent ?? '';
     expect(method).toMatch(/Pantanal, 13,8%/);
     expect(method).toMatch(/40 dias antes/);
     expect(method).not.toMatch(/\bpendente\b/i);
@@ -116,7 +120,7 @@ describe('index.html (static page shell)', () => {
 
   // Validação do mapa de risco com a área queimada da NASA (docs/validacao-area-queimada.md, issue #107).
   it('reports the 14-day risk map checked against NASA MCD64A1 burned area', () => {
-    const method = (doc.getElementById('method')?.textContent ?? '').replace(/\s+/g, ' ');
+    const method = (methodDoc.getElementById('method')?.textContent ?? '').replace(/\s+/g, ' ');
     expect(method).toMatch(/MCD64A1/);
     expect(method).toContain('0,898');
     expect(method).toContain('75,5%');
@@ -142,7 +146,7 @@ describe('index.html (static page shell)', () => {
     expect(doc.querySelector('#top h1')).not.toBeNull();
     expect(doc.querySelector('#about #opening-root')).not.toBeNull();
     const nav = Array.from(doc.querySelectorAll('.masthead__nav a')).map((a) => a.getAttribute('href'));
-    expect(nav).toEqual(['#top', '#explore', '#about', '#method', '#credits']);
+    expect(nav).toEqual(['#top', '#explore', '#about', 'metodo/', '#credits']);
   });
 
   it('fala com quem combate o fogo, não pergunta se o fogo é normal', () => {

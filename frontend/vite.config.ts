@@ -12,7 +12,13 @@ export default defineConfig(({ mode }) => ({
   plugins: mode === 'en' ? [i18nPlugin(__dirname), react()] : [react()],
   build: {
     emptyOutDir: mode !== 'en',
-    rollupOptions: { input: mode === 'en' ? resolve(__dirname, 'en/index.html') : resolve(__dirname, 'index.html') },
+    // Duas páginas por idioma: o mapa e o Método.
+    rollupOptions: {
+      input:
+        mode === 'en'
+          ? { main: resolve(__dirname, 'en/index.html'), metodo: resolve(__dirname, 'en/metodo/index.html') }
+          : { main: resolve(__dirname, 'index.html'), metodo: resolve(__dirname, 'metodo/index.html') },
+    },
   },
   // O JSON de exemplo fica em docs/ (fonte de verdade do contrato), fora da pasta do front.
   server: {
