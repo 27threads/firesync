@@ -230,7 +230,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
     heading: 'Quando e onde',
     lines: [
       `${front ? 'Última passagem' : 'Detectado'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
-      ...(front?.earliestUtc ? [`Primeira detecção nesta frente: ${agoLabel(front.earliestUtc, now)}`] : []),
+      ...(front?.earliestUtc ? [`Primeira detecção nesta ocorrência: ${agoLabel(front.earliestUtc, now)}`] : []),
       ...[goesLine(front ? front.goes : p.goes, now)].filter((l): l is string => l !== null),
       place(lat, lon),
     ],
@@ -332,6 +332,6 @@ export function buildFireCard(input: FireCardInput): FireCard {
   sections.push({ heading: 'Comparado ao usual', lines: contextLines });
 
   const strong: Record<string, string> = { high: 'forte', medium: 'médio', low: 'fraco' };
-  if (front) return { title: 'Frente de fogo detectada por satélite', sections };
+  if (front) return { title: 'Ocorrência de fogo vista pelo satélite', sections };
   return { title: `Foco ${strong[p.intensity] ?? ''} detectado por satélite`.replace('  ', ' '), sections };
 }

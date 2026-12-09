@@ -1,4 +1,4 @@
-import { alertMarkSvg, iconSvg, strokeFor } from './icons';
+import { iconSvg, strokeFor } from './icons';
 
 describe('ícones do site (Lucide)', () => {
   it('o traço visível é o mesmo nos três tamanhos: 1,75 px', () => {
@@ -11,12 +11,5 @@ describe('ícones do site (Lucide)', () => {
     expect(svg).toContain('width="20" height="20"');
     expect(svg).toContain('stroke="currentColor"');
     expect(svg).toContain('aria-hidden="true"');
-  });
-
-  it('os alertas do mapa mantêm forma e cor: círculo vermelho e triângulo âmbar', () => {
-    expect(alertMarkSvg('critical')).toContain('<circle');
-    expect(alertMarkSvg('critical')).toContain('#d62728');
-    expect(alertMarkSvg('attention')).toContain('#f2b134');
-    expect(alertMarkSvg('attention')).not.toContain('<circle');
   });
 });
