@@ -53,6 +53,20 @@ test.describe('roda do mouse', () => {
   const vistaZoom = (page: import('@playwright/test').Page) =>
     page.evaluate(() => Number(localStorage.getItem('firesync.vista')?.split(',')[2] ?? '4'));
 
+  // Um giro da roda: os eventos saem de dentro da página, num ritmo fixo. Mandados um a um pelo Playwright, num CI
+  // lento a folga entre eles passava de GESTURE_GAP_MS e o giro virava vários.
+  const giro = (page: import('@playwright/test').Page, deltaY: number, vezes: number, x = 640, y = 360) =>
+    page.evaluate(
+      async ([dy, n, px, py]) => {
+        for (let i = 0; i < n; i += 1) {
+          const alvo = document.elementFromPoint(px, py) ?? document.body;
+          alvo.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: px, clientY: py, bubbles: true, cancelable: true }));
+          await new Promise((r) => setTimeout(r, 40));
+        }
+      },
+      [deltaY, vezes, x, y] as const,
+    );
+
   test('A6: no mapa, como no Google Maps, rolar para cima aproxima e para baixo afasta; no Brasil inteiro, um giro novo para baixo volta ao globo', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
     await page.goto('/');
@@ -60,24 +74,20 @@ test.describe('roda do mouse', () => {
     const dica = page.locator('.hm-zoom-hint');
     await expect(dica).toHaveAttribute('data-on', 'true');
     const caixa = (await page.locator('.hm .leaflet-container').boundingBox())!;
-    await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+    const meio = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2] as const;
 
-    await page.mouse.wheel(0, -240);
+    await giro(page, -120, 2, ...meio);
     await expect.poll(() => vistaZoom(page)).toBeGreaterThan(4.5);
     await expect(dica).toHaveAttribute('data-on', 'false');
 
     const pergunta = page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' });
     // Afastar até o Brasil inteiro, num giro só, para ali: não sobe ao globo.
-    for (let i = 0; i < 12; i += 1) {
-      await page.mouse.wheel(0, 120);
-      await page.waitForTimeout(40);
-    }
+    await giro(page, 120, 12, ...meio);
     await expect.poll(() => vistaZoom(page)).toBeLessThan(4.05);
     await expect(pergunta).toHaveCount(0);
     // Um giro novo para baixo, depois de uma pausa, sobe ao globo.
     await page.waitForTimeout(600);
-    await page.mouse.wheel(0, 120);
-    await page.mouse.wheel(0, 120);
+    await giro(page, 120, 2, ...meio);
     await expect(pergunta).toBeVisible();
   });
 
@@ -85,15 +95,11 @@ test.describe('roda do mouse', () => {
     await page.goto('/');
     const pergunta = page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' });
     await expect(pergunta).toBeVisible();
-    await page.mouse.move(640, 360);
-    await page.mouse.wheel(0, 300);
+    await giro(page, 300, 1);
     await page.waitForTimeout(1600);
     await expect(pergunta).toBeVisible();
     await page.waitForTimeout(500);
-    for (let i = 0; i < 45; i += 1) {
-      await page.mouse.wheel(0, -60);
-      await page.waitForTimeout(50);
-    }
+    await giro(page, -60, 45);
     await expect(pergunta).toHaveCount(0);
     await page.waitForTimeout(800);
     await expect(pergunta).toHaveCount(0);
