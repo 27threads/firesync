@@ -5,8 +5,12 @@
  */
 import { expect, Page, test } from '@playwright/test';
 
+// A abertura com o globo aparece só na primeira visita; estas jornadas começam como quem já passou por ela.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
+});
+
 const CELULAR = { width: 375, height: 812 };
-const TABLET = { width: 768, height: 1024 };
 
 async function abrirSemApi(page: Page, viewport: { width: number; height: number }) {
   await page.route('**/api/v1/**', (r) => r.fulfill({ status: 502, body: '' }));
@@ -30,16 +34,6 @@ async function menorTextoEmPx(page: Page, seletor: string): Promise<number> {
 }
 
 test.describe('Responsividade', () => {
-  test('R1: no tablet em pé, a abertura empilha o texto sobre o globo', async ({ page }) => {
-    await abrirSemApi(page, TABLET);
-    await expect(page.locator('.opening')).toHaveAttribute('data-layout', 'stacked');
-  });
-
-  test('R2: no desktop, a abertura põe o texto ao lado do globo', async ({ page }) => {
-    await abrirSemApi(page, { width: 1280, height: 800 });
-    await expect(page.locator('.opening')).toHaveAttribute('data-layout', 'side');
-  });
-
   test('R3: no celular, o texto dos gráficos tem pelo menos 10 px', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
     expect(await menorTextoEmPx(page, '#explore .calendar-svg-root')).toBeGreaterThanOrEqual(10);

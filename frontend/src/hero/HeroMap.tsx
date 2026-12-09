@@ -42,6 +42,7 @@ import {
 import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
 import { cardHtml } from './fireCardHtml';
+import { browserStorage, loadView, saveView, type StartChoice } from './startView';
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
 import { buildFireCard, fromMeLine, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
@@ -60,6 +61,10 @@ interface Props {
   active: boolean;
   /** Descer para o explorador. */
   onNext: () => void;
+  /** O que a pessoa escolheu na abertura da primeira visita: ir até ela, a um lugar ou ver o Brasil. */
+  start?: StartChoice | null;
+  /** Afastar além do Brasil (roda, pinça ou o botão "Afastar"): volta ao globo visto de longe. */
+  onLeaveToGlobe?: () => void;
 }
 
 interface View {
@@ -105,7 +110,9 @@ function cellAt(cells: RecentDetectionsHexagonsResponse | null, lat: number, lon
   return null;
 }
 
-export default function HeroMap({ active, onNext }: Props) {
+export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props) {
+  const leaveToGlobe = useRef(onLeaveToGlobe);
+  leaveToGlobe.current = onLeaveToGlobe;
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const leafletRef = useRef<typeof import('leaflet') | null>(null);
@@ -138,6 +145,8 @@ export default function HeroMap({ active, onNext }: Props) {
 
   // A shared link (`?at=lat,lon&view=risk`) opens the map on that area, in that view, with the list open.
   const [link] = useState(() => parseAreaLink(window.location.search));
+  // Sem link, o mapa abre onde a pessoa parou na última visita.
+  const [savedView] = useState(() => (link ? null : loadView(browserStorage())));
   const [mode, setMode] = useState<HeroMode>(link?.mode ?? 'fire');
   // Clear view first: it is the image the globe lands on. "Latest image" shows the real last full day (smoke, clouds).
   const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
@@ -208,8 +217,8 @@ export default function HeroMap({ active, onNext }: Props) {
       if (cancelled || !node) return;
       leafletRef.current = L;
       map = L.map(node, { zoomControl: false, scrollWheelZoom: false, fadeAnimation: false, zoomSnap: 0, minZoom: SURFACE_VIEW.zoom, preferCanvas: true }).setView(
-        link ? [link.lat, link.lon] : [SURFACE_VIEW.latitude, SURFACE_VIEW.longitude],
-        link ? LINK_ZOOM : SURFACE_VIEW.zoom,
+        link ? [link.lat, link.lon] : savedView ? [savedView.lat, savedView.lon] : [SURFACE_VIEW.latitude, SURFACE_VIEW.longitude],
+        link ? LINK_ZOOM : savedView ? Math.max(savedView.zoom, SURFACE_VIEW.zoom) : SURFACE_VIEW.zoom,
         { animate: false },
       );
       hexLayer.current = L.layerGroup().addTo(map);
@@ -259,6 +268,8 @@ export default function HeroMap({ active, onNext }: Props) {
         if (!map) return;
         const b = map.getBounds();
         setView({ bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], zoom: map.getZoom() });
+        const center = map.getCenter();
+        saveView(browserStorage(), { lat: center.lat, lon: center.lng, zoom: map.getZoom() });
       };
       let settle = 0;
       map.on('moveend', publish);
@@ -333,6 +344,8 @@ export default function HeroMap({ active, onNext }: Props) {
     let target = map.getZoom();
     let anchor = map.getSize().divideBy(2);
     let raf = 0;
+    // Já no Brasil inteiro, continuar afastando sobe ao globo. Um toque leve do trackpad não basta: soma os giros.
+    let pushOut = 0;
     const step = () => {
       raf = 0;
       const z = map.getZoom();
@@ -349,15 +362,33 @@ export default function HeroMap({ active, onNext }: Props) {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 33 : 120;
+      if (!raf && e.deltaY > 0 && map.getZoom() <= SURFACE_VIEW.zoom + 0.01) {
+        pushOut += e.deltaY / unit;
+        if (pushOut >= 1.5) {
+          pushOut = 0;
+          leaveToGlobe.current?.();
+        }
+        return;
+      }
+      pushOut = 0;
       if (!raf) target = map.getZoom();
       target = Math.max(SURFACE_VIEW.zoom, Math.min(map.getMaxZoom(), target + Math.max(-1, Math.min(1, e.deltaY / unit)) * 0.6));
       anchor = map.mouseEventToContainerPoint(e);
       if (!raf) raf = requestAnimationFrame(step);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
+    // Na pinça o Leaflet deixa passar um pouco do zoom mínimo antes de voltar: passou, sobe ao globo.
+    let pinchedOut = false;
+    const onZoom = () => {
+      const below = map.getZoom() < SURFACE_VIEW.zoom - 0.25;
+      if (below && !pinchedOut) leaveToGlobe.current?.();
+      pinchedOut = below;
+    };
+    map.on('zoom', onZoom);
     return () => {
       if (raf) cancelAnimationFrame(raf);
       el.removeEventListener('wheel', onWheel);
+      map.off('zoom', onZoom);
     };
   }, [ready, active]);
 
@@ -877,7 +908,7 @@ export default function HeroMap({ active, onNext }: Props) {
     }).addTo(group);
     if (!meCentered.current) {
       meCentered.current = true;
-      map.setView([me.lat, me.lon], Math.max(map.getZoom(), 9), { animate: false });
+      map.setView([me.lat, me.lon], Math.max(map.getZoom(), 10), { animate: false });
     }
   }, [me, locating, ready]);
 
@@ -891,9 +922,24 @@ export default function HeroMap({ active, onNext }: Props) {
     setMePanel(false);
   };
 
+  // A escolha da abertura: ir até a pessoa (pelo GPS, como equipe em campo se ela ainda não disse o papel), ao lugar
+  // buscado ou ao Brasil inteiro.
+  const started = useRef<StartChoice | null>(null);
+  useEffect(() => {
+    if (!start || !ready || started.current === start) return;
+    started.current = start;
+    if (start.kind === 'me') startLocating(role ?? 'field');
+    else if (start.kind === 'place') goToPlace(start.place);
+    else mapRef.current?.setView([SURFACE_VIEW.latitude, SURFACE_VIEW.longitude], SURFACE_VIEW.zoom, { animate: false });
+  }, [start, ready]);
+
   const zoomBy = (direction: 1 | -1) => {
     const map = mapRef.current;
     if (!map) return;
+    if (direction < 0 && map.getZoom() <= SURFACE_VIEW.zoom + 0.01) {
+      leaveToGlobe.current?.();
+      return;
+    }
     map.setZoom(Math.max(SURFACE_VIEW.zoom, map.getZoom() + direction), { animate: false });
   };
 

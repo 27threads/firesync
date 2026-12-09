@@ -276,28 +276,154 @@ select {
 /* Abertura com o globo (three.js). A seção é alta para o scroll conduzir a descida até o Brasil;
    o palco fica fixo (sticky) enquanto isso. */
 .opening {
-  --journey-progress: 0;
   position: relative;
-  height: 300svh; /* a descida do globo até o Brasil */
   background: radial-gradient(ellipse at 65% 45%, #ffffff 0%, var(--graphite-950) 62%);
   color: var(--snow);
 }
 
 .opening--static {
   height: auto;
-  min-height: min(100svh, 860px);
-}
-
-.opening__sticky {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  overflow: hidden;
 }
 
 .orbital-canvas {
   position: absolute;
   inset: 0;
+}
+
+/* Abertura da primeira visita: o mundo em tela cheia, a proposta de valor e a pergunta da localização. */
+.welcome-open {
+  overflow: hidden;
+}
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  /* O mesmo céu claro do globo do "Sobre". */
+  background: radial-gradient(ellipse at 65% 45%, #ffffff 0%, var(--graphite-950) 62%);
+  color: var(--snow);
+  transition: opacity 0.45s ease 0.95s;
+}
+.welcome[data-leaving='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+.welcome__globe {
+  position: absolute;
+  inset: 0;
+}
+.welcome__copy {
+  position: relative;
+  width: min(520px, calc(100% - 2 * var(--gutter)));
+  margin-left: max(var(--gutter), calc((100% - 1240px) / 2));
+  transition: opacity 0.3s ease;
+}
+.welcome[data-leaving='true'] .welcome__copy,
+.welcome[data-rising='true'] .welcome__copy {
+  opacity: 0;
+}
+/* Voltando do mapa: a tela entra devagar sobre o Brasil e o texto aparece quando o globo termina de subir. */
+.welcome[data-rising='true'] {
+  animation: welcome-in 0.35s ease both;
+}
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+  }
+}
+.welcome__kicker {
+  margin: 0 0 12px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--amber-ink);
+}
+.welcome h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 44px);
+  font-weight: 680;
+  font-stretch: 112%;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.welcome__lead {
+  margin: 14px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--fog-200);
+}
+.welcome__ask {
+  margin-top: 22px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 14px;
+  background: rgba(251, 251, 250, 0.86);
+  border: 1px solid var(--rule);
+  box-shadow: 0 8px 24px rgba(21, 24, 27, 0.08);
+  backdrop-filter: blur(6px);
+}
+.welcome__ask h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.welcome__ask small {
+  color: var(--fog-400);
+}
+.welcome__me {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.welcome__search {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--fog-400);
+  font-size: 13px;
+}
+.welcome__search .hm-search,
+.welcome__search .hm-search input {
+  width: 100%;
+}
+.welcome__search .hm-search {
+  order: 0; /* no celular a busca do mapa vem primeiro na barra; aqui fica depois do rótulo */
+  height: 44px;
+  padding: 0 14px;
+  gap: 10px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.welcome__skip {
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--ink);
+  text-decoration: underline;
+  font-size: 14px;
+  cursor: pointer;
+}
+/* No celular: o título no alto, a pergunta embaixo e o globo visível entre os dois. */
+@media (max-width: 760px) {
+  .welcome {
+    align-items: stretch;
+  }
+  .welcome__copy {
+    margin: 0 auto;
+    padding: 20px 0 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .welcome h2 {
+    font-size: 24px;
+  }
+  .welcome__lead {
+    display: none;
+  }
 }
 
 .orbital-canvas canvas {
@@ -355,36 +481,12 @@ select {
 }
 
 .opening__copy {
-  position: absolute;
-  top: calc(84px + 6svh);
-  left: var(--gutter);
-  width: min(400px, calc(100% - 2 * var(--gutter)));
-  opacity: max(0, calc(1 - var(--journey-progress) * 2.2));
-  transform: translateX(calc(var(--journey-progress) * -480px));
-}
-
-.opening--static .opening__copy {
-  position: static;
-  padding: 120px var(--gutter) 64px;
-  opacity: 1;
-  transform: none;
-}
-
-.opening__kicker,
-.opening__label {
-  margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fog-400);
-}
-
-.opening__kicker {
-  color: var(--amber-ink);
+  padding: 72px var(--gutter) 64px;
+  width: min(560px, 100%);
 }
 
 .opening__brand {
-  margin: 14px 0 20px;
+  margin: 0 0 20px;
   font-size: clamp(52px, 7vw, 88px);
   line-height: 1;
   font-weight: 680;
@@ -397,8 +499,7 @@ select {
 }
 
 .opening__chapter {
-  min-height: 150px;
-  animation: opening-reveal 650ms var(--ease) both;
+  margin-bottom: 24px;
 }
 
 .opening__chapter h2 {
@@ -414,71 +515,6 @@ select {
   font-size: 16px;
   line-height: 1.55;
   color: var(--fog-200);
-}
-
-.opening__credit {
-  margin: 14px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--fog-400);
-}
-
-.opening__foot {
-  position: absolute;
-  right: var(--gutter);
-  bottom: 14px;
-  margin: 0;
-  font-size: 11px;
-  color: var(--fog-400);
-  opacity: max(0, calc(1 - var(--journey-progress) * 3));
-}
-
-@keyframes opening-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(7px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Celular e tablet em pé: texto em cima, globo embaixo. O data-layout vem de openingLayout (globeTransition.ts),
-   a mesma regra que enquadra o globo na cena. */
-.opening[data-layout='stacked'] .opening__copy {
-  top: 100px;
-}
-.opening[data-layout='stacked'] .opening__kicker {
-  display: none;
-}
-/* O crédito cai em cima do globo: fundo claro para continuar legível. */
-.opening[data-layout='stacked'] .opening__credit {
-  display: inline-block;
-  padding: 4px 8px;
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.88);
-}
-.opening[data-layout='stacked'] .opening__brand {
-  margin-top: 0;
-}
-.opening[data-layout='stacked'] .opening__chapter {
-  min-height: 0;
-}
-.opening[data-layout='stacked'] .opening__foot {
-  left: var(--gutter);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .opening {
-    height: 100svh;
-  }
-  .opening__copy {
-    transform: none;
-  }
-  .opening__chapter {
-    animation: none;
-  }
 }
 
 .hero {

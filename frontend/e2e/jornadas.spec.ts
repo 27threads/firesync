@@ -12,6 +12,11 @@ import { expect, Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// A abertura com o globo aparece só na primeira visita; estas jornadas começam como quem já passou por ela.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
+});
+
 const exemplo = JSON.parse(readFileSync(join(__dirname, '..', '..', 'docs', 'api-exemplo.json'), 'utf-8'));
 
 const semFocos = { type: 'FeatureCollection', mode: 'points', hours: 24, updated_at: exemplo.meta.updated_at, total_detections: 0, features: [] };

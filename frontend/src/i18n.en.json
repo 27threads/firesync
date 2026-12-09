@@ -242,10 +242,6 @@
   "'Unidade de conservação'": "'Protected area'",
   "'Terra indígena'": "'Indigenous land'"
  },
- "src/hero/OrbitalOpening.tsx": {
-  ">Terra e satélites: NASA · Escala e órbitas ilustrativas": "Earth and spacecraft: NASA · Illustrative scale and orbits",
-  ">Voltar ao mapa": "Back to the map"
- },
  "src/hero/OrbitalScene.tsx": {
   "\"Superfície da Terra\"": "\"Earth surface\"",
   "'Terra com modelos ilustrativos de satélites em órbita'": "'Earth with illustrative orbiting satellite models'",
@@ -419,22 +415,6 @@
   "`Unidade de conservação: ${name}`": "`Conservation unit: ${name}`",
   "`Área perto de ${coordinates(lat, lon)}`": "`Area near ${coordinates(lat, lon)}`"
  },
- "src/hero/openingCopy.ts": {
-  "'Dados: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20, NOAA-21)'": "'Data: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20, NOAA-21)'",
-  "'Dois satélites.'": "'Two satellites.'",
-  "'MODIS e VIIRS unidos numa só série mensal desde 2003, com a faixa de incerteza à vista.'": "'MODIS and VIIRS harmonized into one monthly record since 2003, with the uncertainty shown.'",
-  "'O histórico'": "'The record'",
-  "'Uma história do fogo.'": "'One fire history.'",
-  "'NASA Space Apps 2026 · para quem combate o fogo: comandantes e brigadas'": "'NASA Space Apps 2026 · for the people who fight fires: incident commanders and crews'",
-  "'Sobre o firesync'": "'About firesync'",
-  "'Onde está o fogo,'": "'Where the fire is,'",
-  "'para onde vai e como chegar.'": "'where it goes, how to get there.'",
-  "'Dados da NASA para quem combate o fogo: o que o satélite viu agora, o risco dos próximos 14 dias e a temporada de cada lugar.'": "'NASA data for the people who fight fires: what the satellite sees now, the risk for the next 14 days and the fire season of each place.'",
-  "'A decisão'": "'The decision'",
-  "'Da mais forte'": "'Strongest first,'",
-  "'para a mais fraca.'": "'weakest last.'",
-  "'A fila de triagem ordena as ocorrências na vista pela potência, com o lugar e as áreas protegidas de cada uma.'": "'The triage queue ranks the fire occurrences in view by power, with the place and protected areas of each one.'"
- },
  "src/hero/terrain.ts": {
   "'inclinação forte: o fogo sobe mais rápido morro acima'": "'steep slope: fire climbs faster uphill'",
   "'inclinação muito forte: o fogo sobe muito rápido morro acima'": "'very steep slope: fire climbs much faster uphill'",
@@ -585,5 +565,16 @@
   "{ command: 'Centro de comando', field: 'Equipe em campo' }": "{ command: 'Command post', field: 'Field crew' }",
   "<span>Comando</span>": "<span>Command</span>",
   "<span>Você</span>": "<span>You</span>"
+ },
+ "src/hero/Welcome.tsx": {
+  ">firesync · NASA Space Apps 2026": "firesync · NASA Space Apps 2026",
+  ">Cada hora conta.": "Every hour counts.",
+  ">Veja onde o fogo está agora e chegue antes que ele cresça.": "See where the fire is now and get there before it grows.",
+  ">Dados de satélite da NASA, atualizados a cada passagem, para quem combate o fogo: comandantes e brigadas.": "NASA satellite data, updated with every pass, for the people who fight fires: incident commanders and crews.",
+  ">Quer ver o fogo perto de você?": "Want to see the fire near you?",
+  ">Usar minha localização": "Use my location",
+  ">O navegador pede permissão. A posição fica só neste aparelho.": "Your browser asks for permission. Your position stays on this device only.",
+  ">ou busque um lugar": "or search for a place",
+  ">Ver o Brasil inteiro": "See all of Brazil"
  }
 }

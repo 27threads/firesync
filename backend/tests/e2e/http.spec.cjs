@@ -2,6 +2,11 @@
 const { test, expect } = require('../../../frontend/e2e/node_modules/@playwright/test');
 const { readFile } = require('node:fs/promises');
 
+// The globe opening shows only on the first visit; these journeys start as someone who already went through it.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
+});
+
 test('uses all five real endpoints and downloads the audit ZIP', async ({ page }) => {
   // The fire map is the first screen (phase 1): it asks for the recent hot spots as soon as the page opens, and the
   // area is chosen on it.

@@ -1,4 +1,4 @@
-import { chapterAt, journeyProgress, litDiffuseGain, mercatorLatitude, openingLayout, smoothPhase, SPACECRAFT_LIGHT, tilePosition } from './globeTransition';
+import { litDiffuseGain, mercatorLatitude, openingLayout, smoothPhase, SPACECRAFT_LIGHT, tilePosition } from './globeTransition';
 
 describe('globe opening geometry', () => {
   it('stacks the copy over the globe below the tablet width and puts it beside the globe above', () => {
@@ -18,20 +18,6 @@ describe('globe opening geometry', () => {
   it('puts the equator and the prime meridian at the middle of the tile grid', () => {
     expect(mercatorLatitude(0)).toBeCloseTo(0);
     expect(tilePosition(0, 0, 4)).toEqual({ x: 8, y: 8 });
-  });
-
-  it('measures how far the opening has been scrolled, from 0 to 1', () => {
-    // Seção de 3000 px numa janela de 1000 px: o caminho do scroll é 2000 px.
-    expect(journeyProgress(0, 3000, 1000)).toBe(0);
-    expect(journeyProgress(-1000, 3000, 1000)).toBe(0.5);
-    expect(journeyProgress(-5000, 3000, 1000)).toBe(1);
-    expect(journeyProgress(200, 3000, 1000)).toBe(0);
-  });
-
-  it('shows one chapter of the opening text for each part of the scroll', () => {
-    expect(chapterAt(0)).toBe(0);
-    expect(chapterAt(0.3)).toBe(1);
-    expect(chapterAt(0.7)).toBe(2);
   });
 });
 

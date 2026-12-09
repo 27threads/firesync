@@ -50,7 +50,7 @@ O vídeo segue o arco **Problema → Decisão → Entrega (harmonização MODIS 
 
 A voz nunca lê o que está escrito nos botões: ela narra a decisão do comandante enquanto o cursor mostra a resposta acontecendo na tela:
 
-- **`0–4 s` (Problema):** A descida do globo 3D (`OrbitalOpening`, camada `BlueMarble` do NASA GIBS com os modelos do Aqua e do Suomi NPP) até o mapa prende a atenção visual enquanto o cabeçalho já entrega o nome da equipe, os integrantes e o desafio sem gastar tempo de locução.
+- **`0–4 s` (Problema):** A descida do globo 3D (a abertura `Welcome`, camada `BlueMarble` do NASA GIBS com os modelos do Aqua e do Suomi NPP) até o mapa prende a atenção visual enquanto o cabeçalho já entrega o nome da equipe, os integrantes e o desafio sem gastar tempo de locução.
 - **`4–9 s` (Decisão):** O clique em `"Where to look first"` (`EarlyWarning.tsx`) centraliza o mapa na célula `Critical` e exibe o veredito simples `"▲ More fire than usual"` (`Verdict.tsx`), provando que a interface responde em segundos para quem está sob pressão (RD07).
 - **`9–18 s` (Entrega):** Mostra a conexão direta entre o núcleo do desafio (o calendário harmonizado `CalendarSvg.tsx` em paleta `cividis` com hachura e faixa P5–P95 nos meses do MODIS) e a preparação para as próximas duas semanas (as faixas de risco de 14 dias).
 - **`18–23 s` (Prova):** Coloca a antecedência (`10 dias antes`) na frente, explicando por que o aviso antecipado permite à brigada agir antes que o fogo se espalhe.
