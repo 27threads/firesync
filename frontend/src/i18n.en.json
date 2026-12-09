@@ -226,14 +226,11 @@
   ">Mais opções": "More options",
   "\"Mais opções de área\"": "\"More area options\"",
   "`Região ${place.name}`": "`${place.name} region`",
-  "'Marcar este ponto'": "'Mark this spot'",
-  "'Trocar para frente de combate'": "'Switch to fire front'",
-  ">Remover ponto": "Remove spot",
-  ">O que é este lugar? O ponto fica só neste aparelho.": "What is this place? The spot stays on this device only.",
-  ">Frente de combate": "Fire front",
-  ">Centro de comando": "Command post",
   "'Use dois dedos para aproximar ou afastar'": "'Use two fingers to zoom in or out'",
-  "'Role para cima para aproximar, para baixo para afastar'": "'Scroll up to zoom in, down to zoom out'"
+  "'Role para cima para aproximar, para baixo para afastar'": "'Scroll up to zoom in, down to zoom out'",
+  "\"Marcar um ponto: arraste o pino até o lugar no mapa\"": "\"Mark a spot: drag the pin to the place on the map\"",
+  "\"Arraste o pino até o lugar no mapa\"": "\"Drag the pin to the place on the map\"",
+  "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -586,8 +583,18 @@
   "'Role para cima para ver o mapa'": "'Scroll up to see the map'"
  },
  "src/hero/pins.ts": {
-  "{ front: 'Frente de combate', command: 'Centro de comando' }": "{ front: 'Fire front', command: 'Command post' }",
-  "'Frente' : 'Comando'": "'Front' : 'Command'",
-  "v.toFixed(5).replace('.', ',')": "v.toFixed(5)"
+  "{ team: 'Equipe de combate', command: 'Centro de comando' }": "{ team: 'Fire crew', command: 'Command post' }",
+  "'Equipe' : 'Comando'": "'Crew' : 'Command'"
+ },
+ "src/hero/PinCard.tsx": {
+  "value.toFixed(5).replace('.', ',')": "value.toFixed(5)",
+  "'Marcar este ponto'": "'Mark this spot'",
+  "\"Fechar\"": "\"Close\"",
+  "'Trocar para centro de comando'": "'Switch to command post'",
+  "'Trocar para equipe de combate'": "'Switch to fire crew'",
+  ">Remover ponto": "Remove spot",
+  ">Arraste o pino para ajustar. O que é este lugar? O ponto fica só neste aparelho.": "Drag the pin to adjust. What is this place? The spot stays on this device only.",
+  ">Equipe de combate": "Fire crew",
+  ">Centro de comando": "Command post"
  }
 }

@@ -45,8 +45,9 @@ import { cardHtml } from './fireCardHtml';
 import { outlineOf, outlineUrl } from './areaPlaces';
 import { browserStorage, loadView, saveView, type StartChoice } from './startView';
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
-import { PIN_LABEL, coordText, loadPins, pinMarkerHtml, savePins, type Pin, type PinKind } from './pins';
 import { HINT_MS, wheelGate } from './wheelGesture';
+import { PinCard } from './PinCard';
+import { PIN_LABEL, loadPins, pinMarkerHtml, savePins, type Pin, type PinKind } from './pins';
 import { buildFireCard, fromMeLine, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
@@ -131,10 +132,14 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   const windLayer = useRef<LayerGroup | null>(null);
   const meLayer = useRef<LayerGroup | null>(null);
   const pinLayer = useRef<LayerGroup | null>(null);
-  // Pontos marcados à mão: o pino que acabou de cair (ainda sem tipo) e o ponto salvo com o cartão aberto.
+  // Pontos marcados à mão: o pino que acabou de ser arrastado até o mapa (ainda sem tipo), o ponto salvo com o cartão
+  // aberto e o pino que está sendo arrastado do botão (a posição na tela).
   const [pins, setPins] = useState<Pin[]>(() => loadPins(window.localStorage));
   const [pinDraft, setPinDraft] = useState<{ lat: number; lon: number } | null>(null);
   const [pinOpen, setPinOpen] = useState<string | null>(null);
+  const [pinDrag, setPinDrag] = useState<{ x: number; y: number } | null>(null);
+  const pinDragStart = useRef<{ x: number; y: number } | null>(null);
+  const pinDropped = useRef(false);
   // Onde a pessoa está (GPS do aparelho), como centro de comando ou equipe em campo. Fica só neste aparelho.
   const [role, setRole] = useState<Role | null>(() => loadRole(window.localStorage));
   const [locating, setLocating] = useState(false);
@@ -236,28 +241,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
       windLayer.current = L.layerGroup().addTo(map);
       meLayer.current = L.layerGroup().addTo(map);
       pinLayer.current = L.layerGroup().addTo(map);
-      // Como no Google Maps: tocar num lugar vazio do mapa deixa cair um pino. Não vale o toque que abre ou fecha o card
-      // de um fogo, o que desenha uma área nem o duplo toque do zoom (por isso a espera curta).
-      let busyAt = 0;
-      let pinTimer = 0;
-      map.on('popupopen popupclose pm:create', () => {
-        busyAt = performance.now();
-      });
-      // Abrir o card de um fogo fecha o pino que ainda não tinha tipo, como no Google Maps.
-      map.on('popupopen', () => {
-        setPinDraft(null);
-        setPinOpen(null);
-      });
-      map.on('click', (e: import('leaflet').LeafletMouseEvent) => {
-        if (map?.pm.globalDrawModeEnabled() || performance.now() - busyAt < 300) return;
-        window.clearTimeout(pinTimer);
-        pinTimer = window.setTimeout(() => {
-          setMePanel(false);
-          setPinOpen(null);
-          setPinDraft({ lat: e.latlng.lat, lon: e.latlng.lng });
-        }, 250);
-      });
-      map.on('dblclick zoomstart', () => window.clearTimeout(pinTimer));
       // State borders above the hexagons (thin line, no fill, no clicks), loaded after the map opens.
       const borders = map.createPane('hm-borders');
       borders.style.zIndex = '450';
@@ -998,10 +981,12 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     const group = pinLayer.current;
     if (!L || !group) return;
     group.clearLayers();
+    // Os dois se arrastam para ajustar o lugar.
     for (const pin of pins)
       L.marker([pin.lat, pin.lon], {
         icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(pin.kind), iconSize: [34, 34], iconAnchor: [17, 17] }),
         title: PIN_LABEL[pin.kind],
+        draggable: true,
         zIndexOffset: 900,
       })
         .on('click', () => {
@@ -1009,16 +994,38 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           setPinDraft(null);
           setPinOpen(pin.id);
         })
+        .on('dragend', (e: import('leaflet').LeafletEvent) => {
+          const { lat, lng } = (e.target as import('leaflet').Marker).getLatLng();
+          movePin(pin.id, lat, lng);
+        })
         .addTo(group);
     if (pinDraft)
       L.marker([pinDraft.lat, pinDraft.lon], {
         icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(null), iconSize: [30, 30], iconAnchor: [15, 28] }),
-        interactive: false,
+        title: 'Pino novo: arraste para ajustar',
+        draggable: true,
         zIndexOffset: 1100,
-      }).addTo(group);
+      })
+        .on('dragend', (e: import('leaflet').LeafletEvent) => {
+          const { lat, lng } = (e.target as import('leaflet').Marker).getLatLng();
+          setPinDraft({ lat, lon: lng });
+        })
+        .addTo(group);
   }, [pins, pinDraft, ready]);
 
   const openPin = pins.find((pin) => pin.id === pinOpen) ?? null;
+  const movePin = (id: string, lat: number, lon: number) => setPins((list) => list.map((pin) => (pin.id === id ? { ...pin, lat, lon } : pin)));
+  // O pino solto no mapa (no ponto da tela) ou, num clique sem arrastar ou fora do mapa, no meio do que se vê.
+  const dropPin = (screen: { x: number; y: number } | null) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const box = map.getContainer().getBoundingClientRect();
+    const inside = screen && screen.x >= box.left && screen.x <= box.right && screen.y >= box.top && screen.y <= box.bottom;
+    const at = inside ? map.containerPointToLatLng([screen.x - box.left, screen.y - box.top]) : map.getCenter();
+    setMePanel(false);
+    setPinOpen(null);
+    setPinDraft({ lat: at.lat, lon: at.lng });
+  };
   const closePinCard = () => {
     setPinDraft(null);
     setPinOpen(null);
@@ -1511,7 +1518,44 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         >
           <Icon name="locate-fixed" size={20} />
         </button>
+        <button
+          type="button"
+          className="hm-pin-tool"
+          aria-label="Marcar um ponto: arraste o pino até o lugar no mapa"
+          title="Arraste o pino até o lugar no mapa"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pinDragStart.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerMove={(event) => {
+            const start = pinDragStart.current;
+            if (start && (pinDrag || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6)) setPinDrag({ x: event.clientX, y: event.clientY });
+          }}
+          onPointerUp={(event) => {
+            pinDragStart.current = null;
+            if (!pinDrag) return;
+            setPinDrag(null);
+            pinDropped.current = true;
+            dropPin({ x: event.clientX, y: event.clientY });
+          }}
+          onPointerCancel={() => {
+            pinDragStart.current = null;
+            setPinDrag(null);
+          }}
+          onClick={() => {
+            // Depois de arrastar, o clique que o navegador manda não conta; um clique (ou Enter) solta no meio do mapa.
+            if (pinDropped.current) pinDropped.current = false;
+            else dropPin(null);
+          }}
+        >
+          <Icon name="map-pin" size={20} />
+        </button>
       </div>
+      {pinDrag && (
+        <div className="hm-pin-ghost" style={{ left: pinDrag.x, top: pinDrag.y }} aria-hidden="true">
+          <Icon name="map-pin" size={24} />
+        </div>
+      )}
 
       {mePanel && (
         <section className="hm-me-panel" aria-label="Onde estou">
@@ -1555,43 +1599,18 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
       )}
 
       {(pinDraft || openPin) && (
-        <section className="hm-me-panel" aria-label={openPin ? PIN_LABEL[openPin.kind] : 'Marcar este ponto'}>
-          <button type="button" className="hm-me-panel__close" onClick={closePinCard} aria-label="Fechar">
-            <Icon name="x" size={16} />
-          </button>
-          <h3>{openPin ? PIN_LABEL[openPin.kind] : 'Marcar este ponto'}</h3>
-          <p className="hm-pin-coords">{openPin ? coordText(openPin.lat, openPin.lon) : coordText(pinDraft!.lat, pinDraft!.lon)}</p>
-          {openPin ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setPins((list) => list.map((pin) => (pin.id === openPin.id ? { ...pin, kind: openPin.kind === 'front' ? 'command' : 'front' } : pin)))}
-              >
-                <Icon name={openPin.kind === 'front' ? 'flag' : 'flame'} size={16} />
-                {openPin.kind === 'front' ? 'Trocar para centro de comando' : 'Trocar para frente de combate'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPins((list) => list.filter((pin) => pin.id !== openPin.id));
-                  setPinOpen(null);
-                }}
-              >
-                <Icon name="x" size={16} /> Remover ponto
-              </button>
-            </>
-          ) : (
-            <>
-              <p>O que é este lugar? O ponto fica só neste aparelho.</p>
-              <button type="button" onClick={() => placePin('front')}>
-                <Icon name="flame" size={16} /> Frente de combate
-              </button>
-              <button type="button" onClick={() => placePin('command')}>
-                <Icon name="flag" size={16} /> Centro de comando
-              </button>
-            </>
-          )}
-        </section>
+        <PinCard
+          at={openPin ?? pinDraft!}
+          kind={openPin?.kind ?? null}
+          onMove={(lat, lon) => (openPin ? movePin(openPin.id, lat, lon) : setPinDraft({ lat, lon }))}
+          onChoose={placePin}
+          onSwitch={() => openPin && setPins((list) => list.map((pin) => (pin.id === openPin.id ? { ...pin, kind: pin.kind === 'team' ? 'command' : 'team' } : pin)))}
+          onRemove={() => {
+            if (openPin) setPins((list) => list.filter((pin) => pin.id !== openPin.id));
+            setPinOpen(null);
+          }}
+          onClose={closePinCard}
+        />
       )}
 
       <p className="hm-zoom-hint" data-on={zoomHint ? 'true' : 'false'} aria-hidden={!zoomHint}>

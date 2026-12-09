@@ -173,23 +173,29 @@ test.describe('Jornadas do usuário', () => {
     await expect(page.getByRole('listbox', { name: /lugares encontrados/i })).toHaveCount(0);
   });
 
-  test('J14: marca um ponto no mapa, diz se é frente de combate ou centro de comando, e o ponto fica para a próxima visita', async ({ page }) => {
+  test('J14: arrasta o pino até o mapa, diz se é equipe de combate ou centro de comando, ajusta a coordenada, e o ponto fica para a próxima visita', async ({ page }) => {
     await simularApi(page);
     await page.goto('/');
     await irAoMapa(page);
-    // Como no Google Maps: tocar num lugar vazio do mapa deixa cair um pino.
+    // Tocar no mapa não deixa pino: o pino sai do botão e é arrastado até o lugar.
     const mapa = page.locator('.hm .leaflet-container');
     const caixa = (await mapa.boundingBox())!;
     await mapa.click({ position: { x: caixa.width * 0.45, y: caixa.height * 0.55 } });
+    await expect(page.getByRole('region', { name: 'Marcar este ponto' })).toHaveCount(0);
+    await page.getByRole('button', { name: /marcar um ponto/i }).dragTo(mapa, { targetPosition: { x: caixa.width * 0.45, y: caixa.height * 0.55 } });
+
     const novo = page.getByRole('region', { name: 'Marcar este ponto' });
-    await expect(novo).toContainText(/-?\d+,\d{5}, -?\d+,\d{5}/);
-    await novo.getByRole('button', { name: 'Frente de combate' }).click();
-    await expect(page.locator('.hm-pin--front')).toBeVisible();
+    await expect(novo.getByLabel('Latitude')).toHaveValue(/^-?\d+,\d{5}$/);
+    await novo.getByRole('button', { name: 'Equipe de combate' }).click();
+    await expect(page.locator('.hm-pin--team')).toBeVisible();
 
     await page.reload();
     await irAoMapa(page);
-    await page.locator('.hm-pin--front').click();
-    const ponto = page.getByRole('region', { name: 'Frente de combate' });
+    await page.locator('.hm-pin--team').click();
+    const ponto = page.getByRole('region', { name: 'Equipe de combate' });
+    // Mais preciso: a latitude digitada, com vírgula, move o ponto.
+    await ponto.getByLabel('Latitude').fill('-10,5');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('firesync.pinos')!)[0].lat)).toBe(-10.5);
     await ponto.getByRole('button', { name: /trocar para centro de comando/i }).click();
     await expect(page.locator('.hm-pin--command')).toBeVisible();
     await page.getByRole('region', { name: 'Centro de comando' }).getByRole('button', { name: /remover ponto/i }).click();
