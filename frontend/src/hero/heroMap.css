@@ -697,7 +697,7 @@
   border-right: 7px solid transparent;
   border-bottom: 11px solid #2563eb;
 }
-/* Pontos marcados à mão: a frente de combate em vermelho com o fogo, o comando como o posto (quadrado escuro). */
+/* Pontos marcados à mão: a equipe de combate em laranja com o capacete, o comando como o posto (quadrado escuro). */
 .hm-pin {
   position: relative;
   width: 100%;
@@ -718,7 +718,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.hm-pin--front {
+.hm-pin--team {
   border: 2px solid #fff;
   border-radius: 50%;
   background: #c2410c;
@@ -737,9 +737,49 @@
 .hm-pin--draft svg {
   fill: #fff;
 }
-.hm-pin-coords {
-  font-variant-numeric: tabular-nums;
+/* O pino que se arrasta até o mapa, junto do zoom, e a cópia dele que segue o dedo ou o mouse. */
+.hm-zoom button.hm-pin-tool {
+  color: #2f4fd6;
+  cursor: grab;
+  touch-action: none;
+}
+.hm-pin-ghost {
+  position: fixed;
+  z-index: 1200;
+  transform: translate(-50%, -100%);
+  color: #2f4fd6;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+.hm-pin-ghost svg {
+  fill: #fff;
+}
+/* A coordenada do pino, para ajustar à mão. */
+.hm-pin-card__coords {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hm-pin-card__coords label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
   font-weight: 600;
+  color: #374151;
+}
+.hm-pin-card__coords input {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #111827;
+}
+.hm-pin-card__coords input[aria-invalid='true'] {
+  border-color: #b42318;
 }
 .hm-from-me {
   color: #1d4ed8 !important;
@@ -901,11 +941,11 @@
   text-shadow: 0 0 3px #000000, 0 0 2px #000000;
 }
 
-/* Camadas para o combate: vento, estradas e inclinação, empilhadas acima do zoom. */
+/* Camadas para o combate: vento, estradas e inclinação, empilhadas acima da coluna do zoom (cinco botões de 32 px, até 178 px do pé). */
 .hm-layers {
   position: absolute;
   right: 12px;
-  bottom: calc(var(--hm-foot, 30px) + 128px);
+  bottom: calc(var(--hm-foot, 30px) + 188px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
