@@ -5,6 +5,11 @@ export interface GeoJsonPolygon {
   coordinates: number[][][];
 }
 
+export interface GeoJsonMultiPolygon {
+  type: 'MultiPolygon';
+  coordinates: number[][][][];
+}
+
 export interface RegionArea {
   type: 'region';
   region_id: number;
@@ -12,7 +17,9 @@ export interface RegionArea {
 
 export interface GeoJsonArea {
   type: 'geojson';
-  geometry: GeoJsonPolygon;
+  geometry: GeoJsonPolygon | GeoJsonMultiPolygon;
+  /** Só no site: o nome do estado ou da região escolhidos na busca, para o painel. Não vai para a API. */
+  name?: string;
 }
 
 export interface PointArea {

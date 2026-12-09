@@ -27,7 +27,33 @@ describe('caixa de busca de local', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ name: 'Floresta Nacional de Altamira' }));
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('places-index.json'))).toHaveLength(1);
+  });
+
+  it('acha também estados, regiões e os biomas da API, antes dos municípios', async () => {
+    const biomes = [{ region_id: 3, name: 'Cerrado', source: 'IBGE', bbox: [-60, -24, -41, -2] }];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () => Promise.resolve(String(url).includes('/regions') ? biomes : INDEX),
+          text: () => Promise.resolve(JSON.stringify(String(url).includes('/regions') ? biomes : INDEX)),
+        }),
+      ),
+    );
+    const onPick = vi.fn();
+    render(<PlaceSearchBox onPick={onPick} />);
+    const box = screen.getByRole('combobox', { name: /buscar local/i });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'cerr' } });
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Bioma · Cerrado']);
+    fireEvent.change(box, { target: { value: 'pa' } });
+    expect((await screen.findAllByRole('option'))[0]).toHaveTextContent('Estado · Pará (PA)');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ kind: 'state', area: { type: 'outline', file: 'states', key: 'PA' } }));
   });
 
   it('diz quando não acha nada e quando o índice não carrega', async () => {

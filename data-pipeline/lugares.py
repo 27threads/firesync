@@ -14,6 +14,9 @@ Baixa as camadas que faltam em data/raw/ (fora do git) e troca a tabela inteira 
 Divisas dos estados no mapa do site (sem banco): python lugares.py --estados ../frontend/public/brazil-states.geojson
 Junta os municípios da mesma malha do IBGE por UF, simplifica em ~1 km e grava um GeoJSON pequeno, versionado no front.
 
+Contorno das 5 regiões para a busca do site (sem banco): python lugares.py --regioes ../frontend/public/brazil-regions.geojson
+Escolher "Sudeste" na busca manda à API o contorno da região, um polígono válido (os estados somados dividem a divisa).
+
 Índice da busca por nome no site (sem banco): python lugares.py --busca ../frontend/public/places-index.json
 Cada município, unidade de conservação e terra indígena com a UF e a caixa em volta, para o mapa ir até o lugar.
 """
@@ -43,6 +46,14 @@ SIMPLIFICA_ESTADOS = 0.01   # ~1 km: a divisa só precisa ser vista no mapa, e o
 CASAS_ESTADOS = 3            # ~110 m de precisão nas coordenadas do GeoJSON
 MIN_ILHA = 0.001             # graus² (≈ 12 km²): ilhas menores somem do desenho da divisa
 SIGLAS = {"APA", "ARIE", "ESEC", "FLONA", "MONA", "PARNA", "RDS", "REBIO", "RESEX", "RPPN", "RVS"}
+REGIOES = {
+    "Norte": "AC AM AP PA RO RR TO",
+    "Nordeste": "AL BA CE MA PB PE PI RN SE",
+    "Centro-Oeste": "DF GO MS MT",
+    "Sudeste": "ES MG RJ SP",
+    "Sul": "PR RS SC",
+}
+REGIAO_DA_UF = {uf: regiao for regiao, ufs in REGIOES.items() for uf in ufs.split()}
 PALAVRAS_CURTAS = {"a", "à", "ao", "as", "da", "das", "de", "do", "dos", "e", "em", "na", "nas", "no", "nos", "o", "os"}
 
 
@@ -121,8 +132,18 @@ def arredondar(coords):
 def estados_geojson(municipios):
     """Municípios (com `uf`) -> FeatureCollection com um polígono por estado e o ponto da sigla (`label`, [lon, lat])
     no centro visual da maior parte do estado, sempre dentro dele."""
+    return _contornos(municipios, "uf", "state")
+
+
+def regioes_geojson(municipios):
+    """Municípios (com `uf`) -> FeatureCollection com o contorno de cada uma das 5 regiões do IBGE (`region`)."""
+    return _contornos(municipios.assign(regiao=municipios["uf"].map(REGIAO_DA_UF)), "regiao", "region")
+
+
+def _contornos(municipios, coluna, chave):
+    """Une os municípios por `coluna`: um polígono por grupo, só com o contorno externo, e o ponto do rótulo."""
     features = []
-    for uf, grupo in sorted(municipios.groupby("uf")):
+    for nome, grupo in sorted(municipios.groupby(coluna)):
         uniao = grupo.union_all()
         # Só o contorno externo: os municípios simplificados não encostam perfeitamente, e a união sai cheia de buracos
         # falsos (1.070 só no Pará), que eram quase todo o peso do arquivo. O mapa desenha só a linha, sem
@@ -133,7 +154,7 @@ def estados_geojson(municipios):
         maior = max(getattr(estado, "geoms", [estado]), key=lambda g: g.area)
         ponto = polylabel(maior, tolerance=SIMPLIFICA_ESTADOS)
         geometria = mapping(estado)
-        features.append({"type": "Feature", "properties": {"state": uf, "label": arredondar([ponto.x, ponto.y])},
+        features.append({"type": "Feature", "properties": {chave: nome, "label": arredondar([ponto.x, ponto.y])},
                          "geometry": {"type": geometria["type"], "coordinates": arredondar(geometria["coordinates"])}})
     return {"type": "FeatureCollection", "features": features}
 
@@ -185,6 +206,7 @@ def gravar(conn, linhas):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--estados", type=Path, help="grava só o GeoJSON das divisas dos estados neste arquivo (sem banco)")
+    ap.add_argument("--regioes", type=Path, help="grava só o GeoJSON do contorno das 5 regiões neste arquivo (sem banco)")
     ap.add_argument("--busca", type=Path, help="grava só o índice da busca por nome neste arquivo (sem banco)")
     a = ap.parse_args()
     inicio = time.monotonic()
@@ -196,10 +218,11 @@ def main():
         log.info("search_index_saved", places=len(indice["places"]), file=str(a.busca), bytes=a.busca.stat().st_size,
                  duration_ms=ms_desde(inicio))
         return
-    if a.estados:
-        fc = estados_geojson(ler_camada(fontes["municipios"]))
-        a.estados.write_text(json.dumps(fc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        log.info("states_saved", states=len(fc["features"]), file=str(a.estados), bytes=a.estados.stat().st_size,
+    if a.estados or a.regioes:
+        arquivo, gerar, evento = (a.estados, estados_geojson, "states_saved") if a.estados else             (a.regioes, regioes_geojson, "regions_saved")
+        fc = gerar(ler_camada(fontes["municipios"]))
+        arquivo.write_text(json.dumps(fc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        log.info(evento, features=len(fc["features"]), file=str(arquivo), bytes=arquivo.stat().st_size,
                  duration_ms=ms_desde(inicio))
         return
     conn = db()

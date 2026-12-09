@@ -36,15 +36,21 @@ async function irAoMapa(page: Page) {
   await expect(page.locator('.hm[data-active="true"]')).toBeAttached({ timeout: 15_000 });
 }
 
-async function escolherRegiao(page: Page, nome = 'Amazônia') {
+// A busca do mapa acha também biomas, estados e regiões (busca unificada, sem o seletor de região).
+async function buscarNoMapa(page: Page, texto: string, opcao: string) {
   await irAoMapa(page);
-  const doMapa = page.locator('.hm-select select');
-  await expect(doMapa.locator('option', { hasText: nome })).toBeAttached();
-  await doMapa.selectOption({ label: nome });
+  const busca = page.locator('.hm').getByRole('combobox', { name: /buscar local/i });
+  await busca.fill(texto);
+  await page.locator('.hm').getByRole('option', { name: opcao }).click();
+}
+
+async function escolherRegiao(page: Page, nome = 'Amazônia') {
+  await buscarNoMapa(page, nome, `Bioma · ${nome}`);
 }
 
 async function digitarPonto(page: Page, lat: string, lon: string, raio: string) {
   await irAoMapa(page);
+  await page.getByRole('button', { name: 'Mais opções' }).click();
   await page.getByRole('button', { name: /coordenadas/i }).click();
   await page.getByLabel(/latitude/i).fill(lat);
   await page.getByLabel(/longitude/i).fill(lon);
@@ -77,14 +83,22 @@ test.describe('Jornadas do usuário', () => {
     await page.goto('/');
     // A busca inicial da primeira região terminou (ela também pede a região 1).
     await expect(page.locator('.selection-bar__fields dd').first()).toHaveText('Amazônia');
-    // O mapa do hero só monta e liga quando a abertura chega nele.
-    await irAoMapa(page);
-    const doMapa = page.locator('.hm-select select');
-    await expect(doMapa.locator('option', { hasText: 'Amazônia' })).toBeAttached();
     const pedido = page.waitForRequest((r) => r.url().includes('/api/v1/calendar'));
-    await doMapa.selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
     expect((await pedido).postDataJSON().area).toEqual({ type: 'region', region_id: 1 });
     await expect(page.getByText('O calendário abaixo agora mostra')).toBeVisible();
+  });
+
+  test('J13: busca um estado pela sigla e a temporada passa a ser a do contorno dele', async ({ page }) => {
+    await simularApi(page);
+    await page.goto('/');
+    await expect(page.locator('.selection-bar__fields dd').first()).toHaveText('Amazônia');
+    const pedido = page.waitForRequest((r) => r.url().includes('/api/v1/calendar') && r.postDataJSON()?.area?.type === 'geojson');
+    await buscarNoMapa(page, 'pa', 'Estado · Pará (PA)');
+    const area = (await pedido).postDataJSON().area;
+    expect(['Polygon', 'MultiPolygon']).toContain(area.geometry.type);
+    expect(area.name).toBeUndefined();
+    await expect(page.locator('.selection-bar__fields dd').first()).toHaveText('Pará');
   });
 
   test('J4: área fora da cobertura mostra aviso, nunca um calendário de zeros', async ({ page }) => {

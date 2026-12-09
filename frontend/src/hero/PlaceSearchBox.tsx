@@ -1,7 +1,11 @@
-// Caixa de busca de local no mapa: digita o nome, escolhe na lista e o mapa vai até lá. O índice (~5 mil municípios e
-// as áreas protegidas) só é baixado quando a pessoa toca na caixa.
+// Caixa de busca unificada no mapa: digita o nome, escolhe na lista e o mapa vai até lá. Regiões e estados já vêm no
+// site; o índice (~5 mil municípios e as áreas protegidas) e os biomas da API só são baixados quando a pessoa toca na
+// caixa.
 import { useId, useMemo, useState } from 'react';
+import { fetchRegions } from '../api/client';
+import type { RegionOption } from '../api/types';
 import { Icon } from '../ui/Icon';
+import { areaPlaces } from './areaPlaces';
 import { parseIndex, placeLabel, searchPlaces, type PlaceEntry } from './placeSearch';
 
 export const PLACES_URL = `${import.meta.env.BASE_URL}places-index.json`;
@@ -17,10 +21,16 @@ export default function PlaceSearchBox({ onPick }: Props) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [biomes, setBiomes] = useState<RegionOption[]>([]);
+  const areas = useMemo(() => areaPlaces(biomes), [biomes]);
 
   const load = () => {
     if (index || status === 'loading') return;
     setStatus('loading');
+    // Sem a API, a busca segue sem os biomas.
+    fetchRegions()
+      .then((list) => Array.isArray(list) && setBiomes(list))
+      .catch(() => undefined);
     fetch(PLACES_URL)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(
@@ -32,7 +42,7 @@ export default function PlaceSearchBox({ onPick }: Props) {
       );
   };
 
-  const results = useMemo(() => (index ? searchPlaces(index, query) : []), [index, query]);
+  const results = useMemo(() => searchPlaces(index ? [...areas, ...index] : areas, query), [areas, index, query]);
   const typed = query.trim().length >= 2;
   const showList = open && typed;
 
@@ -67,12 +77,12 @@ export default function PlaceSearchBox({ onPick }: Props) {
       <input
         type="search"
         role="combobox"
-        aria-label="Buscar local: município, unidade de conservação ou terra indígena"
+        aria-label="Buscar local: estado, região, bioma, município, unidade de conservação ou terra indígena"
         aria-autocomplete="list"
         aria-expanded={showList}
         aria-controls={listId}
         aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
-        placeholder="Buscar município, UC ou terra indígena"
+        placeholder="Buscar estado, bioma, município, UC ou TI"
         autoComplete="off"
         spellCheck={false}
         value={query}

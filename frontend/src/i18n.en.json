@@ -163,14 +163,11 @@
   ">Polígono": "Polygon",
   ">Próximos 14 dias": "Next 14 days",
   ">Quão confiável é isso?": "How reliable is this?",
-  ">Região": "Region",
-  ">Região: Brasil inteiro": "Region: All Brazil",
   ">Retângulo": "Rectangle",
   ">Risco de fogo nos próximos 14 dias": "Fire risk, next 14 days",
   ">Tentar de novo": "Retry",
   ">Vento indisponível agora": "Wind unavailable right now",
   ">· Ver": "· See it",
-  ">Área": "Area",
   ">Áreas": "Cells",
   "` (${Math.round(windRange[0])} a ${Math.round(windRange[1])} km/h na vista)`": "` (${Math.round(windRange[0])} to ${Math.round(windRange[1])} km/h in view)`",
   "`${km} km em volta de ${lat}, ${lon}`": "`${km} km around ${lat}, ${lon}`",
@@ -228,19 +225,25 @@
   ">Parar de mostrar": "Stop showing",
   ">Mostra no mapa onde você está e a distância até cada fogo. A posição fica só neste aparelho.": "Shows where you are on the map and the distance to each fire. Your position stays on this device only.",
   ">Estou no centro de comando": "I am at the command post",
-  ">Estou em campo, com a equipe": "I am in the field, with the crew"
+  ">Estou em campo, com a equipe": "I am in the field, with the crew",
+  ">Mais opções": "More options",
+  "\"Mais opções de área\"": "\"More area options\"",
+  "`Região ${place.name}`": "`${place.name} region`"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
   "'A busca não carregou. Toque na caixa para tentar de novo.'": "'The search did not load. Tap the box to try again.'",
   "'Nenhum lugar com esse nome.'": "'No place with that name.'",
-  "\"Buscar local: município, unidade de conservação ou terra indígena\"": "\"Search for a place: municipality, protected area or indigenous land\"",
-  "\"Buscar município, UC ou terra indígena\"": "\"Search municipality, protected area or indigenous land\"",
-  "\"Lugares encontrados\"": "\"Places found\""
+  "\"Lugares encontrados\"": "\"Places found\"",
+  "\"Buscar local: estado, região, bioma, município, unidade de conservação ou terra indígena\"": "\"Search for a place: state, region, biome, municipality, protected area or indigenous land\"",
+  "\"Buscar estado, bioma, município, UC ou TI\"": "\"Search state, biome, municipality, protected area\""
  },
  "src/hero/placeSearch.ts": {
   "'Unidade de conservação'": "'Protected area'",
-  "'Terra indígena'": "'Indigenous land'"
+  "'Terra indígena'": "'Indigenous land'",
+  "'Região'": "'Region'",
+  "'Estado'": "'State'",
+  "'Bioma'": "'Biome'"
  },
  "src/hero/OrbitalScene.tsx": {
   "\"Superfície da Terra\"": "\"Earth surface\"",

@@ -46,12 +46,13 @@ export function bboxToPolygon(west: number, south: number, east: number, north: 
 export function buildCalendarRequest(area: AreaInput, period: PeriodInput = {}): CalendarRequest {
   let normalizedArea: AreaInput;
   if (area.type === 'geojson') {
+    const { geometry } = area;
     normalizedArea = {
       type: 'geojson',
-      geometry: {
-        type: 'Polygon',
-        coordinates: area.geometry.coordinates.map(closePolygonRing),
-      },
+      geometry:
+        geometry.type === 'MultiPolygon'
+          ? { type: 'MultiPolygon', coordinates: geometry.coordinates.map((polygon) => polygon.map(closePolygonRing)) }
+          : { type: 'Polygon', coordinates: geometry.coordinates.map(closePolygonRing) },
     };
   } else if (area.type === 'point') {
     normalizedArea = {
