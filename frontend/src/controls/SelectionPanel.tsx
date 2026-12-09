@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { AreaInput, RegionOption } from '../api/types';
+import { Icon } from '../ui/Icon';
 import type { ApiStatus, Period, Selection } from '../state/useExplorer';
 import { DEFAULT_RADIUS_KM, DEFAULT_START_MONTH, validatePeriod, validatePointInput, type PointValidationErrors } from './areaPeriodModel';
 
@@ -73,7 +74,7 @@ export function SelectionPanel({
         onClick={() => setOpen((v) => !v)}
       >
         <span>Área e período</span>
-        <span aria-hidden="true">{open ? '−' : '+'}</span>
+        <Icon name="chevron-down" size={20} className={open ? 'controls__caret controls__caret--open' : 'controls__caret'} />
       </button>
       <div className="controls__body" id={`${uid}-body`}>
         <div className="controls__group">

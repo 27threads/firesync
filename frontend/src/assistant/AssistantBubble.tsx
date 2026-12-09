@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { ApiClientError, askAssistant, fetchAuditPackage } from '../api/client';
 import type { AssistantAction, AssistantMessage, AssistantResponse, AssistantSource } from '../api/types';
 import { downloadBlob } from '../export/ExportBar';
+import { Icon } from '../ui/Icon';
 
 export const SUGGESTED_QUESTIONS = [
   'Qual foi o pior mês no Pantanal em 2020?',
@@ -199,7 +200,7 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
           <small>Dados de fogo da NASA, em palavras simples</small>
         </span>
         <button type="button" className="assistant-panel__close" aria-label="Fechar o assistente" onClick={() => setOpen(false)}>
-          ×
+          <Icon name="x" size={20} />
         </button>
       </header>
       <div className="assistant-panel__log" aria-live="polite">
@@ -289,9 +290,7 @@ export function AssistantBubble({ onShowCalendar, hideBubble = false }: Props) {
           }}
         />
         <button type="submit" className="assistant-panel__send" aria-label="Enviar" disabled={busy || !draft.trim()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h13M13 6l6 6-6 6" />
-          </svg>
+          <Icon name="arrow-right" size={20} />
         </button>
       </form>
       <p className="assistant-msg__note">Números do NASA FIRMS (MODIS + VIIRS), harmonizados na escala do VIIRS.</p>
