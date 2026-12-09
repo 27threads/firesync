@@ -941,11 +941,11 @@
   text-shadow: 0 0 3px #000000, 0 0 2px #000000;
 }
 
-/* Camadas para o combate: vento, estradas e inclinação, empilhadas acima do zoom. */
+/* Camadas para o combate: vento, estradas e inclinação, empilhadas acima da coluna do zoom (cinco botões de 32 px, até 178 px do pé). */
 .hm-layers {
   position: absolute;
   right: 12px;
-  bottom: calc(var(--hm-foot, 30px) + 128px);
+  bottom: calc(var(--hm-foot, 30px) + 188px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
