@@ -26,9 +26,9 @@ async function simularApi(page: Page, calendar: object = exemplo, recent: object
     r.fulfill({ json: recent }));
 }
 
-// A área se escolhe no mapa do topo (o seletor duplicado abaixo dele saiu na fase 1). O mapa só monta quando a abertura chega nele.
+// A área se escolhe no mapa, a primeira tela da página (fase 1): basta esperar o mapa montar.
 async function irAoMapa(page: Page) {
-  await page.locator('.opening').evaluate((el) => window.scrollTo(0, (el as HTMLElement).offsetTop + (el as HTMLElement).offsetHeight - window.innerHeight));
+  await expect(page.locator('.hm[data-active="true"]')).toBeAttached({ timeout: 15_000 });
 }
 
 async function escolherRegiao(page: Page, nome = 'Amazônia') {

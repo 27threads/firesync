@@ -3,7 +3,6 @@
   position: absolute;
   inset: 0;
   z-index: 5;
-  opacity: var(--map-blend, 0);
   pointer-events: none;
   color: #1c1f24;
   font-size: 12px;
