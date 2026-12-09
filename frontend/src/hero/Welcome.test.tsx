@@ -46,4 +46,43 @@ describe('Welcome: o mundo, a proposta de valor e a pergunta da localização', 
     act(() => vi.advanceTimersByTime(2000));
     expect(dialog).toHaveAttribute('data-rising', 'false');
   });
+
+  it('quem prefere o zoom entra no mapa sem escolher: rolar para aproximar desce o globo até o Brasil', () => {
+    const onDone = vi.fn();
+    render(<Welcome onDone={onDone} />);
+    const dialog = screen.getByRole('dialog', { name: /quer ver o fogo perto de você/i });
+    // Rolar para cima afasta, como no mapa: não entra.
+    fireEvent.wheel(dialog, { deltaY: -300 });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.wheel(dialog, { deltaY: 300 });
+    expect(dialog).toHaveAttribute('data-leaving', 'true');
+    act(() => vi.advanceTimersByTime(2000));
+    expect(onDone).toHaveBeenCalledWith({ kind: 'brazil' });
+  });
+
+  it('a pinça do trackpad (Ctrl + roda) e a dos dedos na tela também entram', () => {
+    const onPinch = vi.fn();
+    const { unmount } = render(<Welcome onDone={onPinch} />);
+    fireEvent.wheel(screen.getByRole('dialog'), { deltaY: -40, ctrlKey: true });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(onPinch).toHaveBeenCalledWith({ kind: 'brazil' });
+    unmount();
+
+    const onTouch = vi.fn();
+    render(<Welcome onDone={onTouch} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.touchStart(dialog, { touches: [{ clientX: 100, clientY: 300 }, { clientX: 200, clientY: 300 }] });
+    fireEvent.touchMove(dialog, { touches: [{ clientX: 60, clientY: 300 }, { clientX: 240, clientY: 300 }] });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(onTouch).toHaveBeenCalledWith({ kind: 'brazil' });
+  });
+
+  it('voltando do mapa, o resto do giro que afastou não desce de novo', () => {
+    const onDone = vi.fn();
+    render(<Welcome rising onDone={onDone} />);
+    fireEvent.wheel(screen.getByRole('dialog'), { deltaY: 300 });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(onDone).not.toHaveBeenCalled();
+  });
 });
