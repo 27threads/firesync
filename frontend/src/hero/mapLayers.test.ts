@@ -186,15 +186,15 @@ describe('potência do fogo (FRP) no pixel', () => {
   });
 });
 
-describe('card de uma frente de fogo', () => {
+describe('card de uma ocorrência de fogo (pixels vizinhos)', () => {
   const point = { satellite: 'N21', acquired_utc: '2026-12-05T05:20:00Z', confidence: 'nominal', intensity: 'high', daynight: 'N', frp: 40 } as const;
   const front = { pixels: 12, frpSum: 240.4, saturated: false, lengthKm: 3.24, earliestUtc: '2026-12-04T16:30:00Z', satellites: ['N20', 'N21'] };
 
   it('mostra a potência somada, a extensão, a última passagem e a primeira detecção', () => {
     const card = buildFireCard({ point, lat: -9, lon: -45, front, now: Date.parse('2026-12-05T07:20:00Z') });
-    expect(card.title).toBe('Frente de fogo detectada por satélite');
+    expect(card.title).toBe('Ocorrência de fogo vista pelo satélite');
     expect(card.sections[0]!.lines[0]).toMatch(/^Última passagem há 2 h/);
-    expect(card.sections[0]!.lines[1]).toMatch(/^Primeira detecção nesta frente: há 14 h/);
+    expect(card.sections[0]!.lines[1]).toMatch(/^Primeira detecção nesta ocorrência: há 14 h/);
     expect(card.sections[0]!.note).toContain('NOAA-20 e NOAA-21');
     expect(card.sections[2]!.lines.slice(0, 2)).toEqual(['Potência total: 240 MW em 12 pixels', 'Extensão: cerca de 3,2 km de ponta a ponta']);
   });

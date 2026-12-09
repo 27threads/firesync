@@ -22,7 +22,6 @@ import {
   filterCount,
   groupByTier,
   hexVisible,
-  iconSize,
   priorityVisible,
   staleness,
   tierStartsOpen,
@@ -128,16 +127,13 @@ describe('filtros do mapa', () => {
   test('o contador soma só os filtros que estreitam a vista', () => {
     // Legenda e filtros são um card só: a força escolhida na barra de cor também conta.
     expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'] })).toBe(1);
-    // Cada item escondido conta um: só "Muito acima do usual" marcado esconde dois.
-    expect(filterCount('fire', { ...DEFAULT_FILTERS, levels: ['critical'] })).toBe(2);
-    expect(filterCount('fire', { ...DEFAULT_FILTERS, intensities: ['high'], levels: ['critical', 'attention'] })).toBe(2);
     expect(filterCount('risk', { ...DEFAULT_FILTERS, tiers: ['very_high', 'high'], quietOnly: true })).toBe(3);
   });
-  test('Fire now filtra pela força do fogo e pelo nível', () => {
+  test('Fire now filtra só pela força do fogo: o "acima do usual" não esconde nem destaca nada no mapa', () => {
     const onlyHigh = { ...DEFAULT_FILTERS, intensities: ['high' as const] };
     expect(hexVisible(hex({ n_high: 0 }), 'fire', onlyHigh)).toBe(false);
     expect(hexVisible(hex({ n_high: 4 }), 'fire', onlyHigh)).toBe(true);
-    expect(hexVisible(hex({ alert_level: 'critical' }), 'fire', { ...DEFAULT_FILTERS, levels: ['attention'] })).toBe(false);
+    expect(hexVisible(hex({ alert_level: 'normal' }), 'fire', DEFAULT_FILTERS)).toBe(true);
   });
   test('Risk filtra pela faixa e por "No hot spots now"', () => {
     const tiers = { ...DEFAULT_FILTERS, tiers: ['very_high' as const] };
@@ -149,7 +145,7 @@ describe('filtros do mapa', () => {
   });
   test('a lista de prioridades segue as mesmas regras', () => {
     expect(priorityVisible(cell({ risk_tier: 'lower' }), 'risk', { ...DEFAULT_FILTERS, tiers: ['high'] })).toBe(false);
-    expect(priorityVisible(cell({ alert_level: 'critical' }), 'fire', { ...DEFAULT_FILTERS, levels: ['critical'] })).toBe(true);
+    expect(priorityVisible(cell({ alert_level: 'normal' }), 'fire', DEFAULT_FILTERS)).toBe(true);
   });
 });
 
@@ -165,11 +161,7 @@ describe('Where to look first agrupado por risco', () => {
   });
 });
 
-describe('ícone, horário e frescor', () => {
-  test('o ícone tem tamanho mínimo e máximo', () => {
-    expect(iconSize(8)).toBe(14);
-    expect(iconSize(100)).toBe(24);
-  });
+describe('horário e frescor', () => {
   test('o horário do risco sai em Brasília', () => {
     expect(brasiliaLabel('2026-11-15T14:54:13Z')).toBe('15 de nov., 11:54');
   });

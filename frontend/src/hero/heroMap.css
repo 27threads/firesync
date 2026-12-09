@@ -215,25 +215,6 @@
   vertical-align: -3px;
 }
 
-/* Ícones de alerta (alertMarkSvg): círculo vermelho (muito acima do usual) e triângulo âmbar (acima do usual), no mapa e na legenda. */
-.hm-map-icon svg,
-.hm-icon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.hm-map-icon svg {
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
-}
-.hm-icon {
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  vertical-align: middle;
-}
-
 .hm-right {
   position: absolute;
   top: 12px;
@@ -392,6 +373,15 @@
 .hm-tag {
   color: #9a6200;
   font-size: 11px;
+}
+/* O GOES vê fogo no lugar na última hora: a ocorrência ainda queima. */
+.hm-tag--live {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fde8e4;
+  color: #a3261b;
+  font-weight: 600;
 }
 .hm-more {
   width: 100%;

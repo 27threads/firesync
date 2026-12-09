@@ -51,13 +51,3 @@ export function iconSvg(name: IconName, size: IconSize = 20, className = 'icon')
     `stroke-width="${strokeFor(size)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`
   );
 }
-
-/** Símbolos de alerta do mapa: círculo vermelho (muito acima do usual) e triângulo âmbar (acima do usual), com o "!" em traço. */
-export function alertMarkSvg(level: 'critical' | 'attention'): string {
-  return level === 'critical'
-    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#d62728" stroke="#fff" stroke-width="2"/>' +
-        '<path d="M12 7v6M12 16.6v.01" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>'
-    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.27 3.2a2 2 0 0 1 3.46 0l8.6 15a2 2 0 0 1-1.73 3H3.4a2 2 0 0 1-1.73-3z" ' +
-        'fill="#f2b134" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>' +
-        '<path d="M12 9.5v4.5M12 17.4v.01" stroke="#3a2a00" stroke-width="2.4" stroke-linecap="round"/></svg>';
-}

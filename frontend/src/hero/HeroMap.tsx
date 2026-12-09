@@ -11,8 +11,6 @@ import {
   DEFAULT_FILTERS,
   HEX_FILL_OPACITY,
   hexQueryZoom,
-  LEVELS,
-  MIN_ICON_HEX_RADIUS,
   TIERS,
   TIER_COLOR,
   TIER_LABEL,
@@ -35,8 +33,6 @@ import {
   groupByTier,
   hexSummary,
   hexVisible,
-  iconSize,
-  levelName,
   priorityVisible,
   staleness,
   tierStartsOpen,
@@ -51,7 +47,7 @@ import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type Po
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
 import { Icon } from '../ui/Icon';
-import { alertMarkSvg } from '../ui/icons';
+import { triageFromFronts, triageFromHexagons, triageSummary, type FrontInput, type TriageItem } from './triage';
 import './heroMap.css';
 
 interface Props {
@@ -157,7 +153,7 @@ export default function HeroMap({ active, onNext }: Props) {
   // Name of the area just sent to the calendar below, for the "See its calendar" hint.
   const [announced, setAnnounced] = useState('');
   // Cell whose link was just copied, or whose link has to be shown because the clipboard is not available.
-  const [shared, setShared] = useState<{ h3: string; url: string; copied: boolean } | null>(null);
+  const [shared, setShared] = useState<{ id: string; url: string; copied: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
 
@@ -400,6 +396,38 @@ export default function HeroMap({ active, onNext }: Props) {
     () => (alerts?.priority ?? []).filter((cell) => priorityVisible(cell, mode, filters)),
     [alerts, mode, filters],
   );
+  // Fila de triagem: de longe, as células com fogo; de perto, cada grupo de pixels vizinhos.
+  const triage = useMemo<TriageItem[]>(() => {
+    if (!data || mode !== 'fire') return [];
+    if (data.mode === 'hexagons') return triageFromHexagons(data.features, data.alerts?.priority ?? [], filters.intensities);
+    const shownPoints = data.features.filter((f) => filters.intensities.includes(f.properties.intensity));
+    const fronts = groupFronts(
+      shownPoints.map((f) => ({
+        lat: f.geometry.coordinates[1],
+        lon: f.geometry.coordinates[0],
+        frp: typeof f.properties.frp === 'number' ? f.properties.frp : 0,
+        saturated: isSaturated(f.properties),
+        time: Date.parse(f.properties.acquired_utc),
+        satellite: f.properties.satellite,
+      })),
+    );
+    const inputs: FrontInput[] = fronts.map((front) => {
+      const lead = shownPoints[front.lead]!;
+      const members = front.members.map((i) => shownPoints[i]!.properties);
+      return {
+        id: `o-${lead.geometry.coordinates[0].toFixed(4)}-${lead.geometry.coordinates[1].toFixed(4)}`,
+        lat: lead.geometry.coordinates[1],
+        lon: lead.geometry.coordinates[0],
+        mw: members.reduce((sum, p) => sum + effectiveMw(p), 0),
+        pixels: members.length,
+        strong: members.filter((p) => p.intensity === 'high').length,
+        lengthKm: front.lengthKm,
+        goesActive: frontGoes(members.map((p) => p.goes))?.status === 'active',
+      };
+    });
+    return triageFromFronts(inputs);
+  }, [data, mode, filters.intensities]);
+  const triageCount = triageSummary(triage);
   useEffect(() => {
     setShown(PAGE);
     setGroupShown({});
@@ -431,15 +459,8 @@ export default function HeroMap({ active, onNext }: Props) {
     const openAt = (latlng: import('leaflet').LatLngExpression, html: string, maxWidth: number) =>
       L.popup(popup(maxWidth)).setLatLng(latlng).setContent(html).openOn(map);
     if (data.mode === 'points') {
-      // As células de fundo, só o contorno: mostram onde a área está acima do usual sem esconder os pixels.
-      for (const f of cells?.features ?? []) {
-        const level = f.properties.alert_level;
-        if (level !== 'critical' && level !== 'attention') continue;
-        const ring = (f.geometry.coordinates[0] ?? []).map(([lng, lat]) => [lat!, lng!] as [number, number]);
-        L.polygon(ring, { color: level === 'critical' ? '#c62828' : '#ef6c1a', weight: 2, dashArray: '6 4', fill: false, interactive: false }).addTo(layer);
-      }
-      // Frentes de fogo: pixels vizinhos viram um incêndio. Cada frente é uma área estimada arredondada que segue os
-      // pixels (não um contorno convexo).
+      // Ocorrências: pixels vizinhos viram um fogo só. Cada uma é uma área estimada arredondada que segue os pixels (não
+      // um contorno convexo). O "acima do usual" não aparece no mapa (decisão de 09/12/2026): fica no card, como contexto.
       const shown = data.features.filter((f) => filters.intensities.includes(f.properties.intensity));
       const withPower = shown.every((f) => typeof f.properties.frp === 'number');
       const pixels: FirePixel[] = shown.map((f) => ({
@@ -562,23 +583,6 @@ export default function HeroMap({ active, onNext }: Props) {
       })
         .on('click', (e: import('leaflet').LeafletMouseEvent) => openAt(e.latlng, popupHtml(hexSummary(p, centreLat, centreLng, data.hours, shares, filters.intensities)), 300))
         .addTo(layer);
-      // Ícone de alerta: só quando o hexágono já comporta o símbolo.
-      const level = p.alert_level;
-      if (mode === 'fire' && (level === 'critical' || level === 'attention')) {
-        const lat = ring.reduce((sum, c) => sum + (c[1] ?? 0), 0) / ring.length;
-        const lng = ring.reduce((sum, c) => sum + (c[0] ?? 0), 0) / ring.length;
-        const centre = map.latLngToContainerPoint([lat, lng]);
-        const vertex = map.latLngToContainerPoint(latlngs[0]!);
-        const radius = Math.hypot(centre.x - vertex.x, centre.y - vertex.y);
-        if (radius >= MIN_ICON_HEX_RADIUS) {
-          const size = iconSize(radius);
-          L.marker([lat, lng], {
-            icon: L.divIcon({ className: `hm-map-icon hm-map-icon--${level}`, html: alertMarkSvg(level), iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
-            interactive: false,
-            keyboard: false,
-          }).addTo(layer);
-        }
-      }
     }
   }, [data, cells, mode, filters, zoomTick, ready, h3, priorities]);
 
@@ -785,14 +789,21 @@ export default function HeroMap({ active, onNext }: Props) {
     map.setView([cell.center[1], cell.center[0]], Math.max(map.getZoom(), 8), { animate: false });
   }, []);
 
-  const share = (cell: PriorityCell) => {
-    const url = areaLink(window.location.href, cell.center, mode);
+  const share = (id: string, center: [number, number]) => {
+    const url = areaLink(window.location.href, center, mode);
     const copy = navigator.clipboard?.writeText(url) ?? Promise.reject(new Error('no clipboard'));
     copy.then(
-      () => setShared({ h3: cell.h3, url, copied: true }),
-      () => setShared({ h3: cell.h3, url, copied: false }),
+      () => setShared({ id, url, copied: true }),
+      () => setShared({ id, url, copied: false }),
     );
   };
+
+  // De perto, a ocorrência tem os pixels: o mapa chega mais perto que de longe, onde a ocorrência é uma célula.
+  const focusItem = useCallback((item: TriageItem) => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setView([item.center[1], item.center[0]], Math.max(map.getZoom(), item.lengthKm === undefined ? 8 : 11), { animate: false });
+  }, []);
 
   const zoomBy = (direction: 1 | -1) => {
     const map = mapRef.current;
@@ -860,52 +871,70 @@ export default function HeroMap({ active, onNext }: Props) {
   const risk = alerts?.risk;
   const fresh = data ? staleness(data.updated_at, clock) : null;
 
+  const shareButtons = (id: string, center: [number, number], name: string) => (
+    <>
+      <button type="button" className="hm-share" onClick={() => share(id, center)} aria-label={`Copiar um link para ${name}`}>
+        {shared?.id === id && shared.copied ? 'Link copiado' : 'Copiar link'}
+      </button>
+      {shared?.id === id && !shared.copied && (
+        <input className="hm-sharelink" readOnly value={shared.url} aria-label={`Link para ${name}`} onFocus={(e) => e.currentTarget.select()} />
+      )}
+    </>
+  );
+
   const card = (cell: PriorityCell) => {
     const name = placeName(cell.place, cell.center[1], cell.center[0]);
     return (
-    <div key={cell.h3} className="hm-cardwrap">
-    <button type="button" className="hm-card" onClick={() => focusCell(cell)}>
-      <strong>{name}</strong>
-      {protectedAreas(cell.place).map((area) => (
-        <span key={area} className="hm-line hm-protected">
-          {area}
-        </span>
-      ))}
-      {mode === 'risk' ? (
-        <span className="hm-line">
-          Próximos 14 dias{' '}
-          {cell.risk_tier ? (
-            <b className="hm-chip" style={{ background: TIER_COLOR[cell.risk_tier], color: cell.risk_tier === 'medium' || cell.risk_tier === 'lower' ? '#222' : '#fff' }}>
-              {TIER_LABEL[cell.risk_tier]}
-            </b>
-          ) : (
-            'indisponível'
-          )}
-        </span>
-      ) : (
-        <span className="hm-line">
-          Comparado ao usual <b className={`hm-chip hm-chip--${cell.alert_level ?? 'normal'}`}>{levelName(cell.alert_level ?? 'normal')}</b>
-        </span>
-      )}
-      <span className="hm-line">
-        Agora{' '}
-        {cell.detections_7d == null
-          ? 'indisponível'
-          : cell.detections_7d > 0
-            ? `${fmt(cell.detections_7d)} focos em 7 dias${cell.typical_median != null ? ` (o usual é ${fmt(cell.typical_median)})` : ''}`
-            : 'Nenhum foco nas últimas 24 h'}
-      </span>
-      {cell.detections_7d != null && cell.typical_median != null && cell.detections_7d > cell.typical_median && (
-        <span className="hm-tag">Acima do usual para a época</span>
-      )}
-    </button>
-    <button type="button" className="hm-share" onClick={() => share(cell)} aria-label={`Copiar um link para ${name}`}>
-      {shared?.h3 === cell.h3 && shared.copied ? 'Link copiado' : 'Copiar link'}
-    </button>
-    {shared?.h3 === cell.h3 && !shared.copied && (
-      <input className="hm-sharelink" readOnly value={shared.url} aria-label={`Link para ${name}`} onFocus={(e) => e.currentTarget.select()} />
-    )}
-    </div>
+      <div key={cell.h3} className="hm-cardwrap">
+        <button type="button" className="hm-card" onClick={() => focusCell(cell)}>
+          <strong>{name}</strong>
+          {protectedAreas(cell.place).map((area) => (
+            <span key={area} className="hm-line hm-protected">
+              {area}
+            </span>
+          ))}
+          <span className="hm-line">
+            Próximos 14 dias{' '}
+            {cell.risk_tier ? (
+              <b className="hm-chip" style={{ background: TIER_COLOR[cell.risk_tier], color: cell.risk_tier === 'medium' || cell.risk_tier === 'lower' ? '#222' : '#fff' }}>
+                {TIER_LABEL[cell.risk_tier]}
+              </b>
+            ) : (
+              'indisponível'
+            )}
+          </span>
+          <span className="hm-line">
+            Agora{' '}
+            {cell.detections_7d == null ? 'indisponível' : cell.detections_7d > 0 ? `${fmt(cell.detections_7d)} focos em 7 dias` : 'Nenhum foco nos últimos 7 dias'}
+          </span>
+        </button>
+        {shareButtons(cell.h3, cell.center, name)}
+      </div>
+    );
+  };
+
+  // Item da fila de triagem: o que o comandante pesa para mandar equipe (força, tamanho, o que está perto, se queima agora).
+  const triageCard = (item: TriageItem) => {
+    const name = placeName(item.place, item.center[1], item.center[0]);
+    return (
+      <div key={item.id} className="hm-cardwrap">
+        <button type="button" className="hm-card" onClick={() => focusItem(item)}>
+          <strong>{name}</strong>
+          {protectedAreas(item.place).map((area) => (
+            <span key={area} className="hm-line hm-protected">
+              {area}
+            </span>
+          ))}
+          <span className="hm-line">
+            <b>{`${fmt(Math.round(item.mw))} MW`}</b>
+            {` · ${fmt(item.pixels)} ${item.pixels === 1 ? 'pixel' : 'pixels'}`}
+            {item.strong > 0 && ` · ${fmt(item.strong)} ${item.strong === 1 ? 'forte' : 'fortes'}`}
+          </span>
+          {item.lengthKm !== undefined && item.lengthKm >= 0.1 && <span className="hm-line">{`Extensão de ${item.lengthKm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`}</span>}
+          {item.goesActive && <span className="hm-tag hm-tag--live">GOES vê fogo agora</span>}
+        </button>
+        {shareButtons(item.id, item.center, name)}
+      </div>
     );
   };
 
@@ -1030,17 +1059,6 @@ export default function HeroMap({ active, onNext }: Props) {
               )}
             </div>
 
-            <div className="hm-key__sec" role="group" aria-label="Comparado ao usual">
-              <h3>Comparado ao usual</h3>
-              {LEVELS.map((v) => (
-                <button key={v} type="button" className="hm-check" aria-pressed={filters.levels.includes(v)} onClick={() => setFilters({ ...filters, levels: toggle(filters.levels, v) })}>
-                  {v === 'normal' ? <i className="hm-ring" /> : <i className="hm-icon" dangerouslySetInnerHTML={{ __html: alertMarkSvg(v) }} />}
-                  <span>{v === 'normal' ? 'Dentro do usual (sem ícone)' : levelName(v)}</span>
-                </button>
-              ))}
-              <small>Os ícones aparecem ao aproximar. Toque num item para esconder ou mostrar.</small>
-            </div>
-
             {(layers.wind || layers.slope) && (
               <div className="hm-key__sec">
                 <h3>Camadas ligadas</h3>
@@ -1069,9 +1087,9 @@ export default function HeroMap({ active, onNext }: Props) {
               <summary>Como ler o mapa</summary>
               <small>
                 {pixels
-                  ? 'Cada área é uma frente de fogo estimada: pixels vizinhos juntos. A cor da área é a potência somada da frente; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
+                  ? 'Cada área é uma ocorrência estimada: pixels vizinhos juntos. A cor da área é a potência somada da ocorrência; a de cada pixel, a dele. Pixel saturado conta como pelo menos 25 MW.'
                   : power
-                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as frentes.'
+                    ? 'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as ocorrências.'
                     : 'Quanto mais amarelo, mais focos na área.'}
               </small>
               <small>
@@ -1108,7 +1126,6 @@ export default function HeroMap({ active, onNext }: Props) {
               <p className="hm-sym">
                 <i className="hm-swatch hm-swatch--dashed" /> Contorno tracejado: risco alto sem fogo agora
               </p>
-              <small>"Acima do usual" = acima do normal para esta época do ano.</small>
             </div>
           </div>
         )}
@@ -1140,22 +1157,28 @@ export default function HeroMap({ active, onNext }: Props) {
           {mode === 'fire' && fresh && fresh !== 'current' && <span className="hm-alert">{fresh === 'outdated' ? 'Dados desatualizados' : 'Os dados podem estar atrasados'}</span>}
         </section>
         <button type="button" className="hm-indicators" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)}>
-          <Icon name="list-ordered" size={16} /> Indicadores <span className="hm-count">{loading && !data ? '…' : priorities.length}</span>
+          <Icon name="list-ordered" size={16} /> {mode === 'risk' ? 'Áreas de risco' : 'Fila de triagem'}{' '}
+          <span className="hm-count">{loading && !data ? '…' : mode === 'risk' ? priorities.length : triage.length}</span>
         </button>
         {panelOpen && (
-          <aside className="hm-panel" aria-label="Onde olhar primeiro">
-            <button type="button" className="hm-panel__close" onClick={() => setPanelOpen(false)} aria-label="Fechar indicadores">
+          <aside className="hm-panel" aria-label={mode === 'risk' ? 'Áreas de risco' : 'Fila de triagem'}>
+            <button type="button" className="hm-panel__close" onClick={() => setPanelOpen(false)} aria-label="Fechar a lista">
               <Icon name="x" size={20} />
             </button>
-            <h2>Onde olhar primeiro</h2>
-            {alerts && (
+            <h2>{mode === 'risk' ? 'Áreas de risco' : 'Fila de triagem'}</h2>
+            {mode === 'risk' && alerts && (
               <p className="hm-sub">
-                {mode === 'risk'
-                  ? `Áreas na vista: ${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} muito alto · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} alto`
-                  : `Áreas na vista: ${fmt(priorities.filter((c) => c.alert_level === 'critical').length)} muito acima do usual · ${fmt(priorities.filter((c) => c.alert_level === 'attention').length)} acima do usual`}
+                {`Áreas na vista: ${fmt(priorities.filter((c) => c.risk_tier === 'very_high').length)} muito alto · ${fmt(priorities.filter((c) => c.risk_tier === 'high').length)} alto`}
               </p>
             )}
-            {!alerts && !loading && <p className="hm-sub">Os níveis de risco não estão disponíveis nesta vista. Aproxime o mapa.</p>}
+            {mode === 'risk' && !alerts && !loading && <p className="hm-sub">Os níveis de risco não estão disponíveis nesta vista. Aproxime o mapa.</p>}
+            {mode === 'fire' && data && (
+              <p className="hm-sub">
+                {triage.length === 0
+                  ? 'Nenhuma ocorrência na vista com a força marcada.'
+                  : `${fmt(triageCount.total)} ${triageCount.total === 1 ? 'ocorrência' : 'ocorrências'} na vista · ${fmt(triageCount.strong)} com fogo forte. Da mais forte para a mais fraca, pela potência.`}
+              </p>
+            )}
             {mode === 'risk' ? (
               groupByTier(priorities).map(({ tier, cells }) => {
                 const open = groupOpen[tier] ?? tierStartsOpen(tier);
@@ -1186,13 +1209,13 @@ export default function HeroMap({ active, onNext }: Props) {
               })
             ) : (
               <>
-                {priorities.slice(0, shown).map(card)}
-                {alerts && (
+                {triage.slice(0, shown).map(triageCard)}
+                {triage.length > 0 && (
                   <p className="hm-sub">
-                    Mostrando {Math.min(shown, priorities.length)} de {fmt(priorities.length)} áreas ({PAGE} por vez)
+                    Mostrando {Math.min(shown, triage.length)} de {fmt(triage.length)} ocorrências ({PAGE} por vez)
                   </p>
                 )}
-                {priorities.length > shown && (
+                {triage.length > shown && (
                   <button type="button" className="hm-more" onClick={() => setShown((n) => n + PAGE)}>
                     See {PAGE} more
                   </button>
@@ -1256,13 +1279,13 @@ export default function HeroMap({ active, onNext }: Props) {
       )}
 
       <button type="button" className="hm-next" onClick={onNext}>
-        Ver o calendário do fogo
+        Ver a temporada nesta área
         <Icon name="chevron-down" size={20} />
       </button>
 
       <footer ref={footRef} className="hm-footnote">
         {mode === 'fire' ? (
-          <span>Os focos recentes (NASA FIRMS, VIIRS) ainda podem mudar. Dentro do usual não quer dizer seguro.</span>
+          <span>Os focos recentes (NASA FIRMS, VIIRS) ainda podem mudar. O satélite não separa incêndio de queima agrícola.</span>
         ) : (
           <span>
             As faixas mostram quantas vezes houve fogo significativo depois, nos dados passados (Brasil, 2021–2024):{' '}

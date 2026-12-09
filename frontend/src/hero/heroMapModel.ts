@@ -8,7 +8,6 @@ export const TIERS: RiskTier[] = ['very_high', 'high', 'medium', 'lower'];
 export const TIER_LABEL: Record<RiskTier, string> = { very_high: 'Muito alto', high: 'Alto', medium: 'Médio', lower: 'Mais baixo' };
 export const TIER_COLOR: Record<RiskTier, string> = { very_high: '#c62828', high: '#ef6c1a', medium: '#f5bf2a', lower: '#cdd2d8' };
 
-export const LEVELS: AlertLevel[] = ['critical', 'attention', 'normal'];
 export const INTENSITIES: IntensityClass[] = ['high', 'medium', 'low'];
 
 /** Opacidade da cor dos hexágonos: deixa o relevo e a vegetação do mapa aparecerem por baixo. */
@@ -81,14 +80,12 @@ export const hexFireColor = (p: HexPower & Pick<RecentHexagonProperties, 'detect
 
 export interface HeroFilters {
   intensities: IntensityClass[];
-  levels: AlertLevel[];
   tiers: RiskTier[];
   quietOnly: boolean;
 }
 
 export const DEFAULT_FILTERS: HeroFilters = {
   intensities: [...INTENSITIES],
-  levels: [...LEVELS],
   tiers: [...TIERS],
   quietOnly: false,
 };
@@ -96,7 +93,7 @@ export const DEFAULT_FILTERS: HeroFilters = {
 /** Quantos filtros estão estreitando a vista (o contador do card de legenda e filtros): cada item escondido conta um. */
 export function filterCount(mode: HeroMode, f: HeroFilters): number {
   if (mode === 'fire') {
-    return LEVELS.length - f.levels.length + (f.intensities.length < INTENSITIES.length ? 1 : 0);
+    return f.intensities.length < INTENSITIES.length ? 1 : 0;
   }
   return TIERS.length - f.tiers.length + (f.quietOnly ? 1 : 0);
 }
@@ -109,15 +106,15 @@ export function hexVisible(p: RecentHexagonProperties, mode: HeroMode, f: HeroFi
   const noClasses = p.n_low == null && p.n_medium == null && p.n_high == null;
   const hasStrength =
     (p.n_low > 0 && f.intensities.includes('low')) || (p.n_medium > 0 && f.intensities.includes('medium')) || (p.n_high > 0 && f.intensities.includes('high'));
-  return (noClasses || hasStrength) && (!p.alert_level || f.levels.includes(p.alert_level));
+  return noClasses || hasStrength;
 }
 
-/** O mesmo filtro para a lista "Where to look first". */
+/** O mesmo filtro para a lista de áreas de risco. No fogo agora, a fila de triagem (triage.ts) segue a força. */
 export function priorityVisible(cell: PriorityCell, mode: HeroMode, f: HeroFilters): boolean {
   if (mode === 'risk') {
     return (!cell.risk_tier || f.tiers.includes(cell.risk_tier)) && (!f.quietOnly || !((cell.detections_7d ?? 0) > 0));
   }
-  return !cell.alert_level || f.levels.includes(cell.alert_level);
+  return true;
 }
 
 export interface TierGroup {
@@ -132,12 +129,6 @@ export function groupByTier(cells: PriorityCell[]): TierGroup[] {
 
 /** Muito alto e alto começam abertos; médio e menor, fechados. */
 export const tierStartsOpen = (tier: RiskTier): boolean => tier === 'very_high' || tier === 'high';
-
-/** "Ícone só quando o hexágono já comporta o símbolo": o raio do hexágono na tela, em pixels. */
-export const MIN_ICON_HEX_RADIUS = 8;
-export function iconSize(hexRadiusPx: number): number {
-  return Math.round(Math.max(14, Math.min(24, hexRadiusPx * 0.9)));
-}
 
 const BRASILIA = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Sao_Paulo' });
 /** "15 Nov, 11:54" no horário de Brasília. */
