@@ -794,6 +794,17 @@
   align-items: flex-end;
   gap: 4px;
 }
+/* No celular as camadas descem para o canto de baixo à esquerda, logo acima do botão da temporada: na coluna da direita
+   elas cobriam a fila e a imagem quando o mapa é baixo (cabeçalho em duas linhas). */
+@media (max-width: 899px) {
+  .hm-layers {
+    right: auto;
+    left: 12px;
+    width: max-content;
+    bottom: calc(var(--hm-foot, 30px) + 64px);
+    align-items: flex-start;
+  }
+}
 .hm-layers button {
   height: 30px;
   display: inline-flex;

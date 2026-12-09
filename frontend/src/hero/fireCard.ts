@@ -1,9 +1,11 @@
 // Card de um foco, na ordem em que quem combate o fogo precisa da informação:
-// 1. quando e onde; 2. vento e terreno; 3. força e chama provável; 4. estrada e água; 5. comparado ao usual e risco.
+// 1. quando e onde; 2. vento e terreno; 3. próximas 48 h e luz do dia; 4. força e chama provável; 5. estrada e água;
+// 6. comparado ao usual e risco.
 // Funções puras: o mapa busca o vento, o relevo e o acesso e chama de novo quando cada um chega.
 import type { AlertLevel, GoesStatus, RecentPointProperties, RiskTier } from '../api/types';
 import type { Access, Nearest } from './access';
 import { estimateFire, TACTIC_TEXT, type Tactic } from './fireBehavior';
+import { forecastLine, forecastWindows, nextPassLine, nextSunLine, type PointOutlook } from './forecast';
 import { agoLabel, brasiliaLabel, levelName, place, TIER_LABEL } from './heroMapModel';
 import { SLOPE_TEXT, slopeClass, type PointTerrain, type SlopeClass } from './terrain';
 import { compassWord, downwindDeg, type Weather } from './weather';
@@ -24,6 +26,8 @@ export interface FireCardInput {
   lon: number;
   now?: number;
   weather?: Pending<Weather>;
+  /** Previsão de 48 h e nascer e pôr do sol, da mesma chamada do vento. */
+  outlook?: Pending<PointOutlook>;
   terrain?: Pending<PointTerrain>;
   access?: Pending<Access>;
   cell?: CellContext | null;
@@ -221,7 +225,7 @@ export function frontPowerLines(f: FrontSummary): string[] {
 }
 
 export function buildFireCard(input: FireCardInput): FireCard {
-  const { point: p, lat, lon, weather, terrain, access, cell, front } = input;
+  const { point: p, lat, lon, weather, outlook, terrain, access, cell, front } = input;
   const now = input.now ?? Date.now();
   const sections: CardSection[] = [];
 
@@ -232,6 +236,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
       `${front ? 'Última passagem' : 'Detectado'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
       ...(front?.earliestUtc ? [`Primeira detecção nesta ocorrência: ${agoLabel(front.earliestUtc, now)}`] : []),
       ...[goesLine(front ? front.goes : p.goes, now)].filter((l): l is string => l !== null),
+      nextPassLine(lon, now),
       place(lat, lon),
     ],
     note:
@@ -269,7 +274,23 @@ export function buildFireCard(input: FireCardInput): FireCard {
     note: 'Vento: Open-Meteo (GFS/NOAA), agora · Relevo: SRTM da NASA',
   });
 
-  // 3. Força e chama provável.
+  // 3. Próximas 48 h e luz do dia: o pôr do sol encerra a operação aérea; a previsão diz quando o fogo fica mais perigoso.
+  const oPending = pendingLine(outlook, 'Previsão e pôr do sol');
+  const outlookLines: string[] = [];
+  if (oPending) outlookLines.push(oPending);
+  else {
+    const o = outlook as PointOutlook;
+    const sun = nextSunLine(o, now);
+    if (sun) outlookLines.push(sun);
+    outlookLines.push(...forecastWindows(o.hours, now).map(forecastLine));
+  }
+  sections.push({
+    heading: 'Próximas 48 h e luz do dia',
+    lines: outlookLines,
+    note: 'Previsão e sol: Open-Meteo (GFS/NOAA). O pior de cada janela: o vento mais forte e o ar mais seco.',
+  });
+
+  // 4. Força e chama provável.
   const fireLines = front ? frontPowerLines(front) : [powerLine(p)];
   const fuels: FuelRow[] = [];
   let fireNote: string | undefined;
@@ -308,7 +329,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
     note: fireNote,
   });
 
-  // 4. Estrada e água.
+  // 5. Estrada e água.
   const aPending = pendingLine(access, 'Estrada e água');
   const accessLines: string[] = [];
   if (aPending) accessLines.push(aPending);
@@ -319,7 +340,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
   }
   sections.push({ heading: 'Estrada e água', lines: accessLines, note: 'OpenStreetMap: pode faltar estrada de terra ou aceiro. Confira no local.' });
 
-  // 5. Comparado ao usual e risco.
+  // 6. Comparado ao usual e risco.
   const contextLines: string[] = [];
   if (cell?.alertLevel) contextLines.push(`Esta área está ${levelName(cell.alertLevel).toLowerCase()} para a época`);
   if (cell?.riskTier) {

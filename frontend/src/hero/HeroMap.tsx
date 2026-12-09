@@ -45,6 +45,7 @@ import { cardHtml } from './fireCardHtml';
 import { buildFireCard, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
+import { fetchOutlook } from './forecast';
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
 import { Icon } from '../ui/Icon';
@@ -593,10 +594,10 @@ export default function HeroMap({ active, onNext }: Props) {
   // Card de um pixel: abre na hora com o que o satélite diz e completa com vento, relevo e acesso quando chegam.
   const enrichCard = useCallback(async (card: import('leaflet').Popup, f: RecentPointFeature, cell: CellContext | null, front?: FrontSummary) => {
     const [lng, lat] = f.geometry.coordinates;
-    const input: FireCardInput = { point: f.properties, lat, lon: lng, cell, front, weather: 'loading', terrain: 'loading', access: 'loading' };
+    const input: FireCardInput = { point: f.properties, lat, lon: lng, cell, front, weather: 'loading', outlook: 'loading', terrain: 'loading', access: 'loading' };
     const render = () => card.setContent(cardHtml(buildFireCard(input)));
     render();
-    const settle = <T,>(job: Promise<T>, key: 'weather' | 'terrain' | 'access') =>
+    const settle = <T,>(job: Promise<T>, key: 'terrain' | 'access') =>
       job
         .then((value) => {
           (input as unknown as Record<string, unknown>)[key] = value;
@@ -606,13 +607,17 @@ export default function HeroMap({ active, onNext }: Props) {
         })
         .finally(render);
     await Promise.all([
-      settle(
-        fetchWeather([[lat, lng]]).then((list) => {
-          if (!list[0]) throw new Error('sem vento');
-          return list[0] as Weather;
-        }),
-        'weather',
-      ),
+      // O vento de agora e a previsão vêm da mesma chamada.
+      fetchOutlook(lat, lng)
+        .then((o) => {
+          input.weather = o.now;
+          input.outlook = o;
+        })
+        .catch(() => {
+          input.weather = 'error';
+          input.outlook = 'error';
+        })
+        .finally(render),
       settle<PointTerrain>(terrainAt(lat, lng), 'terrain'),
       settle<Access>(fetchAccess(lat, lng), 'access'),
     ]);
@@ -1149,14 +1154,14 @@ export default function HeroMap({ active, onNext }: Props) {
                 ? `Risco calculado em ${brasiliaLabel(risk.scored_at)} (Brasília)`
                 : 'Risco indisponível nesta vista'
               : lastPass
-                ? `Satélite passou ${agoLabel(lastPass, clock)} (${brasiliaLabel(lastPass)}, Brasília)`
+                ? `Satélite passou ${agoLabel(lastPass, clock)}`
                 : data
                 ? `Dados atualizados ${agoLabel(data.updated_at, clock)}`
                 : loading
                   ? 'Carregando os focos recentes…'
                   : 'Hora da atualização indisponível'}
           </strong>
-          <span>{mode === 'risk' ? 'Olha 14 dias à frente' : lastPass ? 'Hora do pixel mais recente na vista' : 'O que o satélite viu nas últimas 24 horas'}</span>
+          <span>{mode === 'risk' ? 'Olha 14 dias à frente' : lastPass ? `${brasiliaLabel(lastPass)} (Brasília), o pixel mais recente na vista` : 'O que o satélite viu nas últimas 24 horas'}</span>
           <span>{mode === 'risk' ? 'Baseado em quantas vezes houve fogo depois, no passado. Não é garantia.' : lastPass ? 'Toque num pixel para ver a hora dele' : 'Aproxime para ver a hora de cada passagem'}</span>
           {error && (
             <span className="hm-alert">
