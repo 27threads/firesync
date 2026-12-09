@@ -3,8 +3,9 @@
 // 6. comparado ao usual e risco.
 // Funções puras: o mapa busca o vento, o relevo e o acesso e chama de novo quando cada um chega.
 import type { AlertLevel, GoesStatus, RecentPointProperties, RiskTier } from '../api/types';
-import type { Access, Nearest } from './access';
+import { bearingDeg, distanceM, type Access, type Nearest } from './access';
 import { estimateFire, TACTIC_TEXT, type Tactic } from './fireBehavior';
+import type { MyPosition } from './myLocation';
 import { forecastLine, forecastWindows, nextPassLine, nextSunLine, type PointOutlook } from './forecast';
 import { agoLabel, brasiliaLabel, levelName, place, TIER_LABEL } from './heroMapModel';
 import { SLOPE_TEXT, slopeClass, type PointTerrain, type SlopeClass } from './terrain';
@@ -31,6 +32,8 @@ export interface FireCardInput {
   terrain?: Pending<PointTerrain>;
   access?: Pending<Access>;
   cell?: CellContext | null;
+  /** Onde a pessoa está, se ela pediu para mostrar no mapa. */
+  me?: Pick<MyPosition, 'lat' | 'lon' | 'role'> | null;
   /** Quando o clique foi numa frente de vários pixels: o resumo dela. `point` é o pixel mais recente da frente. */
   front?: FrontSummary;
 }
@@ -158,6 +161,12 @@ export function powerTiles(p: Pick<RecentPointProperties, 'frp' | 'confidence' |
   return [{ icon: 'power', label: 'Potência', value: `${saturated ? '> ' : ''}${mw} MW`, hint: `força ${strength}` + (saturated ? ' · sensor no limite' : ''), warn: saturated }];
 }
 
+/** Distância e rumo de quem está usando o mapa até o fogo. */
+export function fromMeLine(me: Pick<MyPosition, 'lat' | 'lon' | 'role'>, lat: number, lon: number): string {
+  const who = me.role === 'command' ? 'do centro de comando' : 'de você';
+  return `A ${distanceText(distanceM(me.lat, me.lon, lat, lon))} ${who}, para ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`;
+}
+
 const nearestText = (n: Nearest) => `${n.label}, a ${distanceText(n.distanceM)} para ${compassWord(n.bearingDeg)}`;
 
 function pendingLine<T>(value: Pending<T>, what: string): string | null {
@@ -225,7 +234,7 @@ export function frontPowerLines(f: FrontSummary): string[] {
 }
 
 export function buildFireCard(input: FireCardInput): FireCard {
-  const { point: p, lat, lon, weather, outlook, terrain, access, cell, front } = input;
+  const { point: p, lat, lon, weather, outlook, terrain, access, cell, front, me } = input;
   const now = input.now ?? Date.now();
   const sections: CardSection[] = [];
 
@@ -238,6 +247,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
       ...[goesLine(front ? front.goes : p.goes, now)].filter((l): l is string => l !== null),
       nextPassLine(lon, now),
       place(lat, lon),
+      ...(me ? [fromMeLine(me, lat, lon)] : []),
     ],
     note:
       (front
