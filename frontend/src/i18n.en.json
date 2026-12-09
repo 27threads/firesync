@@ -210,7 +210,25 @@
   "'Toque num pixel para ver a hora dele'": "'Tap a pixel to see its time'",
   "'Aproxime para ver a hora de cada passagem'": "'Zoom in to see the time of each pass'",
   "`Satélite passou ${agoLabel(lastPass, clock)}`": "`Satellite pass ${agoLabel(lastPass, clock)}`",
-  "`${brasiliaLabel(lastPass)} (Brasília), o pixel mais recente na vista`": "`${brasiliaLabel(lastPass)} (Brasília time), the latest pixel in view`"
+  "`${brasiliaLabel(lastPass)} (Brasília), o pixel mais recente na vista`": "`${brasiliaLabel(lastPass)} (Brasília time), the latest pixel in view`",
+  "'Este navegador não dá a localização.'": "'This browser does not provide your location.'",
+  "'Sem permissão para a localização. Libere nas configurações do navegador.'": "'No permission for your location. Allow it in the browser settings.'",
+  "'Não foi possível achar sua posição agora.'": "'Could not find your position right now.'",
+  "'Centro de comando: você'": "'Command post: you'",
+  "'Equipe em campo: você'": "'Field crew: you'",
+  "\"Mostrar onde estou\"": "\"Show where I am\"",
+  "\"Onde estou\"": "\"Where I am\"",
+  "\"Fechar\"": "\"Close\"",
+  ">Onde estou": "Where I am",
+  "`Você aparece como ${ROLE_LABEL[role].toLowerCase()}.`": "`You show up as ${ROLE_LABEL[role].toLowerCase()}.`",
+  "`Precisão do GPS: ~${Math.round(me.accuracyM)} m.`": "`GPS accuracy: ~${Math.round(me.accuracyM)} m.`",
+  "'Buscando sua posição…'": "'Finding your position…'",
+  "'Trocar para equipe em campo'": "'Switch to field crew'",
+  "'Trocar para centro de comando'": "'Switch to command post'",
+  ">Parar de mostrar": "Stop showing",
+  ">Mostra no mapa onde você está e a distância até cada fogo. A posição fica só neste aparelho.": "Shows where you are on the map and the distance to each fire. Your position stays on this device only.",
+  ">Estou no centro de comando": "I am at the command post",
+  ">Estou em campo, com a equipe": "I am in the field, with the crew"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -349,7 +367,10 @@
   "'Ocorrência de fogo vista pelo satélite'": "'Fire occurrence seen by satellite'",
   "'Próximas 48 h e luz do dia'": "'Next 48 h and daylight'",
   "'Previsão e pôr do sol'": "'Forecast and sunset'",
-  "'Previsão e sol: Open-Meteo (GFS/NOAA). O pior de cada janela: o vento mais forte e o ar mais seco.'": "'Forecast and sun: Open-Meteo (GFS/NOAA). The worst of each window: the strongest wind and the driest air.'"
+  "'Previsão e sol: Open-Meteo (GFS/NOAA). O pior de cada janela: o vento mais forte e o ar mais seco.'": "'Forecast and sun: Open-Meteo (GFS/NOAA). The worst of each window: the strongest wind and the driest air.'",
+  "'do centro de comando'": "'from the command post'",
+  "'de você'": "'from you'",
+  "`A ${distanceText(distanceM(me.lat, me.lon, lat, lon))} ${who}, para ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`": "`${distanceText(distanceM(me.lat, me.lon, lat, lon))} ${who}, to the ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`"
  },
  "src/hero/heroMapModel.ts": {
   "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'L' : 'O'}": "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}",
@@ -559,5 +580,10 @@
   "`em ${h} h ${m} min`": "`in ${h} h ${m} min`",
   "`Satélite VIIRS na janela de passagem agora, até ${brasiliaClock(w.to)} (Brasília), estimada pela órbita`": "`VIIRS satellite in its pass window now, until ${brasiliaClock(w.to)} (Brasília time), estimated from the orbit`",
   "`Próxima passagem do VIIRS: entre ${brasiliaClock(w.from)} e ${brasiliaClock(w.to)} (Brasília), estimada pela órbita`": "`Next VIIRS pass: between ${brasiliaClock(w.from)} and ${brasiliaClock(w.to)} (Brasília time), estimated from the orbit`"
+ },
+ "src/hero/myLocation.ts": {
+  "{ command: 'Centro de comando', field: 'Equipe em campo' }": "{ command: 'Command post', field: 'Field crew' }",
+  "<span>Comando</span>": "<span>Command</span>",
+  "<span>Você</span>": "<span>You</span>"
  }
 }
