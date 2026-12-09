@@ -449,6 +449,11 @@ select {
   .welcome__lead {
     display: none;
   }
+  /* O quadro da pergunta ocupa o pé da tela: o aviso fica sobre o globo, entre o título e o quadro. */
+  .welcome__hint {
+    bottom: auto;
+    top: 46%;
+  }
 }
 
 .orbital-canvas canvas {
