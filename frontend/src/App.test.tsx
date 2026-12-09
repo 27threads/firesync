@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import example from '../../docs/api-exemplo.json';
+import type { AreaInput } from './api/types';
 import { App } from './App';
+import { HERO_AREA_EVENT } from './hero/heroMapModel';
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
@@ -26,6 +28,15 @@ function mockApi(calendar: Handler) {
   );
   return calls;
 }
+
+// A área se escolhe no mapa do topo, que avisa o painel por este evento (o seletor duplicado saiu na fase 1).
+function chooseOnMap(area: AreaInput) {
+  act(() => {
+    window.dispatchEvent(new CustomEvent(HERO_AREA_EVENT, { detail: area }));
+  });
+}
+
+const POINT = (lat: number, lon: number, radius_km = 25): AreaInput => ({ type: 'point', lat, lon, radius_km });
 
 function offline() {
   vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
@@ -59,15 +70,33 @@ describe('App', () => {
     expect(verdict).toHaveTextContent('satélites viram 61 focos de calor');
   });
 
-  it('keeps coordinates and period under More options, closed at first, and the region choice in sight', async () => {
+  it('has no area selector of its own: the area is chosen on the map', async () => {
     offline();
     render(<App />);
-    const more = (await screen.findByLabelText(/latitude/i)).closest('details');
-    expect(more).not.toBeNull();
-    expect(more).not.toHaveAttribute('open');
-    expect(within(more!).getByText(/mais opções/i)).toBeInTheDocument();
-    expect(within(more!).getByLabelText(/^de$/i)).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: /região/i }).closest('details')).toBeNull();
+    await screen.findByRole('grid', { name: /calendário do fogo/i });
+    expect(screen.queryByRole('combobox', { name: /região/i })).toBeNull();
+    expect(screen.queryByLabelText(/latitude/i)).toBeNull();
+    expect(screen.getByText(/para mudar a área, escolha uma região, desenhe ou digite coordenadas no mapa/i)).toBeInTheDocument();
+  });
+
+  it('keeps the comparison with the usual season in a closed section, as context and not an alert', async () => {
+    offline();
+    render(<App />);
+    const week = await screen.findByRole('region', { name: /últimos 7 dias/i });
+    const usual = week.closest('details');
+    expect(usual).not.toBeNull();
+    expect(usual).not.toHaveAttribute('open');
+    expect(within(usual!).getByText('Comparado ao usual da época')).toBeInTheDocument();
+    expect(usual).toContainElement(screen.getByRole('region', { name: /fogo agora/i }));
+  });
+
+  it('shows one kind of calendar only: no seasonal median, year lines or year ranking', async () => {
+    offline();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Temporada nesta área' });
+    expect(screen.queryByRole('heading', { name: /padrão da estação/i })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /anos em ordem de detecções/i })).toBeNull();
+    expect(screen.queryByText(/mês típico \(mediana\)/i)).toBeNull();
   });
 
   it('includes the MODIS-to-VIIRS strip overlay inside the main calendar without duplicating the calendar grid', async () => {
@@ -88,9 +117,7 @@ describe('App', () => {
     };
     mockApi(() => json(none));
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/latitude/i), { target: { value: '48.8' } });
-    fireEvent.change(screen.getByLabelText(/longitude/i), { target: { value: '2.3' } });
-    fireEvent.click(screen.getByRole('button', { name: /mostrar esta área/i }));
+    chooseOnMap(POINT(48.8, 2.3));
     expect(await screen.findByText(/sem registro para esta área/i)).toBeInTheDocument();
     expect(screen.queryByRole('grid', { name: /calendário do fogo/i })).toBeNull();
     expect(screen.getAllByText(/current coverage: brazil/i).length).toBeGreaterThan(0);
@@ -99,10 +126,7 @@ describe('App', () => {
   it('sends the point request from the contract and shows the returned calendar', async () => {
     const calls = mockApi(() => json(example));
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/latitude/i), { target: { value: '-3.1' } });
-    fireEvent.change(screen.getByLabelText(/longitude/i), { target: { value: '-60.0' } });
-    fireEvent.change(screen.getByLabelText(/raio/i), { target: { value: '25' } });
-    fireEvent.click(screen.getByRole('button', { name: /mostrar esta área/i }));
+    chooseOnMap(POINT(-3.1, -60));
     // The page also asks for the first region on load; this test is about the typed point.
     const isPoint = (c: { url: string; body: unknown }) => c.url.endsWith('/api/v1/calendar') && (c.body as { area: { type: string } }).area.type === 'point';
     await waitFor(() => expect(calls.some(isPoint)).toBe(true));
@@ -112,51 +136,27 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: /pacote de auditoria/i })).toBeEnabled();
   });
 
-  it('never aborts a recent-detections request, not even when the map unmounts (StrictMode remounts in dev)', async () => {
-    const signals: (AbortSignal | null | undefined)[] = [];
-    mockApi(() => json(example));
-    const base = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        if (url.includes('/detections/recent')) signals.push(init?.signal);
-        return base(url, init);
-      }),
-    );
-    const { unmount } = render(<App />);
-    const select = await screen.findByRole('combobox', { name: /região/i });
-    await waitFor(() => expect(select).toBeEnabled());
-    fireEvent.change(select, { target: { value: '1' } });
-    unmount();
-    expect(signals.some((s) => s?.aborted)).toBe(false);
-  });
-
-  it('keeps the region selector available after a choice, so the area can be changed again', async () => {
-    mockApi(() => json(example));
+  it('shows the calendar of a region chosen on the map, with the area name in the bar', async () => {
+    const calls = mockApi(() => json(example));
     render(<App />);
-    const select = await screen.findByRole('combobox', { name: /região/i });
-    await waitFor(() => expect(select).toBeEnabled());
-    fireEvent.change(select, { target: { value: '1' } });
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/v1/regions'))).toBe(true));
+    chooseOnMap({ type: 'region', region_id: 1 });
     await screen.findByRole('grid', { name: /calendário do fogo/i });
-    expect(screen.getByRole('combobox', { name: /região/i })).toHaveTextContent('Amazônia');
-    expect(screen.getByRole('button', { name: /baixar pacote de auditoria/i })).toBeEnabled();
+    await waitFor(() => expect(document.querySelector('.selection-bar__fields dd')).toHaveTextContent('Amazônia'));
+    expect(await screen.findByRole('button', { name: /baixar pacote de auditoria/i })).toBeEnabled();
   });
 
   it('turns a 429 into a friendly alert with the wait time', async () => {
     mockApi(() => json({ error: { code: 'rate_limited', message: 'Too many requests. Try again in 30 seconds.' } }, 429, { 'Retry-After': '30' }));
     render(<App />);
-    const select = await screen.findByRole('combobox', { name: /região/i });
-    await waitFor(() => expect(select).toBeEnabled());
-    fireEvent.change(select, { target: { value: '1' } });
+    chooseOnMap({ type: 'region', region_id: 1 });
     expect(await screen.findByRole('alert')).toHaveTextContent(/30 segundos/i);
   });
 
   it('keeps a drawn selection but says the figures are demo data when the API goes down', async () => {
     mockApi(() => new Response('<html>Bad gateway</html>', { status: 502 }));
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/latitude/i), { target: { value: '-10' } });
-    fireEvent.change(screen.getByLabelText(/longitude/i), { target: { value: '-55' } });
-    fireEvent.click(screen.getByRole('button', { name: /mostrar esta área/i }));
+    chooseOnMap(POINT(-10, -55));
     expect(await screen.findByText(/números abaixo são do exemplo de demonstração/i)).toBeInTheDocument();
     expect(screen.getByText('Dados de demonstração, não desta área')).toBeInTheDocument();
   });

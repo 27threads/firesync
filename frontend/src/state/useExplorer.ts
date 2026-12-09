@@ -38,7 +38,6 @@ export interface Explorer {
   periodIgnoredInDemo: boolean;
   selectArea: (area: AreaInput, period?: Period) => void;
   setPeriod: (period: Period) => void;
-  showExample: () => void;
   retry: () => void;
   request: CalendarRequest | null;
 }
@@ -51,7 +50,6 @@ export function useExplorer(): Explorer {
   const [period, setPeriodState] = useState<Period>({ start: DEFAULT_START_MONTH, end: demoData.meta.last_month });
   const [result, setResult] = useState<ResultState>({ kind: 'demo' });
   const [lastReady, setLastReady] = useState<CalendarResponse | null>(null);
-  const [exampleRegion, setExampleRegion] = useState<RegionOption | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const userActedRef = useRef(false);
   const regionsRef = useRef<RegionOption[]>([]);
@@ -101,7 +99,6 @@ export function useExplorer(): Explorer {
       // Com a API no ar, o exemplo deixa de ser o JSON de demonstração e passa a ser a primeira região real.
       const first = regionList.status === 'fulfilled' ? regionList.value[0] : undefined;
       if (!first) return;
-      setExampleRegion(first);
       const end = health.status === 'fulfilled' ? health.value.last_month : demoData.meta.last_month;
       const area: AreaInput = { type: 'region', region_id: first.region_id };
       fetchCalendar(buildCalendarRequest(area, { start: DEFAULT_START_MONTH, end }), controller.signal)
@@ -145,18 +142,6 @@ export function useExplorer(): Explorer {
     [run, selection.area],
   );
 
-  const showExample = useCallback(() => {
-    userActedRef.current = true;
-    abortRef.current?.abort();
-    if (exampleRegion) {
-      const area: AreaInput = { type: 'region', region_id: exampleRegion.region_id };
-      setSelection({ area, label: exampleRegion.name, isExample: true });
-      void run(area, period);
-      return;
-    }
-    setSelection(DEMO_SELECTION);
-    setResult({ kind: 'demo' });
-  }, [exampleRegion, period, run]);
 
   const retry = useCallback(() => {
     if (selection.area) void run(selection.area, period);
@@ -180,7 +165,6 @@ export function useExplorer(): Explorer {
       selection.area === null && (period.start !== DEFAULT_START_MONTH || period.end !== demoData.meta.last_month),
     selectArea,
     setPeriod,
-    showExample,
     retry,
     request: selection.area ? buildCalendarRequest(selection.area, period) : null,
   };

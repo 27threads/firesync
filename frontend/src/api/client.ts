@@ -1,8 +1,6 @@
 import { buildCalendarRequest } from '../controls/areaPeriodModel';
 import { defaultAuditFilenameUtc, parseContentDispositionFilename } from '../export/exportModel';
 import type {
-  AssistantMessage,
-  AssistantResponse,
   CalendarApiResult,
   CalendarRequest,
   HealthResponse,
@@ -81,8 +79,6 @@ async function parseErrorResponse(response: Response): Promise<ApiClientError> {
 
 // Past this, a stuck API counts as unavailable (retry button) instead of an endless Loading.
 const REQUEST_TIMEOUT_MS = 20_000;
-// The assistant may use its whole server budget (ASSISTANT_BUDGET_S, 60 s) before answering.
-const ASK_TIMEOUT_MS = 70_000;
 
 // No AbortSignal.any: Safari before 17.4 (older iPhones) lacks it, and every request would fail there.
 function withTimeout(signal?: AbortSignal | null, ms = REQUEST_TIMEOUT_MS): AbortSignal {
@@ -155,14 +151,4 @@ export function fetchRecentDetections(
     method: 'GET',
     signal,
   });
-}
-
-/** Asks the virtual assistant (POST /api/v1/ask); every number in the answer comes from the API tools. */
-export function askAssistant(messages: AssistantMessage[], signal?: AbortSignal): Promise<AssistantResponse> {
-  return requestJson<AssistantResponse>('/api/v1/ask', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
-    signal,
-  }, ASK_TIMEOUT_MS);
 }
