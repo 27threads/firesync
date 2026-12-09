@@ -125,11 +125,20 @@ describe('card do foco, na ordem de quem combate', () => {
 
   it('sem os dados de fora, mostra o que já sabe e diz o que está chegando', () => {
     const card = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: 'loading', terrain: 'error', access: 'loading' });
-    expect(card.sections.map((s) => s.heading)).toEqual(['Quando e onde', 'Vento e terreno', 'Força e chama provável', 'Estrada e água', 'Comparado ao usual']);
+    expect(card.sections.map((s) => s.heading)).toEqual([
+      'Quando e onde',
+      'Vento e terreno',
+      'Próximas 48 h e luz do dia',
+      'Força e chama provável',
+      'Estrada e água',
+      'Comparado ao usual',
+    ]);
     expect(card.sections[0]!.lines[0]).toBe('Detectado há 3 h (15 de nov., 11:00, horário de Brasília)');
-    expect(card.sections[0]!.lines[1]).toBe('10.50°S, 48.25°O');
+    expect(card.sections[0]!.lines[1]).toMatch(/^Satélite VIIRS na janela de passagem agora|^Próxima passagem do VIIRS/);
+    expect(card.sections[0]!.lines[2]).toBe('10.50°S, 48.25°O');
     expect(card.sections[1]!.lines).toEqual(['Vento: buscando…', 'Terreno: indisponível agora']);
-    expect(card.sections[2]!.lines).toEqual(['Potência: 31 MW, força forte', 'Chama provável: espera o vento']);
+    expect(card.sections[2]!.lines).toEqual(['Previsão e pôr do sol: buscando…']);
+    expect(card.sections[3]!.lines).toEqual(['Potência: 31 MW, força forte', 'Chama provável: espera o vento']);
   });
 
   it('com vento, relevo e acesso, dá o rumo do fogo, a chama por vegetação e a tática', () => {
@@ -143,7 +152,7 @@ describe('card do foco, na ordem de quem combate', () => {
       access: { road: { distanceM: 1234, bearingDeg: 0, label: 'estrada de terra' }, water: null },
       cell: { alertLevel: 'critical', riskTier: 'high', riskShare: 0.31 },
     });
-    const [, wind, fire, access, context] = card.sections;
+    const [, wind, , fire, access, context] = card.sections;
     expect(wind!.lines[0]).toBe('Vento de nordeste a 18 km/h (rajadas de 35): o fogo tende a avançar para sudoeste');
     expect(wind!.lines[2]).toMatch(/^Terreno: 12% de inclinação, inclinação suave · altitude 412 m$/);
     expect(fire!.lines).toHaveLength(4);
@@ -196,7 +205,7 @@ describe('card de uma ocorrência de fogo (pixels vizinhos)', () => {
     expect(card.sections[0]!.lines[0]).toMatch(/^Última passagem há 2 h/);
     expect(card.sections[0]!.lines[1]).toMatch(/^Primeira detecção nesta ocorrência: há 14 h/);
     expect(card.sections[0]!.note).toContain('NOAA-20 e NOAA-21');
-    expect(card.sections[2]!.lines.slice(0, 2)).toEqual(['Potência total: 240 MW em 12 pixels', 'Extensão: cerca de 3,2 km de ponta a ponta']);
+    expect(card.sections[3]!.lines.slice(0, 2)).toEqual(['Potência total: 240 MW em 12 pixels', 'Extensão: cerca de 3,2 km de ponta a ponta']);
   });
 
   it('com pixel saturado, a soma vira "mais de"', () => {
@@ -271,7 +280,7 @@ describe('card do foco em blocos, para bater o olho', () => {
     const tiles = card.sections[1]!.tiles!;
     expect(tiles.filter((t) => t.warn).map((t) => t.label)).toEqual(['Vento', 'Umidade', 'Temperatura', 'Inclinação']);
     expect(tiles[0]!.hint).toBe('de oeste · rajadas 40');
-    const fire = card.sections[2]!;
+    const fire = card.sections[3]!;
     expect(fire.tiles!.map((t) => t.value)).toEqual(['31 MW']);
     expect(fire.fuels!.map((f) => f.name)).toEqual(['Campo ou pastagem', 'Cerrado', 'Floresta']);
     expect(fire.fuels!.every((f) => f.flame && f.action.length < 45)).toBe(true);
@@ -280,9 +289,9 @@ describe('card do foco em blocos, para bater o olho', () => {
   it('úmido demais e sem vento ainda: texto curto', () => {
     const wet = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: { ...weather, rh: 100, tempC: 15 }, terrain: 'loading' });
     expect(wet.sections[1]!.extra).toEqual(['Terreno: buscando…']);
-    expect(wet.sections[2]!.fuels!.some((f) => f.level === 'umido' && f.action === 'Úmido demais: não avança')).toBe(true);
+    expect(wet.sections[3]!.fuels!.some((f) => f.level === 'umido' && f.action === 'Úmido demais: não avança')).toBe(true);
     const waiting = buildFireCard({ point, lat: -10.5, lon: -48.25, now, weather: 'loading' });
-    expect(waiting.sections[2]!.extra).toEqual(['Chama provável: espera o vento']);
+    expect(waiting.sections[3]!.extra).toEqual(['Chama provável: espera o vento']);
   });
 
   it('o HTML escapa o texto e gira a seta para onde o fogo vai', () => {

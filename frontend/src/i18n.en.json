@@ -206,11 +206,11 @@
   "` · ${fmt(item.strong)} ${item.strong === 1 ? 'forte' : 'fortes'}`": "` · ${fmt(item.strong)} strong`",
   "`Extensão de ${item.lengthKm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`": "`${item.lengthKm.toLocaleString('en-US', { maximumFractionDigits: 1 })} km long`",
   ">GOES vê fogo agora": "GOES sees fire now",
-  "`Satélite passou ${agoLabel(lastPass, clock)} (${brasiliaLabel(lastPass)}, Brasília)`": "`Satellite pass ${agoLabel(lastPass, clock)} (${brasiliaLabel(lastPass)}, Brasília time)`",
-  "'Hora do pixel mais recente na vista'": "'Time of the latest pixel in view'",
   "'O que o satélite viu nas últimas 24 horas'": "'What the satellite saw in the last 24 hours'",
   "'Toque num pixel para ver a hora dele'": "'Tap a pixel to see its time'",
-  "'Aproxime para ver a hora de cada passagem'": "'Zoom in to see the time of each pass'"
+  "'Aproxime para ver a hora de cada passagem'": "'Zoom in to see the time of each pass'",
+  "`Satélite passou ${agoLabel(lastPass, clock)}`": "`Satellite pass ${agoLabel(lastPass, clock)}`",
+  "`${brasiliaLabel(lastPass)} (Brasília), o pixel mais recente na vista`": "`${brasiliaLabel(lastPass)} (Brasília time), the latest pixel in view`"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -346,7 +346,10 @@
   "`Fogo tende a ir para ${compassWord(downwindDeg(wOk.windFromDeg))}`": "`Fire tends to move ${compassWord(downwindDeg(wOk.windFromDeg))}`",
   "'Úmido demais: não avança'": "'Too wet: does not spread'",
   "`Primeira detecção nesta ocorrência: ${agoLabel(front.earliestUtc, now)}`": "`First detection in this occurrence: ${agoLabel(front.earliestUtc, now)}`",
-  "'Ocorrência de fogo vista pelo satélite'": "'Fire occurrence seen by satellite'"
+  "'Ocorrência de fogo vista pelo satélite'": "'Fire occurrence seen by satellite'",
+  "'Próximas 48 h e luz do dia'": "'Next 48 h and daylight'",
+  "'Previsão e pôr do sol'": "'Forecast and sunset'",
+  "'Previsão e sol: Open-Meteo (GFS/NOAA). O pior de cada janela: o vento mais forte e o ar mais seco.'": "'Forecast and sun: Open-Meteo (GFS/NOAA). The worst of each window: the strongest wind and the driest air.'"
  },
  "src/hero/heroMapModel.ts": {
   "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'L' : 'O'}": "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}",
@@ -542,5 +545,19 @@
  },
  "src/hero/fireCardHtml.ts": {
   "class=\"hm-fc-nums\">chama ": "class=\"hm-fc-nums\">flame "
+ },
+ "src/hero/forecast.ts": {
+  "'pt-BR'": "'en-GB'",
+  "'Próximas 24 h'": "'Next 24 h'",
+  "'De 24 a 48 h'": "'24 to 48 h'",
+  "`${when}: vento até ${num(w.maxWindKmh)} km/h de ${compassWord(w.windFromDeg)} (rajadas de ${num(w.maxGustKmh)}), `": "`${when}: wind up to ${num(w.maxWindKmh)} km/h from the ${compassWord(w.windFromDeg)} (gusts of ${num(w.maxGustKmh)}), `",
+  "`ar mais seco ${num(w.minRh)}% por volta das ${brasiliaClock(Date.parse(w.minRhTime))}, máxima ${num(w.maxTempC)} °C`": "`driest air ${num(w.minRh)}% around ${brasiliaClock(Date.parse(w.minRhTime))}, high of ${num(w.maxTempC)} °C`",
+  "`Pôr do sol às ${brasiliaClock(sunset)} (Brasília), ${inLabel(sunset, now)}: limite usual da operação aérea`": "`Sunset at ${brasiliaClock(sunset)} (Brasília time), ${inLabel(sunset, now)}: the usual limit for air operations`",
+  "`Noite: o sol nasce às ${brasiliaClock(sunrise)} (Brasília), ${inLabel(sunrise, now)}`": "`Night: sunrise at ${brasiliaClock(sunrise)} (Brasília time), ${inLabel(sunrise, now)}`",
+  "`em ${m} min`": "`in ${m} min`",
+  "`em ${h} h`": "`in ${h} h`",
+  "`em ${h} h ${m} min`": "`in ${h} h ${m} min`",
+  "`Satélite VIIRS na janela de passagem agora, até ${brasiliaClock(w.to)} (Brasília), estimada pela órbita`": "`VIIRS satellite in its pass window now, until ${brasiliaClock(w.to)} (Brasília time), estimated from the orbit`",
+  "`Próxima passagem do VIIRS: entre ${brasiliaClock(w.from)} e ${brasiliaClock(w.to)} (Brasília), estimada pela órbita`": "`Next VIIRS pass: between ${brasiliaClock(w.from)} and ${brasiliaClock(w.to)} (Brasília time), estimated from the orbit`"
  }
 }
