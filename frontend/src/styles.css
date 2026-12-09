@@ -10,6 +10,7 @@
 }
 
 :root {
+  --masthead-h: 60px; /* o mapa da primeira tela ocupa a janela abaixo do cabeçalho */
   --graphite-950: #f6f7f9;
   --graphite-900: #fbfbfc;
   --graphite-850: #eef1f4;
@@ -186,13 +187,26 @@ select {
 /* ---------- Cabeçalho e abertura ---------- */
 
 .masthead {
-  position: absolute;
-  inset: 0 0 auto 0;
+  position: relative;
   z-index: 20;
   display: flex;
   align-items: center;
   gap: 32px;
-  padding: 18px var(--gutter);
+  padding: 12px var(--gutter);
+  background: var(--graphite-950);
+  color: var(--snow);
+}
+
+/* O mapa do fogo é a primeira tela: ocupa a janela abaixo do cabeçalho. */
+.map-first {
+  position: relative;
+  height: calc(100svh - var(--masthead-h));
+  min-height: 520px;
+  background: #0f1a24;
+}
+.map-first__noscript {
+  margin: 0;
+  padding: 32px var(--gutter);
   color: var(--snow);
 }
 
@@ -264,7 +278,7 @@ select {
 .opening {
   --journey-progress: 0;
   position: relative;
-  height: 380svh; /* 300svh da descida + 80svh de parada com o mapa em tela cheia (MAP_ARRIVAL_HOLD) */
+  height: 300svh; /* a descida do globo até o Brasil */
   background: radial-gradient(ellipse at 65% 45%, #ffffff 0%, var(--graphite-950) 62%);
   color: var(--snow);
 }
@@ -1713,6 +1727,9 @@ select {
 }
 
 @media (max-width: 760px) {
+  :root {
+    --masthead-h: 96px; /* o cabeçalho quebra em duas linhas */
+  }
   .masthead {
     gap: 12px;
     flex-wrap: wrap;
@@ -1720,7 +1737,7 @@ select {
   }
   .masthead__credit {
     order: 3;
-    width: 100%;
+    margin-left: auto;
     font-size: 12px;
   }
   .masthead__nav {

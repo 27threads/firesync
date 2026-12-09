@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>firesync · Two satellites. One fire history.</title>
-    <meta name="description" content="A harmonized record of MODIS and VIIRS fire detections since 2003. See whether recent fire activity is typical for a place and season. Data: NASA FIRMS." />
-    <meta property="og:title" content="firesync · Two satellites. One fire history." />
-    <meta property="og:description" content="MODIS and VIIRS fire detections on one comparable scale since 2003, with recent activity compared to what is typical. Data: NASA FIRMS." />
+    <title>firesync · Where the fire is now</title>
+    <meta name="description" content="Live fire map of Brazil for the people who fight fires: VIIRS and MODIS detections (NASA FIRMS) ranked strongest first, the 14-day risk and each place&#39;s fire season since 2003." />
+    <meta property="og:title" content="firesync · Where the fire is now" />
+    <meta property="og:description" content="Where the fire is now, where it may go and how to get there. VIIRS and MODIS detections (NASA FIRMS) for incident commanders and crews." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
     <meta name="theme-color" content="#111315" />
@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://tiles.maps.eox.at" />
   </head>
   <body>
-    <a class="skip-link" href="#explore">Skip to the explorer</a>
+    <a class="skip-link" href="#top">Skip to the map</a>
 
     <header class="masthead">
       <a class="brand" href="#top" aria-label="firesync, back to top">
@@ -23,7 +23,9 @@
         firesync
       </a>
       <nav class="masthead__nav" aria-label="Main">
-        <a href="#explore">Explore</a>
+        <a href="#top">Map</a>
+        <a href="#explore">Area</a>
+        <a href="#about">About</a>
         <a href="#method">Method</a>
         <a href="#credits">Data</a>
       </nav>
@@ -32,24 +34,30 @@
     </header>
 
     <main>
-      <div id="top">
-        <div id="opening-root">
-          <section class="opening opening--static" aria-labelledby="opening-title">
-            <div class="opening__copy">
-              <h1 id="opening-title" class="opening__brand">firesync<span>.</span></h1>
-              <div class="opening__chapter">
-                <h2>Is this fire normal?<br />Here, this season.</h2>
-                <p>NASA FIRMS shows where fire is. firesync tells you if it's normal.</p>
-              </div>
-              <a class="btn btn--primary" href="#explore">Explore an area</a>
-            </div>
-          </section>
-        </div>
+      <div id="top" class="map-first">
+        <h1 class="visually-hidden">firesync · fire now in Brazil</h1>
+        <div id="map-root"></div>
+        <noscript><p class="map-first__noscript">The fire map needs JavaScript. The method and data sources below are readable without it.</p></noscript>
       </div>
 
       <section id="explore" class="explore" aria-labelledby="explore-title">
         <div id="tool-root"></div>
         <noscript><p class="explore__noscript">The explorer needs JavaScript. The method and data sources below are readable without it.</p></noscript>
+      </section>
+
+      <section id="about" class="about" aria-label="About firesync">
+        <div id="opening-root">
+          <section class="opening opening--static">
+            <div class="opening__copy">
+              <p class="opening__brand">firesync<span>.</span></p>
+              <div class="opening__chapter">
+                <h2>Where the fire is,<br />where it goes, how to get there.</h2>
+                <p>NASA data for the people who fight fires.</p>
+              </div>
+              <a class="btn btn--primary" href="#top">Back to the map</a>
+            </div>
+          </section>
+        </div>
       </section>
 
       <section id="method" class="method" aria-labelledby="method-title">

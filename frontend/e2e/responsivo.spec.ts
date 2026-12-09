@@ -76,8 +76,7 @@ test.describe('Responsividade', () => {
 
   test('R8: no celular, os controles do mapa do hero não se cobrem, com o card de legenda e filtros aberto ou fechado', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
-    // O mapa do hero só monta quando a abertura chega nele.
-    await page.getByText('A área no mapa', { exact: true }).first().click();
+    // O mapa é a primeira tela: monta ao abrir a página.
     await expect(page.locator('.hm-next')).toBeVisible({ timeout: 15_000 });
     const pares = [
       ['.hm-toolbar', '.hm-key'],

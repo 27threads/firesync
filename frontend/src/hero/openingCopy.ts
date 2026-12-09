@@ -4,13 +4,13 @@ export interface OpeningChapter {
   copy: string;
 }
 
-export const OPENING_AUDIENCE = 'NASA Space Apps 2026 · para brigadas, defesa civil e gestores de território';
+export const OPENING_AUDIENCE = 'NASA Space Apps 2026 · para quem combate o fogo: comandantes e brigadas';
 
 export const OPENING_CHAPTERS: readonly OpeningChapter[] = [
   {
-    label: 'Nosso planeta',
-    title: ['Esse fogo é normal?', 'Aqui, nesta época.'],
-    copy: 'O NASA FIRMS mostra onde há fogo. O firesync diz se isso é normal.',
+    label: 'Sobre o firesync',
+    title: ['Onde está o fogo,', 'para onde vai e como chegar.'],
+    copy: 'Dados da NASA para quem combate o fogo: o que o satélite viu agora, o risco dos próximos 14 dias e a temporada de cada lugar.',
   },
   {
     label: 'O histórico',
@@ -18,9 +18,9 @@ export const OPENING_CHAPTERS: readonly OpeningChapter[] = [
     copy: 'MODIS e VIIRS unidos numa só série mensal desde 2003, com a faixa de incerteza à vista.',
   },
   {
-    label: 'O seu lugar',
-    title: ['O presente.', 'Com contexto.'],
-    copy: 'Compare os últimos 7 dias com o que é típico para a mesma área e época.',
+    label: 'A decisão',
+    title: ['Da mais forte', 'para a mais fraca.'],
+    copy: 'A fila de triagem ordena as ocorrências na vista pela potência, com o lugar e as áreas protegidas de cada uma.',
   },
 ];
 

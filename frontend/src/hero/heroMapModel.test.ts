@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PriorityCell, RecentHexagonProperties } from '../api/types';
 import {
+  latestPass,
   DEFAULT_FILTERS,
   HERO_AREA_EVENT,
   announceArea,
@@ -162,6 +163,11 @@ describe('Where to look first agrupado por risco', () => {
 });
 
 describe('horário e frescor', () => {
+  test('a passagem mais recente na vista é a do pixel visto por último; sem pixel, não há', () => {
+    expect(latestPass(['2026-12-09T04:10:00Z', '2026-12-09T16:42:00Z', '2026-12-08T17:05:00Z'])).toBe('2026-12-09T16:42:00Z');
+    expect(latestPass([])).toBeNull();
+    expect(latestPass(['não é data'])).toBeNull();
+  });
   test('o horário do risco sai em Brasília', () => {
     expect(brasiliaLabel('2026-11-15T14:54:13Z')).toBe('15 de nov., 11:54');
   });

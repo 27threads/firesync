@@ -133,4 +133,20 @@ describe('index.html (static page shell)', () => {
   it('has the mount point for the interactive tool', () => {
     expect(doc.getElementById('tool-root')).not.toBeNull();
   });
+
+  it('abre no mapa do fogo: o mapa é a primeira seção, com o h1 da página, e o globo vai para o Sobre', () => {
+    const sections = Array.from(doc.querySelectorAll('main > *')).map((el) => el.id);
+    expect(sections.slice(0, 3)).toEqual(['top', 'explore', 'about']);
+    expect(doc.querySelector('#top #map-root')).not.toBeNull();
+    expect(doc.querySelectorAll('h1')).toHaveLength(1);
+    expect(doc.querySelector('#top h1')).not.toBeNull();
+    expect(doc.querySelector('#about #opening-root')).not.toBeNull();
+    const nav = Array.from(doc.querySelectorAll('.masthead__nav a')).map((a) => a.getAttribute('href'));
+    expect(nav).toEqual(['#top', '#explore', '#about', '#method', '#credits']);
+  });
+
+  it('fala com quem combate o fogo, não pergunta se o fogo é normal', () => {
+    expect(doc.title).toMatch(/onde está o fogo/i);
+    expect(doc.body.textContent).not.toMatch(/esse fogo é normal/i);
+  });
 });

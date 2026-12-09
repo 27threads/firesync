@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>firesync · Dois satélites. Uma história do fogo.</title>
-    <meta name="description" content="Uma série harmonizada das detecções de fogo do MODIS e do VIIRS desde 2003. Veja se o fogo recente é típico para o lugar e a época. Dados: NASA FIRMS." />
-    <meta property="og:title" content="firesync · Dois satélites. Uma história do fogo." />
-    <meta property="og:description" content="Detecções de fogo do MODIS e do VIIRS numa mesma escala desde 2003, com o fogo recente comparado ao típico. Dados: NASA FIRMS." />
+    <title>firesync · Onde está o fogo agora</title>
+    <meta name="description" content="Mapa do fogo agora no Brasil, para quem combate o fogo: detecções do VIIRS e do MODIS (NASA FIRMS) da mais forte para a mais fraca, risco dos próximos 14 dias e a temporada de cada lugar desde 2003." />
+    <meta property="og:title" content="firesync · Onde está o fogo agora" />
+    <meta property="og:description" content="Onde está o fogo agora, para onde pode ir e como chegar. Detecções do VIIRS e do MODIS (NASA FIRMS) para comandantes e brigadas." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
     <meta name="theme-color" content="#111315" />
@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://tiles.maps.eox.at" />
   </head>
   <body>
-    <a class="skip-link" href="#explore">Pular para o explorador</a>
+    <a class="skip-link" href="#top">Pular para o mapa</a>
 
     <header class="masthead">
       <a class="brand" href="#top" aria-label="firesync, voltar ao topo">
@@ -23,7 +23,9 @@
         firesync
       </a>
       <nav class="masthead__nav" aria-label="Principal">
-        <a href="#explore">Explorar</a>
+        <a href="#top">Mapa</a>
+        <a href="#explore">Área</a>
+        <a href="#about">Sobre</a>
         <a href="#method">Método</a>
         <a href="#credits">Dados</a>
       </nav>
@@ -32,24 +34,30 @@
     </header>
 
     <main>
-      <div id="top">
-        <div id="opening-root">
-          <section class="opening opening--static" aria-labelledby="opening-title">
-            <div class="opening__copy">
-              <h1 id="opening-title" class="opening__brand">firesync<span>.</span></h1>
-              <div class="opening__chapter">
-                <h2>Esse fogo é normal?<br />Aqui, nesta época.</h2>
-                <p>O NASA FIRMS mostra onde há fogo. O firesync mostra se ele é normal.</p>
-              </div>
-              <a class="btn btn--primary" href="#explore">Explore uma área</a>
-            </div>
-          </section>
-        </div>
+      <div id="top" class="map-first">
+        <h1 class="visually-hidden">firesync · fogo agora no Brasil</h1>
+        <div id="map-root"></div>
+        <noscript><p class="map-first__noscript">O mapa do fogo precisa de JavaScript. O método e as fontes de dados abaixo podem ser lidos sem ele.</p></noscript>
       </div>
 
       <section id="explore" class="explore" aria-labelledby="explore-title">
         <div id="tool-root"></div>
         <noscript><p class="explore__noscript">O explorador precisa de JavaScript. O método e as fontes de dados abaixo podem ser lidos sem ele.</p></noscript>
+      </section>
+
+      <section id="about" class="about" aria-label="Sobre o firesync">
+        <div id="opening-root">
+          <section class="opening opening--static">
+            <div class="opening__copy">
+              <p class="opening__brand">firesync<span>.</span></p>
+              <div class="opening__chapter">
+                <h2>Onde está o fogo,<br />para onde vai e como chegar.</h2>
+                <p>Dados da NASA para quem combate o fogo.</p>
+              </div>
+              <a class="btn btn--primary" href="#top">Voltar ao mapa</a>
+            </div>
+          </section>
+        </div>
       </section>
 
       <section id="method" class="method" aria-labelledby="method-title">

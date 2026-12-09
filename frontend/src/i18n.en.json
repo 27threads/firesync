@@ -126,7 +126,6 @@
   "'Estradas e rios'": "'Roads and rivers'",
   "'Estradas, rios e lugares do OpenStreetMap'": "'Roads, rivers and places from OpenStreetMap'",
   "'Focos por área · últimas 24 h'": "'Detections by area · last 24 h'",
-  "'Focos vistos nas últimas 24 horas'": "'Hot spots seen in the last 24 hours'",
   "'Fogo agora'": "'Fire now'",
   "'Hora da atualização indisponível'": "'Update time unavailable'",
   "'Imagem mais recente'": "'Latest image'",
@@ -135,7 +134,6 @@
   "'Link copiado'": "'Link copied'",
   "'Olha 14 dias à frente'": "'Looks 14 days ahead'",
   "'Os dados podem estar atrasados'": "'Data may be delayed'",
-  "'Os focos recentes ainda podem mudar'": "'Recent hot spots can still change'",
   "'Os focos recentes estão indisponíveis.'": "'The recent hot spots are unavailable.'",
   "'Potência do fogo, FRP (MW) · últimas 24 h'": "'Fire power, FRP (MW) · last 24 h'",
   "'Potência do fogo por área, FRP (MW) · 24 h'": "'Fire power by area, FRP (MW) · 24 h'",
@@ -207,7 +205,12 @@
   ">Os focos recentes (NASA FIRMS, VIIRS) ainda podem mudar. O satélite não separa incêndio de queima agrícola.": "Recent hot spots (NASA FIRMS, VIIRS) can still change. The satellite does not tell wildfire from agricultural burning.",
   "` · ${fmt(item.strong)} ${item.strong === 1 ? 'forte' : 'fortes'}`": "` · ${fmt(item.strong)} strong`",
   "`Extensão de ${item.lengthKm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`": "`${item.lengthKm.toLocaleString('en-US', { maximumFractionDigits: 1 })} km long`",
-  ">GOES vê fogo agora": "GOES sees fire now"
+  ">GOES vê fogo agora": "GOES sees fire now",
+  "`Satélite passou ${agoLabel(lastPass, clock)} (${brasiliaLabel(lastPass)}, Brasília)`": "`Satellite pass ${agoLabel(lastPass, clock)} (${brasiliaLabel(lastPass)}, Brasília time)`",
+  "'Hora do pixel mais recente na vista'": "'Time of the latest pixel in view'",
+  "'O que o satélite viu nas últimas 24 horas'": "'What the satellite saw in the last 24 hours'",
+  "'Toque num pixel para ver a hora dele'": "'Tap a pixel to see its time'",
+  "'Aproxime para ver a hora de cada passagem'": "'Zoom in to see the time of each pass'"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -222,8 +225,8 @@
   "'Terra indígena'": "'Indigenous land'"
  },
  "src/hero/OrbitalOpening.tsx": {
-  ">Explore uma área": "Explore an area",
-  ">Terra e satélites: NASA · Escala e órbitas ilustrativas": "Earth and spacecraft: NASA · Illustrative scale and orbits"
+  ">Terra e satélites: NASA · Escala e órbitas ilustrativas": "Earth and spacecraft: NASA · Illustrative scale and orbits",
+  ">Voltar ao mapa": "Back to the map"
  },
  "src/hero/OrbitalScene.tsx": {
   "\"Superfície da Terra\"": "\"Earth surface\"",
@@ -393,20 +396,20 @@
   "`Área perto de ${coordinates(lat, lon)}`": "`Area near ${coordinates(lat, lon)}`"
  },
  "src/hero/openingCopy.ts": {
-  "'Aqui, nesta época.'": "'Here, this season.'",
-  "'Com contexto.'": "'In context.'",
-  "'Compare os últimos 7 dias com o que é típico para a mesma área e época.'": "'Compare the last 7 days with what is typical for the same area and season.'",
   "'Dados: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20, NOAA-21)'": "'Data: NASA FIRMS · MODIS C6.1 (Aqua) · VIIRS C2 (S-NPP, NOAA-20, NOAA-21)'",
   "'Dois satélites.'": "'Two satellites.'",
-  "'Esse fogo é normal?'": "'Is this fire normal?'",
   "'MODIS e VIIRS unidos numa só série mensal desde 2003, com a faixa de incerteza à vista.'": "'MODIS and VIIRS harmonized into one monthly record since 2003, with the uncertainty shown.'",
-  "'NASA Space Apps 2026 · para brigadas, defesa civil e gestores de território'": "'NASA Space Apps 2026 · for fire brigades, civil defense and land managers'",
-  "'Nosso planeta'": "'Our planet'",
-  "'O NASA FIRMS mostra onde há fogo. O firesync diz se isso é normal.'": "\"NASA FIRMS shows where fire is. firesync tells you if it's normal.\"",
   "'O histórico'": "'The record'",
-  "'O presente.'": "'The present.'",
-  "'O seu lugar'": "'Your place'",
-  "'Uma história do fogo.'": "'One fire history.'"
+  "'Uma história do fogo.'": "'One fire history.'",
+  "'NASA Space Apps 2026 · para quem combate o fogo: comandantes e brigadas'": "'NASA Space Apps 2026 · for the people who fight fires: incident commanders and crews'",
+  "'Sobre o firesync'": "'About firesync'",
+  "'Onde está o fogo,'": "'Where the fire is,'",
+  "'para onde vai e como chegar.'": "'where it goes, how to get there.'",
+  "'Dados da NASA para quem combate o fogo: o que o satélite viu agora, o risco dos próximos 14 dias e a temporada de cada lugar.'": "'NASA data for the people who fight fires: what the satellite sees now, the risk for the next 14 days and the fire season of each place.'",
+  "'A decisão'": "'The decision'",
+  "'Da mais forte'": "'Strongest first,'",
+  "'para a mais fraca.'": "'weakest last.'",
+  "'A fila de triagem ordena as ocorrências na vista pela potência, com o lugar e as áreas protegidas de cada uma.'": "'The triage queue ranks the fire occurrences in view by power, with the place and protected areas of each one.'"
  },
  "src/hero/terrain.ts": {
   "'inclinação forte: o fogo sobe mais rápido morro acima'": "'steep slope: fire climbs faster uphill'",

@@ -142,6 +142,20 @@ export function agoLabel(updatedIso: string, now: number = Date.now()): string {
   return hours < 1 ? `há ${Math.floor(hours * 60)} min` : `há ${Math.floor(hours)} h`;
 }
 
+/** A passagem de satélite mais recente entre os pixels na vista (ISO, UTC). Sem pixel com hora válida, null. */
+export function latestPass(times: readonly string[]): string | null {
+  let best: string | null = null;
+  let bestMs = -Infinity;
+  for (const t of times) {
+    const ms = Date.parse(t);
+    if (Number.isFinite(ms) && ms > bestMs) {
+      best = t;
+      bestMs = ms;
+    }
+  }
+  return best;
+}
+
 export type Staleness = 'current' | 'delayed' | 'outdated';
 export function staleness(updatedIso: string, now: number = Date.now()): Staleness {
   const hours = (now - Date.parse(updatedIso)) / 3_600_000;

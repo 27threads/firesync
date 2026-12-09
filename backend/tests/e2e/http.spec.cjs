@@ -3,11 +3,10 @@ const { test, expect } = require('../../../frontend/e2e/node_modules/@playwright
 const { readFile } = require('node:fs/promises');
 
 test('uses all five real endpoints and downloads the audit ZIP', async ({ page }) => {
-  await page.goto('/');
-  // The area is chosen on the hero map (the duplicate selector below it left in phase 1). The map asks for the recent
-  // hot spots once the opening reaches it.
+  // The fire map is the first screen (phase 1): it asks for the recent hot spots as soon as the page opens, and the
+  // area is chosen on it.
   const mapResponse = page.waitForResponse(r => r.url().includes('/api/v1/detections/recent') && r.status() === 200);
-  await page.locator('.opening').evaluate((el) => window.scrollTo(0, el.offsetTop + el.offsetHeight - window.innerHeight));
+  await page.goto('/');
   const map = await (await mapResponse).json();
   expect(map.type).toBe('FeatureCollection');
   expect(map.total_detections).toBeGreaterThan(0);
@@ -36,7 +35,7 @@ test('uses all five real endpoints and downloads the audit ZIP', async ({ page }
   expect(bytes.includes(Buffer.from('metadata.json'))).toBe(true);
   expect(bytes.includes(Buffer.from('detections.csv'))).toBe(true);
 
-  await page.locator('.opening').evaluate((el) => window.scrollTo(0, el.offsetTop + el.offsetHeight - window.innerHeight));
+  await page.locator('#top').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: /coordenadas/i }).click();
   await page.getByLabel(/latitude/i).fill('48.8');
   await page.getByLabel(/longitude/i).fill('2.3');

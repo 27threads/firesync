@@ -17,6 +17,7 @@ import {
   type HeroFilters,
   type HeroMode,
   agoLabel,
+  latestPass,
   announceArea,
   brasiliaLabel,
   frpColor,
@@ -307,13 +308,12 @@ export default function HeroMap({ active, onNext }: Props) {
     backdropLayer.current = backdrop;
   }, [basemap, imageDate, ready]);
 
-  // O mapa tem o tamanho certo só depois que a descida termina.
+  // Ao ficar ativo (e ao carregar), o mapa mede de novo o espaço que ocupa.
   useEffect(() => {
     if (active) mapRef.current?.invalidateSize({ animate: false });
   }, [active, ready]);
 
-  // Roda do mouse: rolar para baixo aproxima (como na descida do globo) e, no enquadramento inicial,
-  // rolar para cima deixa a página subir de volta ao planeta.
+  // Roda do mouse: rolar para baixo aproxima e para cima afasta, sem rolar a página.
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !active || !map) return;
@@ -333,7 +333,7 @@ export default function HeroMap({ active, onNext }: Props) {
       raf = requestAnimationFrame(step);
     };
     // The wheel over the map only zooms, never scrolls the page (review on 15/11: zooming out sent people back up).
-    // The buttons "Back to the globe" and "See the fire calendar" are the ways out.
+    // The page menu and the "See the fire season in this area" button are the ways out.
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 33 : 120;
@@ -430,6 +430,8 @@ export default function HeroMap({ active, onNext }: Props) {
     return triageFromFronts(inputs);
   }, [data, mode, filters.intensities]);
   const triageCount = triageSummary(triage);
+  // De perto, cada pixel tem a hora da passagem: o comandante vê há quanto tempo o satélite olhou para a vista.
+  const lastPass = useMemo(() => (data?.mode === 'points' ? latestPass(data.features.map((f) => f.properties.acquired_utc)) : null), [data]);
   useEffect(() => {
     setShown(PAGE);
     setGroupShown({});
@@ -1146,14 +1148,16 @@ export default function HeroMap({ active, onNext }: Props) {
               ? risk
                 ? `Risco calculado em ${brasiliaLabel(risk.scored_at)} (Brasília)`
                 : 'Risco indisponível nesta vista'
-              : data
+              : lastPass
+                ? `Satélite passou ${agoLabel(lastPass, clock)} (${brasiliaLabel(lastPass)}, Brasília)`
+                : data
                 ? `Dados atualizados ${agoLabel(data.updated_at, clock)}`
                 : loading
                   ? 'Carregando os focos recentes…'
                   : 'Hora da atualização indisponível'}
           </strong>
-          <span>{mode === 'risk' ? 'Olha 14 dias à frente' : 'Focos vistos nas últimas 24 horas'}</span>
-          <span>{mode === 'risk' ? 'Baseado em quantas vezes houve fogo depois, no passado. Não é garantia.' : 'Os focos recentes ainda podem mudar'}</span>
+          <span>{mode === 'risk' ? 'Olha 14 dias à frente' : lastPass ? 'Hora do pixel mais recente na vista' : 'O que o satélite viu nas últimas 24 horas'}</span>
+          <span>{mode === 'risk' ? 'Baseado em quantas vezes houve fogo depois, no passado. Não é garantia.' : lastPass ? 'Toque num pixel para ver a hora dele' : 'Aproxime para ver a hora de cada passagem'}</span>
           {error && (
             <span className="hm-alert">
               A API não respondeu.{' '}
