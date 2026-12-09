@@ -797,6 +797,10 @@
 .hm-footnote {
   z-index: 10;
 }
+/* Os menus da barra (busca, "Mais opções") abrem por cima do cartão de status, que no celular fica logo embaixo. */
+.hm-toolbar {
+  z-index: 11;
+}
 
 .hm-tool {
   display: inline-flex;
