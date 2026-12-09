@@ -19,3 +19,13 @@ describe('Content-Security-Policy (public/_headers)', () => {
     expect(cspDirective('img-src')).toContain('blob:');
   });
 });
+
+describe('Permissions-Policy (public/_headers)', () => {
+  it('libera a localização só para o próprio site: o botão "Mostrar onde estou" usa o GPS do aparelho', () => {
+    const headers = readFileSync(join(__dirname, '..', 'public', '_headers'), 'utf-8');
+    const policy = headers.match(/Permissions-Policy:\s*(.+)/)?.[1] ?? '';
+    expect(policy).toContain('geolocation=(self)');
+    expect(policy).toContain('camera=()');
+    expect(policy).toContain('microphone=()');
+  });
+});
