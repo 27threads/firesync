@@ -25,17 +25,6 @@ export function smoothPhase(value: number, start: number, end: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Quanto da abertura já passou: 0 com o topo da seção no topo da janela, 1 quando a parte fixa termina. */
-export function journeyProgress(sectionTop: number, sectionHeight: number, viewportHeight: number): number {
-  const distance = Math.max(1, sectionHeight - viewportHeight);
-  return Math.max(0, Math.min(1, -sectionTop / distance));
-}
-
-export function chapterAt(progress: number): number {
-  if (progress < 0.25) return 0;
-  return progress < 0.6 ? 1 : 2;
-}
-
 /** O globo gira parado; na descida a rotação congela e a superfície se alinha ao mapa. */
 export const advanceGlobeRotation = (angle: number, delta: number, progress: number, running: boolean) =>
   running && progress < 0.02 ? angle + delta * 0.015 : angle;

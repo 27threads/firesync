@@ -138,7 +138,7 @@ describe('index.html (static page shell)', () => {
     expect(doc.getElementById('tool-root')).not.toBeNull();
   });
 
-  it('abre no mapa do fogo: o mapa é a primeira seção, com o h1 da página, e o globo vai para o Sobre', () => {
+  it('abre no mapa do fogo: o mapa é a primeira seção, com o h1 da página, e o Sobre é só texto (o globo é a abertura)', () => {
     const sections = Array.from(doc.querySelectorAll('main > *')).map((el) => el.id);
     expect(sections.slice(0, 3)).toEqual(['top', 'explore', 'about']);
     expect(doc.querySelector('#top #map-root')).not.toBeNull();

@@ -6,11 +6,17 @@ import aquaUrl from './assets/aqua.glb?url';
 import suomiUrl from './assets/suomi-npp.glb?url';
 import earthUrl from './assets/earth-surface.jpg?url';
 import fastEarthUrl from './assets/earth-fast.jpg?url';
-import { SPACECRAFT_LABELS } from './openingCopy';
 import { advanceGlobeRotation, BLUE_MARBLE_TILES, mercatorLatitude, openingLayout, smoothPhase, SPACECRAFT_LIGHT, surfaceCameraDistance, SURFACE_VIEW, tilePosition } from './globeTransition';
 
 // Portada do protótipo feito no Lovable. Geometria só de apresentação: não são efemérides nem coordenadas de focos.
-export default function OrbitalScene({ playing, progress, onSurfaceReady, onGlobeReady }: { playing: boolean; progress: MutableRefObject<number>; onSurfaceReady?: () => void; onGlobeReady?: () => void }) {
+// A série usa o MODIS só do Aqua e um VIIRS por vez: S-NPP até 2 nov 2026, NOAA-20 depois.
+const SPACECRAFT_LABELS = [
+  { sensor: 'MODIS', spacecraft: 'Aqua' },
+  { sensor: 'VIIRS', spacecraft: 'S-NPP → NOAA-20' },
+] as const;
+
+// `stackedShift`: no celular, quanto o globo desce (px) para dar lugar ao texto; a abertura da primeira visita o sobe.
+export default function OrbitalScene({ playing, progress, onSurfaceReady, onGlobeReady, stackedShift = 93.5 }: { playing: boolean; progress: MutableRefObject<number>; onSurfaceReady?: () => void; onGlobeReady?: () => void; stackedShift?: number }) {
   const host = useRef<HTMLDivElement>(null);
   const animate = useRef(playing);
   const surfaceReady = useRef(onSurfaceReady); surfaceReady.current = onSurfaceReady;
@@ -311,7 +317,7 @@ export default function OrbitalScene({ playing, progress, onSurfaceReady, onGlob
       const width = element.clientWidth;
       const height = element.clientHeight;
       const stacked = openingLayout(width) === 'stacked';
-      camera.setViewOffset(width, height, stacked ? 0 : -width * 0.15 * (1 - descent), -(stacked ? 93.5 : 13) * (1 - descent), width, height);
+      camera.setViewOffset(width, height, stacked ? 0 : -width * 0.15 * (1 - descent), -(stacked ? stackedShift : 13) * (1 - descent), width, height);
       renderer.domElement.dataset['cameraDistance'] = camera.position.z.toFixed(3);
       renderer.domElement.dataset['surfaceMorph'] = flatten.toFixed(3);
       renderer.domElement.dataset['earthRotation'] = earthRotation.toFixed(4);
