@@ -42,9 +42,7 @@ test.describe('Responsividade', () => {
 
   test('R3: no celular, o texto dos gráficos tem pelo menos 10 px', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
-    for (const seletor of ['#explore .calendar-svg-root', '#explore svg.chart']) {
-      expect(await menorTextoEmPx(page, seletor), seletor).toBeGreaterThanOrEqual(10);
-    }
+    expect(await menorTextoEmPx(page, '#explore .calendar-svg-root')).toBeGreaterThanOrEqual(10);
   });
 
   test('R4: no celular, o calendário mostra os 12 meses sem rolar para o lado', async ({ page }) => {
@@ -59,7 +57,8 @@ test.describe('Responsividade', () => {
     test.skip(testInfo.project.name !== 'celular', 'só na tela de toque');
     await abrirSemApi(page, CELULAR);
     const botoes = [
-      page.getByRole('button', { name: /^Pergunta 1/ }),
+      page.locator('.cal-numbers > summary'),
+      page.locator('.usual > summary'),
     ];
     for (const botao of botoes) {
       await botao.scrollIntoViewIfNeeded();
@@ -78,7 +77,7 @@ test.describe('Responsividade', () => {
   test('R8: no celular, os controles do mapa do hero não se cobrem, com o card de legenda e filtros aberto ou fechado', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
     // O mapa do hero só monta quando a abertura chega nele.
-    await page.getByText('Explore uma área', { exact: true }).first().click();
+    await page.getByText('A área no mapa', { exact: true }).first().click();
     await expect(page.locator('.hm-next')).toBeVisible({ timeout: 15_000 });
     const pares = [
       ['.hm-toolbar', '.hm-key'],
@@ -105,6 +104,7 @@ test.describe('Responsividade', () => {
   test('R11: em telas médias, o detalhe do mês e o calendário não ficam por cima da tabela', async ({ page }) => {
     await abrirSemApi(page, { width: 1100, height: 900 });
     await page.locator('#explore [role="gridcell"]').nth(20).click();
+    await page.locator('.cal-numbers > summary').click();
     const caixa = async (s: string) => (await page.locator(s).first().boundingBox())!;
     const tabela = await caixa('.cal-table-wrap');
     for (const s of ['.month-detail', '.calendar-scroll']) {
@@ -123,10 +123,10 @@ test.describe('Responsividade', () => {
     expect(largura).toBeLessThanOrEqual(visivel);
   });
 
-  test('R10: no celular, os números dos eixos dos gráficos não são cortados', async ({ page }) => {
+  test('R10: no celular, os textos do calendário não são cortados', async ({ page }) => {
     await abrirSemApi(page, CELULAR);
-    await page.locator('#explore svg.chart').first().scrollIntoViewIfNeeded();
-    const cortados = await page.locator('#explore svg.chart').evaluateAll((svgs) =>
+    await page.locator('#explore .calendar-svg-root').first().scrollIntoViewIfNeeded();
+    const cortados = await page.locator('#explore .calendar-svg-root').evaluateAll((svgs) =>
       svgs.flatMap((svg) => {
         const borda = svg.getBoundingClientRect();
         return [...svg.querySelectorAll('text')]

@@ -12,9 +12,6 @@ import type { ResultState } from '../state/explorerModel';
 import { Tooltip } from '../ui/Tooltip';
 import { NARROW_QUERY, useMediaQuery } from '../ui/useMediaQuery';
 import { MonthPanel } from './MonthPanel';
-import { SeasonalChart } from './SeasonalChart';
-import { YearLinesChart } from './yearLines';
-import { YearRanking } from './YearRanking';
 
 function monthLabel(key: string): string {
   const [y, m] = key.split('-').map(Number);
@@ -26,8 +23,6 @@ interface HistoryPanelProps {
   result: ResultState;
   selectedKey: string | null;
   onSelectKey: (key: string | null) => void;
-  highlightMonthIndex: number | null;
-  highlightYear: number | null;
   areaLabel: string;
   periodLabel: string;
   request: CalendarRequest | null;
@@ -128,8 +123,6 @@ export function HistoryPanel({
   result,
   selectedKey,
   onSelectKey,
-  highlightMonthIndex,
-  highlightYear,
   areaLabel,
   periodLabel,
   request,
@@ -143,7 +136,6 @@ export function HistoryPanel({
   const data = shown?.data ?? null;
   const model = useMemo(() => (data ? buildCalendar(data.months) : null), [data]);
   const selectedMonth = data && selectedKey ? data.months.find((m) => m.month === selectedKey) ?? null : null;
-  const includesEstimatedYears = data ? data.years.some((y) => y.complete && y.source !== 'observed_viirs') : false;
 
   const geometry = narrow ? FULL_NARROW_GEOMETRY : FULL_GEOMETRY;
   const { grid, width } = geometry;
@@ -201,9 +193,9 @@ export function HistoryPanel({
       <section aria-labelledby="history-title">
         <div className="section-head">
           <div>
-            <h2 id="history-title">Calendário do fogo</h2>
+            <h2 id="history-title">Temporada nesta área</h2>
             <p>
-              Detecções mensais na escala do VIIRS, {periodLabel}. Uma linha por ano, de janeiro a dezembro.
+              Em que meses o fogo costuma vir e quanto dura a temporada. Detecções por mês na escala do VIIRS, {periodLabel}, uma linha por ano.
               {shown?.isDemo ? ' Dados de demonstração.' : ''}
             </p>
           </div>
@@ -213,8 +205,7 @@ export function HistoryPanel({
           <EmptyHistory result={result} />
         ) : (
           <div className={result.kind === 'loading' ? 'is-loading' : undefined}>
-            {/* Chart and table side by side: the calendar is the core of the challenge (review on 15/11). */}
-            <div className="cal-duo">
+            {/* Um tipo de calendário só (decisão de 09/12/2026); a tabela fica como a versão em texto dele. */}
             <div className="calendar-block">
               <div>
                 <div className="calendar-scroll" style={{ position: 'relative' }}>
@@ -226,8 +217,6 @@ export function HistoryPanel({
                     label={`Calendário do fogo, detecções mensais, ${periodLabel}`}
                     selectedKey={selectedKey}
                     focusKey={focusKey}
-                    highlightMonthIndex={highlightMonthIndex}
-                    highlightYear={highlightYear}
                     onFocusKeyChange={setFocusKey}
                     onSelect={(cell) => onSelectKey(cell.month ? cell.key : null)}
                     onHover={(cell, anchor) => setHover(cell && anchor ? { cell, anchor } : null)}
@@ -274,15 +263,10 @@ export function HistoryPanel({
               </div>
               <MonthPanel month={selectedMonth} months={data.months} />
             </div>
-            <CalendarTable data={data} selectedKey={selectedKey} onSelectKey={onSelectKey} />
-            </div>
-
-            <YearLinesChart months={data.months} seasonality={data.seasonality} highlightYear={highlightYear} />
-
-            <div className="context-grid">
-              <SeasonalChart seasonality={data.seasonality} includesEstimatedYears={includesEstimatedYears} highlightMonthIndex={highlightMonthIndex} />
-              <YearRanking years={data.years} highlightYear={highlightYear} />
-            </div>
+            <details className="cal-numbers">
+              <summary>Ver os números mês a mês</summary>
+              <CalendarTable data={data} selectedKey={selectedKey} onSelectKey={onSelectKey} />
+            </details>
 
             <ExportBar data={data} isDemo={shown?.isDemo ?? false} request={request} areaLabel={areaLabel} periodLabel={periodLabel} />
           </div>

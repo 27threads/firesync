@@ -7,11 +7,14 @@
   ">Dados de demonstração": "Demo data",
   ">Dados de demonstração, não desta área": "Demo data, not this area",
   ">Dados do NASA FIRMS": "NASA FIRMS data",
-  ">Explore uma área": "Explore an area",
   ">Fora da cobertura": "Outside coverage",
   ">Não carregado": "Not loaded",
   ">Período": "Period",
-  ">Área": "Area"
+  ">Área": "Area",
+  ">A área no mapa": "The area on the map",
+  ">Para mudar a área, escolha uma região, desenhe ou digite coordenadas no mapa.": "To change the area, pick a region, draw it or type coordinates on the map.",
+  ">Comparado ao usual da época": "Compared with what is usual for the season",
+  ">Quanto fogo houve nos últimos dias, ao lado do que costuma haver nestas datas. É contexto da área, não um alerta.": "How much fire there was in the last few days, next to what is usual for these dates. It is context for the area, not an alert."
  },
  "src/api/client.ts": {
   "'A API não respondeu a tempo.'": "'The API did not answer in time.'",
@@ -19,34 +22,6 @@
   "`${message.replace(/\\.$/, '')}. Tente de novo em ${retryAfter} segundos.`": "`${message.replace(/\\.$/, '')}. Try again in ${retryAfter} seconds.`",
   "`Muitos pedidos seguidos. Tente de novo em ${retryAfter} segundos.`": "`Too many requests in a row. Try again in ${retryAfter} seconds.`",
   "`O pedido falhou com o status ${response.status}.`": "`Request failed with status ${response.status}.`"
- },
- "src/assistant/AssistantBubble.tsx": {
-  "\"Assistente de dados de fogo\"": "\"Fire data assistant\"",
-  "\"Enviar\"": "\"Send\"",
-  "\"Fechar o assistente\"": "\"Close assistant\"",
-  "\"Fontes\"": "\"Sources\"",
-  "\"O que você quer acompanhar?\"": "\"What do you want to monitor?\"",
-  "\"Pergunte sobre os dados de fogo\"": "\"Ask about fire data\"",
-  "\"Sua pergunta\"": "\"Your question\"",
-  "'2024 ficou acima do normal no Cerrado?'": "'Was 2024 above normal in the Cerrado?'",
-  "'Assistente indisponível, use o mapa.'": "'Assistant unavailable, use the map.'",
-  "'Baixar pacote de auditoria'": "'Download audit package'",
-  "'Faça um relatório do fogo do ano passado na Amazônia.'": "'Give me a fire report for last year in the Amazon.'",
-  "'O download falhou.'": "'Download failed.'",
-  "'Onde está queimando agora?'": "'Where is it burning right now?'",
-  "'Preparando o pacote de auditoria…'": "'Preparing audit package…'",
-  "'Qual foi o pior mês no Pantanal em 2020?'": "'What was the worst month in the Pantanal in 2020?'",
-  "'Quantos focos na Amazônia nos últimos 7 dias?'": "'How many hotspots in the Amazon in the last 7 days?'",
-  "'Ver no calendário'": "'Show on calendar'",
-  "'calendário'": "'calendar'",
-  "'lista de regiões'": "'region list'",
-  ">Dados de fogo da NASA, em palavras simples": "Fire data from NASA, in plain words",
-  ">Pensando…": "Thinking…",
-  ">Pergunte ao firesync": "Ask firesync",
-  ">Tentar de novo": "Retry",
-  "` · ${source.start} a ${source.end}`": "` · ${source.start} to ${source.end}`",
-  "`NASA FIRMS via firesync ${what}${where}${when} · versão dos dados ${source.data_version}`": "`NASA FIRMS via firesync ${what}${where}${when} · data version ${source.data_version}`",
-  "`mapa do fogo, últimas ${source.hours ?? 24} h`": "`fire map, last ${source.hours ?? 24} h`"
  },
  "src/calendar/CalendarSvg.tsx": {
   "' observado pelo VIIRS'": "' observed by VIIRS'",
@@ -102,22 +77,6 @@
   "`${signedCount(m.anomaly)}${pct} em relação à mediana de ${name}`": "`${signedCount(m.anomaly)}${pct} vs. the median for ${name}`",
   "`Faixa de incerteza ${formatCount(m.band_low)}–${formatCount(m.band_high)} (P5–P95)`": "`Uncertainty range ${formatCount(m.band_low)}–${formatCount(m.band_high)} (P5–P95)`"
  },
- "src/controls/SelectionPanel.tsx": {
-  "\"Área e período\"": "\"Area and period\"",
-  "'As regiões precisam da API'": "'Regions need the API'",
-  "'Carregando regiões…'": "'Loading regions…'",
-  "'Escolha uma região'": "'Choose a region'",
-  ">Aplicar período": "Apply period",
-  ">Até": "To",
-  ">De": "From",
-  ">Explore o exemplo": "Explore the example",
-  ">Mais opções: coordenadas e período": "More options: coordinates and period",
-  ">Mostrar esta área": "Show this area",
-  ">Ou escolha uma região abaixo. Para desenhar uma área, use Desenhar área no mapa do topo.": "Or pick a region below. To draw an area, use Draw area on the map at the top.",
-  ">Ponto e raio": "Point and radius",
-  ">Região": "Region",
-  ">Área e período": "Area and period"
- },
  "src/controls/areaPeriodModel.ts": {
   "'Digite um raio entre 1 e 200 km.'": "'Enter a radius between 1 and 200 km.'",
   "'Digite uma latitude entre -90 e 90.'": "'Enter a latitude between -90 and 90.'",
@@ -125,24 +84,6 @@
   "'O mês inicial não pode ser depois do mês final.'": "'Start month must not be after end month.'",
   "'Use o formato AAAA-MM para o mês inicial e o final.'": "'Use YYYY-MM format for start and end months.'",
   "`O período precisa estar entre ${DEFAULT_START_MONTH} e ${lastMonth}.`": "`Period must be between ${DEFAULT_START_MONTH} and ${lastMonth}.`"
- },
- "src/discovery/exampleStory.ts": {
-  "'Abaixo da faixa típica'": "'Below the typical range'",
-  "'Acima da faixa típica'": "'Above the typical range'",
-  "'Dentro da faixa típica'": "'Within the typical range'",
-  "'Em que mês o fogo costuma chegar ao pico aqui?'": "'When does fire activity usually peak here?'",
-  "'Os últimos 7 dias estão fora do comum para esta época?'": "'Are the last 7 days unusual for this time of year?'",
-  "'Qual ano teve mais detecções?'": "'Which year had the most detections?'",
-  "'estimado a partir do MODIS'": "'estimated from MODIS'",
-  "'observado pelo VIIRS'": "'observed by VIIRS'",
-  "'parte estimado a partir do MODIS, parte observado pelo VIIRS'": "'part estimated from MODIS, part observed by VIIRS'",
-  "`${STATUS_PHRASES[status]}: ${formatCount(w.detections)} detecções de ${formatDayRange(w.start, w.end)}, `": "`${STATUS_PHRASES[status]}: ${formatCount(w.detections)} detections from ${formatDayRange(w.start, w.end)}, `",
-  "`${name} tem a maior mediana: ${formatCount(peak.median)} detecções, `": "`${name} has the highest median: ${formatCount(peak.median)} detections, `",
-  "`${top.year} é o primeiro entre os anos completos: ${formatCount(top.detections)} detecções, ${origin}${band}.`": "`${top.year} ranks first among complete years: ${formatCount(top.detections)} detections, ${origin}${band}.`",
-  "`, faixa ${formatCount(top.band_low)}–${formatCount(top.band_high)}`": "`, range ${formatCount(top.band_low)}–${formatCount(top.band_high)}`",
-  "`contra uma faixa típica de ${formatWindowValue(w.typical_p25)}–${formatWindowValue(w.typical_p75)} `": "`against a typical ${formatWindowValue(w.typical_p25)}–${formatWindowValue(w.typical_p75)} `",
-  "`entre ${formatCount(peak.min)} e ${formatCount(peak.max)} em ${peak.n_years} anos completos.`": "`between ${formatCount(peak.min)} and ${formatCount(peak.max)} across ${peak.n_years} complete years.`",
-  "`nas mesmas datas (P25–P75 de ${formatCount(w.n_windows)} janelas em ${w.n_years} anos).`": "`for the same dates (P25–P75 of ${formatCount(w.n_windows)} windows across ${w.n_years} years).`"
  },
  "src/export/ExportBar.tsx": {
   "' Os arquivos da demonstração se chamam firesync-demo.'": "' Files from the demo are named firesync-demo.'",
@@ -477,10 +418,8 @@
   "' Dados de demonstração.'": "' Demo data.'",
   ">A área está fora da cobertura atual, então não há calendário para mostrar. Isso não é um registro de zero detecções.": "The area is outside the current coverage, so there is no calendar to show. This is not a record of zero detections.",
   ">As detecções mensais desta área vão aparecer aqui.": "Monthly detections for this area will appear here.",
-  ">Calendário do fogo": "Fire calendar",
   ">Carregando o histórico…": "Loading the record…",
   ">Detecções": "Detections",
-  ">Detecções mensais na escala do VIIRS,": "Monthly detections on the VIIRS scale,",
   ">Dias sem dados": "Days without data",
   ">Faixa de incerteza": "Uncertainty range",
   ">Fev 2012": "Feb 2012",
@@ -491,7 +430,11 @@
   ">Sem registro para esta área": "No record for this area",
   ">estimado": "estimated",
   ">observado": "observed",
-  "`Calendário do fogo, detecções mensais, ${periodLabel}`": "`Fire calendar, monthly detections, ${periodLabel}`"
+  "`Calendário do fogo, detecções mensais, ${periodLabel}`": "`Fire calendar, monthly detections, ${periodLabel}`",
+  ">Temporada nesta área": "Fire season in this area",
+  ">Em que meses o fogo costuma vir e quanto dura a temporada. Detecções por mês na escala do VIIRS,": "Which months fire usually comes and how long the season lasts. Detections per month on the VIIRS scale,",
+  "}, uma linha por ano.": "}, one row per year.",
+  ">Ver os números mês a mês": "See the numbers month by month"
  },
  "src/history/MonthPanel.tsx": {
   "\"Detalhe do mês\"": "\"Month detail\"",
@@ -504,32 +447,6 @@
   ">Fonte": "Source",
   ">Observações": "Notes",
   "`${d.title.split(' ')[0]} em todos os anos do período, com ${d.title} em destaque`": "`${d.title.split(' ')[0]} in every year of the period, with ${d.title} highlighted`"
- },
- "src/history/SeasonalChart.tsx": {
-  "'Inclui anos estimados a partir do MODIS.'": "'Includes years estimated from MODIS.'",
-  ">Mediana de detecções por mês": "Median detections per month",
-  ">Padrão da estação": "Seasonal pattern",
-  "` em ${model.nYears} anos completos`": "` across ${model.nYears} complete years`",
-  "`Padrão da estação. ${model.peak.name} tem a maior mediana, ${formatCount(model.peak.median)} detecções.`": "`Seasonal pattern. ${model.peak.name} has the highest median, ${formatCount(model.peak.median)} detections.`"
- },
- "src/history/YearRanking.tsx": {
-  ">Anos em ordem de detecções": "Years ranked by detections",
-  ">Só anos completos. As barras hachuradas são estimadas a partir do MODIS, com a faixa de incerteza como uma linha.": "Complete years only. Hatched bars are estimated from MODIS, with their uncertainty range as a line.",
-  "`${r.year}, ${formatCount(r.detections)} detecções até agora`": "`${r.year}, ${formatCount(r.detections)} detections so far`",
-  "`Anos em ordem de detecções, do maior para o menor: ${top5}.`": "`Years ranked by detections, highest first: ${top5}.`"
- },
- "src/history/yearLines.tsx": {
-  "' (cortada no alto)'": "' (cut at the top)'",
-  "' até agora'": "' so far'",
-  ">Até": "To",
-  ">Cada linha é um ano, de janeiro a dezembro. A faixa cinza vai do menor ao maior mês em": "Each line is one year, January to December. The grey band goes from the lowest to the highest month in",
-  ">De": "From",
-  ">Do menor ao maior": "Lowest to highest",
-  ">Este é um ano normal de fogo?": "Is this a normal fire year?",
-  "`${from} a ${to - 1}`": "`${from} to ${to - 1}`",
-  "`${to} é um ano normal de fogo?`": "`Is ${to} a normal fire year?`",
-  "`De ${from} a ${to} comparado ao histórico`": "`${from} to ${to} against the record`",
-  "`Detecções mensais de ${from} a ${to}${lastValue !== null ? `; ${formatCount(lastValue)} em ${MONTH_NAMES[lastIndex]} ${to}${soFar}` : ''}; comparadas do menor ao maior mês de ${nYears} anos completos.`": "`Monthly detections from ${from} to ${to}${lastValue !== null ? `; ${formatCount(lastValue)} in ${MONTH_NAMES[lastIndex]} ${to}${soFar}` : ''}; against the lowest to highest month of ${nYears} complete years.`"
  },
  "src/state/explorerModel.ts": {
   "'Ainda não há dados para esta área.'": "'No data for this area yet.'",
@@ -549,7 +466,6 @@
   "`Agora: ${formatCount(window.detections)} detecções; faixa típica de ${formatWindowValue(window.typical_p25)} a ${formatWindowValue(window.typical_p75)}, mediana ${formatWindowValue(window.typical_median)}.`": "`Current ${formatCount(window.detections)} detections; typical range ${formatWindowValue(window.typical_p25)} to ${formatWindowValue(window.typical_p75)}, median ${formatWindowValue(window.typical_median)}.`"
  },
  "src/summary/Summary.tsx": {
-  "\"Explore o exemplo\"": "\"Explore the example\"",
   "\"Mês até agora\"": "\"Month to date\"",
   "\"Últimos 7 dias\"": "\"Last 7 days\"",
   "' A demonstração mostra sempre o período inteiro; mudar o período precisa da API.'": "' The demo always shows its full period; changing the period needs the API.'",
@@ -565,18 +481,14 @@
   ">Cobertura parcial:": "Partial coverage:",
   ">Dados de demonstração": "Demo data",
   ">Dados de demonstração: valores ilustrativos do exemplo do contrato da API, para explorar a ferramenta sem a API.": "Demo data: illustrative values from the API contract example, shown so the tool can be explored without the API.",
-  ">Estas respostas descrevem os dados de demonstração, não um lugar real.": "These answers describe the demo data, not a real place.",
-  ">Explore o exemplo": "Explore the example",
-  ">O fogo recente é típico aqui?": "Is recent fire activity typical here?",
   ">O mês atual ainda está incompleto.": "The current month is still incomplete.",
   ">Os dias recentes vêm de dados em tempo quase real e são provisórios.": "Recent days come from near real-time data and are provisional.",
   ">Típico para estas datas:": "Typical for these dates:",
-  ">Ver o histórico longo": "View the long-term history",
   ">detecções": "detections",
   ">para estas datas, com dados até": "for these dates, with data through",
   "`${formatSignedPct(window.difference_pct)} em relação ao típico`": "`${formatSignedPct(window.difference_pct)} vs. typical`",
-  "`Pergunta ${i + 1}: ${s.question}`": "`Question ${i + 1}: ${s.question}`",
-  "`Tentar de novo em ${remaining} s`": "`Try again in ${remaining} s`"
+  "`Tentar de novo em ${remaining} s`": "`Try again in ${remaining} s`",
+  "\"Os últimos dias comparados ao usual da época\"": "\"The last few days compared with what is usual for the season\""
  },
  "src/summary/Verdict.tsx": {
   "\"Fogo agora\"": "\"Fire right now\"",

@@ -26,11 +26,32 @@ async function simularApi(page: Page, calendar: object = exemplo, recent: object
     r.fulfill({ json: recent }));
 }
 
+// A área se escolhe no mapa do topo (o seletor duplicado abaixo dele saiu na fase 1). O mapa só monta quando a abertura chega nele.
+async function irAoMapa(page: Page) {
+  await page.locator('.opening').evaluate((el) => window.scrollTo(0, (el as HTMLElement).offsetTop + (el as HTMLElement).offsetHeight - window.innerHeight));
+}
+
+async function escolherRegiao(page: Page, nome = 'Amazônia') {
+  await irAoMapa(page);
+  const doMapa = page.locator('.hm-select select');
+  await expect(doMapa.locator('option', { hasText: nome })).toBeAttached();
+  await doMapa.selectOption({ label: nome });
+}
+
+async function digitarPonto(page: Page, lat: string, lon: string, raio: string) {
+  await irAoMapa(page);
+  await page.getByRole('button', { name: /coordenadas/i }).click();
+  await page.getByLabel(/latitude/i).fill(lat);
+  await page.getByLabel(/longitude/i).fill(lon);
+  await page.getByLabel(/raio/i).fill(raio);
+  await page.getByRole('button', { name: /mostrar esta área/i }).click();
+}
+
 test.describe('Jornadas do usuário', () => {
   test('J1: escolhe uma região pronta e vê o calendário de 2003 até hoje', async ({ page }) => {
     await simularApi(page);
     await page.goto('/');
-    await page.getByRole('combobox', { name: /região/i }).selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
     const calendario = page.getByRole('grid', { name: /calendário do fogo/i });
     await expect(calendario).toBeVisible();
     await expect(calendario.getByRole('row')).toHaveCount(1 + 24); // cabeçalho + 2003..2026
@@ -42,11 +63,7 @@ test.describe('Jornadas do usuário', () => {
     // Ao abrir, o site já pede o calendário da primeira região; esta jornada espera o pedido do ponto digitado.
     const pedido = page.waitForRequest((r) => r.url().includes('/api/v1/calendar') && r.postDataJSON()?.area?.type === 'point');
     await page.goto('/');
-    await page.getByText(/mais opções/i).click();
-    await page.getByLabel(/latitude/i).fill('-3.1');
-    await page.getByLabel(/longitude/i).fill('-60.0');
-    await page.getByLabel(/raio/i).fill('25');
-    await page.getByRole('button', { name: /mostrar esta área/i }).click();
+    await digitarPonto(page, '-3.1', '-60.0', '25');
     expect((await pedido).postDataJSON().area).toMatchObject({ type: 'point', lat: -3.1, lon: -60, radius_km: 25 });
   });
 
@@ -56,7 +73,7 @@ test.describe('Jornadas do usuário', () => {
     // A busca inicial da primeira região terminou (ela também pede a região 1).
     await expect(page.locator('.selection-bar__fields dd').first()).toHaveText('Amazônia');
     // O mapa do hero só monta e liga quando a abertura chega nele.
-    await page.locator('.opening').evaluate((el) => window.scrollTo(0, el.offsetTop + el.offsetHeight - window.innerHeight));
+    await irAoMapa(page);
     const doMapa = page.locator('.hm-select select');
     await expect(doMapa.locator('option', { hasText: 'Amazônia' })).toBeAttached();
     const pedido = page.waitForRequest((r) => r.url().includes('/api/v1/calendar'));
@@ -70,18 +87,16 @@ test.describe('Jornadas do usuário', () => {
       coverage: { status: 'none', covered_fraction: 0, message: 'No data for this area yet. Current coverage: Brazil.' } };
     await simularApi(page, fora);
     await page.goto('/');
-    await page.getByText(/mais opções/i).click();
-    await page.getByLabel(/latitude/i).fill('48.8');
-    await page.getByLabel(/longitude/i).fill('2.3');
-    await page.getByRole('button', { name: /mostrar esta área/i }).click();
+    await digitarPonto(page, '48.8', '2.3', '25');
     await expect(page.getByText(/Current coverage: Brazil/)).toBeVisible();
     await expect(page.getByRole('grid', { name: /calendário do fogo/i })).toHaveCount(0);
   });
 
-  test('J5: vê os últimos 7 dias contra o normal da época, com a hora da atualização', async ({ page }) => {
+  test('J5: abre a comparação com o usual e vê os últimos 7 dias, com a hora da atualização', async ({ page }) => {
     await simularApi(page);
     await page.goto('/');
-    await page.getByRole('combobox', { name: /região/i }).selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
+    await page.getByText('Comparado ao usual da época').click();
     const card = page.getByRole('region', { name: /últimos 7 dias/i });
     await expect(card).toContainText(String(exemplo.recent.last_7_days.detections));
     await expect(card).toContainText(/\+54%/);
@@ -91,7 +106,7 @@ test.describe('Jornadas do usuário', () => {
   test('J6: mês estimado mostra a faixa de incerteza e o mês incompleto vem marcado', async ({ page }) => {
     await simularApi(page);
     await page.goto('/');
-    await page.getByRole('combobox', { name: /região/i }).selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
     await page.getByRole('gridcell', { name: /2010.*Set|Set.*2010/ }).hover();
     await expect(page.getByRole('tooltip')).toContainText(/faixa/i);
     await expect(page.getByRole('gridcell', { name: /2026.*Nov|Nov.*2026/ })).toHaveAttribute('aria-label', /incompleto/i);
@@ -102,7 +117,7 @@ test.describe('Jornadas do usuário', () => {
     await page.route('**/api/v1/export', (r) =>
       r.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK'), headers: { 'content-disposition': 'attachment; filename="firesync-2026-11-14.zip"' } }));
     await page.goto('/');
-    await page.getByRole('combobox', { name: /região/i }).selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: /pacote de auditoria/i }).click();
     expect((await download).suggestedFilename()).toMatch(/^firesync-\d{4}-\d{2}-\d{2}\.zip$/);
@@ -113,7 +128,7 @@ test.describe('Jornadas do usuário', () => {
     await simularApi(page, velho);
     await page.clock.setFixedTime(new Date('2026-11-14T15:00:00Z'));
     await page.goto('/');
-    await page.getByRole('combobox', { name: /região/i }).selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
     await expect(page.getByRole('alert')).toContainText(/podem estar desatualizados/i);
   });
 
@@ -122,7 +137,7 @@ test.describe('Jornadas do usuário', () => {
     await page.route('**/api/v1/calendar', (r) =>
       r.fulfill({ status: 429, headers: { 'retry-after': '30' }, json: { error: { code: 'rate_limited', message: 'Too many requests. Try again in 30 seconds.' } } }));
     await page.goto('/');
-    await page.getByRole('combobox', { name: /região/i }).selectOption({ label: 'Amazônia' });
+    await escolherRegiao(page);
     await expect(page.getByRole('alert')).toContainText(/30 segundos/i);
   });
 });

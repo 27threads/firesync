@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CalendarResponse, RecentWindow } from '../api/types';
 import { MONTH_NAMES } from '../calendar/calendarModel';
-import type { StoryStep } from '../discovery/exampleStory';
 import { formatCount, formatDayRange, formatShare, formatSignedPct, formatUpdatedAt, formatWindowValue } from '../format';
 import type { ResultState } from '../state/explorerModel';
 import { RangeStrip } from './RangeStrip';
@@ -10,12 +9,13 @@ import { compareToTypical } from './summaryModel';
 interface SummaryProps {
   shown: { data: CalendarResponse; isDemo: boolean } | null;
   result: ResultState;
+}
+
+interface ResultNoticeProps {
+  shown: { data: CalendarResponse; isDemo: boolean } | null;
+  result: ResultState;
   stale: boolean;
-  selectionIsExample: boolean;
   periodIgnoredInDemo: boolean;
-  story: StoryStep[] | null;
-  storyIndex: number;
-  onStoryIndex: (i: number) => void;
   onRetry: () => void;
 }
 
@@ -77,47 +77,8 @@ function RetryButton({ onRetry, waitSeconds }: { onRetry: () => void; waitSecond
   );
 }
 
-function Story({ steps, index, onIndex, isDemo }: { steps: StoryStep[]; index: number; onIndex: (i: number) => void; isDemo: boolean }) {
-  const step = steps[index] ?? steps[0];
-  return (
-    <section className="story" aria-label="Explore o exemplo">
-      <div className="story__head">
-        <h4 className="story__title">Explore o exemplo</h4>
-        <div className="story__steps">
-          {steps.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              className="story__dot"
-              aria-current={i === index ? 'step' : undefined}
-              aria-label={`Pergunta ${i + 1}: ${s.question}`}
-              onClick={() => onIndex(i)}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="story__q">{step.question}</p>
-      <p className="story__a" aria-live="polite">
-        {step.answer}
-      </p>
-      {isDemo && <p className="story__a">Estas respostas descrevem os dados de demonstração, não um lugar real.</p>}
-    </section>
-  );
-}
-
-export function Summary({
-  shown,
-  result,
-  stale,
-  selectionIsExample,
-  periodIgnoredInDemo,
-  story,
-  storyIndex,
-  onStoryIndex,
-  onRetry,
-}: SummaryProps) {
+/** Erro, área fora da cobertura, demonstração ou dado velho: fica à vista, acima do calendário. */
+export function ResultNotice({ shown, result, stale, periodIgnoredInDemo, onRetry }: ResultNoticeProps) {
   let notice: ReactNode = null;
   if (result.kind === 'error') {
     notice = (
@@ -160,27 +121,29 @@ export function Summary({
       </p>
     );
   }
+  return notice;
+}
 
+/** A comparação com o usual da época: contexto da área, não alerta (decisão de 09/12/2026). */
+export function Summary({ shown, result }: SummaryProps) {
   const hasData = shown !== null && (result.kind === 'ready' || result.kind === 'demo' || result.kind === 'api_unavailable' || result.kind === 'loading');
   const data = shown?.data;
   const last = data?.months[data.months.length - 1];
   const status = data ? compareToTypical(data.recent.last_7_days) : null;
 
   return (
-    <aside className={`summary${result.kind === 'loading' ? ' is-loading' : ''}`} aria-labelledby="summary-question" aria-busy={result.kind === 'loading'}>
-      <div className="summary__head">
-        <h3 id="summary-question" className="summary__question">
-          O fogo recente é típico aqui?
-        </h3>
-        {shown?.isDemo && hasData && <span className="chip chip--demo">Dados de demonstração</span>}
-      </div>
+    <aside className={`summary${result.kind === 'loading' ? ' is-loading' : ''}`} aria-label="Os últimos dias comparados ao usual da época" aria-busy={result.kind === 'loading'}>
+      {shown?.isDemo && hasData && (
+        <div className="summary__head">
+          <span className="chip chip--demo">Dados de demonstração</span>
+        </div>
+      )}
 
       {result.kind === 'loading' && (
         <p className="visually-hidden" role="status">
           Carregando o histórico desta área…
         </p>
       )}
-      {notice}
 
       {hasData && data && status && (
         <>
@@ -205,12 +168,6 @@ export function Summary({
               </p>
             )}
           </div>
-          {selectionIsExample && story && (
-            <Story steps={story} index={storyIndex} onIndex={onStoryIndex} isDemo={shown?.isDemo ?? false} />
-          )}
-          <a className="summary__link" href="#history">
-            Ver o histórico longo
-          </a>
         </>
       )}
     </aside>
