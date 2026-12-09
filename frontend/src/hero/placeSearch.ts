@@ -1,8 +1,12 @@
-// Busca de local por nome (fase 1): município, unidade de conservação ou terra indígena. O índice é um arquivo
-// estático (public/places-index.json), gerado pelo `data-pipeline/lugares.py --busca` das mesmas camadas oficiais que
-// dão nome às células. Funções puras: a tela só carrega o índice, mostra a lista e move o mapa.
+// Busca unificada (fase 1): região, estado, bioma, município, unidade de conservação ou terra indígena. Os lugares
+// pequenos vêm de um arquivo estático (public/places-index.json), gerado pelo `data-pipeline/lugares.py --busca` das
+// mesmas camadas oficiais que dão nome às células; regiões, estados e biomas vêm de areaPlaces.ts. Funções puras: a
+// tela só carrega o índice, mostra a lista e move o mapa.
 
-export type PlaceKind = 'municipality' | 'conservation_unit' | 'indigenous_land';
+export type PlaceKind = 'region' | 'state' | 'biome' | 'municipality' | 'conservation_unit' | 'indigenous_land';
+
+/** O que a área escolhida manda ao painel da temporada: o contorno (estado ou região) ou o bioma da API. */
+export type PlaceArea = { type: 'outline'; file: 'states' | 'regions'; key: string } | { type: 'region'; region_id: number };
 
 export interface PlaceEntry {
   name: string;
@@ -13,10 +17,12 @@ export interface PlaceEntry {
   bounds: [[number, number], [number, number]];
   /** Nome sem acento e em minúsculas, para comparar. */
   key: string;
+  /** Região, estado ou bioma: também vira a área do painel da temporada. */
+  area?: PlaceArea;
 }
 
 const KINDS: Record<string, PlaceKind> = { m: 'municipality', u: 'conservation_unit', t: 'indigenous_land' };
-const KIND_ORDER: Record<PlaceKind, number> = { municipality: 0, conservation_unit: 1, indigenous_land: 2 };
+const KIND_ORDER: Record<PlaceKind, number> = { region: 0, state: 1, biome: 2, municipality: 3, conservation_unit: 4, indigenous_land: 5 };
 const UFS = new Set('AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' '));
 
 export function normalize(text: string): string {
@@ -71,14 +77,19 @@ export function searchPlaces(index: PlaceEntry[], query: string, limit = 8): Pla
   const ranked: { place: PlaceEntry; rank: number }[] = [];
   for (const place of index) {
     if (state && place.state !== state) continue;
-    const rank = place.key.startsWith(text) ? 0 : ` ${place.key}`.includes(` ${text}`) ? 1 : place.key.includes(text) ? 2 : -1;
-    if (rank >= 0) ranked.push({ place, rank });
+    // A sigla do estado ("pa", "sp") acha o estado antes de tudo.
+    const rank = place.kind === 'state' && place.state.toLowerCase() === text ? -1 : place.key.startsWith(text) ? 0 : ` ${place.key}`.includes(` ${text}`) ? 1 : place.key.includes(text) ? 2 : null;
+    if (rank !== null) ranked.push({ place, rank });
   }
   ranked.sort((a, b) => a.rank - b.rank || KIND_ORDER[a.place.kind] - KIND_ORDER[b.place.kind] || a.place.key.length - b.place.key.length || a.place.key.localeCompare(b.place.key));
   return ranked.slice(0, limit).map((r) => r.place);
 }
 
+const AREA_KIND: Partial<Record<PlaceKind, string>> = { region: 'Região', state: 'Estado', biome: 'Bioma' };
+
 export function placeLabel(place: PlaceEntry): string {
+  const area = AREA_KIND[place.kind];
+  if (area) return place.kind === 'state' ? `${area} · ${place.name} (${place.state})` : `${area} · ${place.name}`;
   if (place.kind === 'municipality') return place.state ? `${place.name}, ${place.state}` : place.name;
   const kind = place.kind === 'conservation_unit' ? 'Unidade de conservação' : 'Terra indígena';
   return `${kind} · ${place.name}${place.state ? ` (${place.state})` : ''}`;

@@ -59,6 +59,18 @@ describe('bboxToPolygon', () => {
 });
 
 describe('buildCalendarRequest', () => {
+  it('mantém o estado com ilhas (MultiPolygon), fecha os anéis e não manda o nome à API', () => {
+    const request = buildCalendarRequest({
+      type: 'geojson',
+      name: 'Pará',
+      geometry: { type: 'MultiPolygon', coordinates: [[[[0, 0], [1, 0], [1, 1]]], [[[2, 2], [3, 2], [3, 3], [2, 2]]]] },
+    });
+    expect(request.area).toEqual({
+      type: 'geojson',
+      geometry: { type: 'MultiPolygon', coordinates: [[[[0, 0], [1, 0], [1, 1], [0, 0]]], [[[2, 2], [3, 2], [3, 3], [2, 2]]]] },
+    });
+  });
+
   it('builds the contract payload for a preloaded region', () => {
     expect(buildCalendarRequest({ type: 'region', region_id: 1 }, { start: '2003-01', end: '2026-11' })).toEqual({
       area: { type: 'region', region_id: 1 },
