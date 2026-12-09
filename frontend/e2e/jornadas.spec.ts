@@ -172,5 +172,27 @@ test.describe('Jornadas do usuário', () => {
     await expect(busca).toHaveValue('Castanhal, PA');
     await expect(page.getByRole('listbox', { name: /lugares encontrados/i })).toHaveCount(0);
   });
-});
 
+  test('J14: marca um ponto no mapa, diz se é frente de combate ou centro de comando, e o ponto fica para a próxima visita', async ({ page }) => {
+    await simularApi(page);
+    await page.goto('/');
+    await irAoMapa(page);
+    // Como no Google Maps: tocar num lugar vazio do mapa deixa cair um pino.
+    const mapa = page.locator('.hm .leaflet-container');
+    const caixa = (await mapa.boundingBox())!;
+    await mapa.click({ position: { x: caixa.width * 0.45, y: caixa.height * 0.55 } });
+    const novo = page.getByRole('region', { name: 'Marcar este ponto' });
+    await expect(novo).toContainText(/-?\d+,\d{5}, -?\d+,\d{5}/);
+    await novo.getByRole('button', { name: 'Frente de combate' }).click();
+    await expect(page.locator('.hm-pin--front')).toBeVisible();
+
+    await page.reload();
+    await irAoMapa(page);
+    await page.locator('.hm-pin--front').click();
+    const ponto = page.getByRole('region', { name: 'Frente de combate' });
+    await ponto.getByRole('button', { name: /trocar para centro de comando/i }).click();
+    await expect(page.locator('.hm-pin--command')).toBeVisible();
+    await page.getByRole('region', { name: 'Centro de comando' }).getByRole('button', { name: /remover ponto/i }).click();
+    await expect(page.locator('.hm-pin')).toHaveCount(0);
+  });
+});

@@ -697,6 +697,50 @@
   border-right: 7px solid transparent;
   border-bottom: 11px solid #2563eb;
 }
+/* Pontos marcados à mão: a frente de combate em vermelho com o fogo, o comando como o posto (quadrado escuro). */
+.hm-pin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.hm-pin span {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(17, 24, 39, 0.85);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hm-pin--front {
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #c2410c;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+.hm-pin--command {
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: #111827;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+.hm-pin--draft {
+  color: #2f4fd6;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.hm-pin--draft svg {
+  fill: #fff;
+}
+.hm-pin-coords {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
 .hm-from-me {
   color: #1d4ed8 !important;
   font-weight: 600;

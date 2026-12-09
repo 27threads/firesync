@@ -228,7 +228,13 @@
   ">Estou em campo, com a equipe": "I am in the field, with the crew",
   ">Mais opções": "More options",
   "\"Mais opções de área\"": "\"More area options\"",
-  "`Região ${place.name}`": "`${place.name} region`"
+  "`Região ${place.name}`": "`${place.name} region`",
+  "'Marcar este ponto'": "'Mark this spot'",
+  "'Trocar para frente de combate'": "'Switch to fire front'",
+  ">Remover ponto": "Remove spot",
+  ">O que é este lugar? O ponto fica só neste aparelho.": "What is this place? The spot stays on this device only.",
+  ">Frente de combate": "Fire front",
+  ">Centro de comando": "Command post"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -579,5 +585,10 @@
   ">O navegador pede permissão. A posição fica só neste aparelho.": "Your browser asks for permission. Your position stays on this device only.",
   ">ou busque um lugar": "or search for a place",
   ">Ver o Brasil inteiro": "See all of Brazil"
+ },
+ "src/hero/pins.ts": {
+  "{ front: 'Frente de combate', command: 'Centro de comando' }": "{ front: 'Fire front', command: 'Command post' }",
+  "'Frente' : 'Comando'": "'Front' : 'Command'",
+  "v.toFixed(5).replace('.', ',')": "v.toFixed(5)"
  }
 }
