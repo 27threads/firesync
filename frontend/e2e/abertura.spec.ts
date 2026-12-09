@@ -47,6 +47,56 @@ test('A5: o mapa abre limpo, com o vento desligado e a legenda recolhida', async
   await expect(page.locator('.hm-key__head')).toHaveAttribute('aria-expanded', 'false');
 });
 
+test.describe('roda do mouse', () => {
+  test.skip(({ isMobile }) => isMobile, 'no celular o zoom é a pinça');
+
+  const vistaZoom = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => Number(localStorage.getItem('firesync.vista')?.split(',')[2] ?? '4'));
+
+  test('A6: no mapa, como no Google Maps, rolar para cima aproxima e para baixo afasta; no Brasil inteiro, um giro novo para baixo volta ao globo', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
+    await page.goto('/');
+    await expect(page.locator('.hm[data-active="true"]')).toBeAttached();
+    const dica = page.locator('.hm-zoom-hint');
+    await expect(dica).toHaveAttribute('data-on', 'true');
+    const caixa = (await page.locator('.hm .leaflet-container').boundingBox())!;
+    await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+
+    await page.mouse.wheel(0, -240);
+    await expect.poll(() => vistaZoom(page)).toBeGreaterThan(4.5);
+    await expect(dica).toHaveAttribute('data-on', 'false');
+
+    const pergunta = page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' });
+    // Afastar até o Brasil inteiro, num giro só, para ali: não sobe ao globo.
+    for (let i = 0; i < 12; i += 1) {
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(40);
+    }
+    await expect.poll(() => vistaZoom(page)).toBeLessThan(4.05);
+    await expect(pergunta).toHaveCount(0);
+    // Um giro novo para baixo, depois de uma pausa, sobe ao globo.
+    await page.waitForTimeout(600);
+    await page.mouse.wheel(0, 120);
+    await page.mouse.wheel(0, 120);
+    await expect(pergunta).toBeVisible();
+  });
+
+  test('A7: na primeira visita, rolar para baixo desce do globo ao mapa, e o resto do giro (inércia do trackpad) não volta ao globo', async ({ page }) => {
+    await page.goto('/');
+    const pergunta = page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' });
+    await expect(pergunta).toBeVisible();
+    await page.mouse.move(640, 360);
+    for (let i = 0; i < 45; i += 1) {
+      await page.mouse.wheel(0, 60);
+      await page.waitForTimeout(50);
+    }
+    await expect(pergunta).toHaveCount(0);
+    await page.waitForTimeout(800);
+    await expect(pergunta).toHaveCount(0);
+    await expect(page.locator('.hm[data-active="true"]')).toBeAttached();
+  });
+});
+
 test.describe('com a localização liberada', () => {
   test.use({ geolocation: { latitude: -10.18, longitude: -48.33 }, permissions: ['geolocation'] });
 

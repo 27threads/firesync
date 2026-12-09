@@ -1199,3 +1199,26 @@
 .hm-bands__hint {
   font-style: italic;
 }
+
+/* Como usar a roda: no meio do mapa, por poucos segundos, sem pegar o toque. */
+.hm-zoom-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 10;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.8);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.hm-zoom-hint[data-on='true'] {
+  opacity: 1;
+}

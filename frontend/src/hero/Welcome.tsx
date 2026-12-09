@@ -3,6 +3,7 @@ import { Icon } from '../ui/Icon';
 import { prefersReducedMotion } from './heroIntro';
 import PlaceSearchBox from './PlaceSearchBox';
 import type { StartChoice } from './startView';
+import { HINT_MS, wheelGate } from './wheelGesture';
 
 const OrbitalScene = lazy(() => import('./OrbitalScene'));
 
@@ -50,6 +51,8 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
       setLeaving(true);
       const ms = prefersReducedMotion() ? 0 : LEAVE_MS;
       animateProgress(progress, progress.current, 1, ms);
+      // O resto do giro que desceu o globo não age no mapa.
+      wheelGate.hold();
       window.setTimeout(() => onDone(choice), ms);
     },
     [onDone],
@@ -70,13 +73,27 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
     };
   }, [choose]);
 
-  // Quem prefere o zoom não fica preso na pergunta: aproximar (rolar para baixo, como no mapa, ou a pinça) desce o
-  // globo até o Brasil. Voltando do mapa, o fim do giro que afastou não conta enquanto o globo sobe.
+  // Quem prefere o zoom não fica preso na pergunta. Na primeira visita o globo só tem um caminho: rolar a página para
+  // baixo (o gesto de quem chega num site), para cima ou a pinça descem até o Brasil. Voltando do mapa (a pessoa
+  // afastou além do Brasil), continuar afastando não faz nada; aproximar, como no mapa (rolar para cima ou a pinça),
+  // desce de novo. O resto do giro que fez uma passagem não conta (`wheelGate`).
   const pinch = useRef(0);
   const zoomIn = (target: EventTarget) => {
     if (risingNow || (target instanceof Element && target.closest('.hm-search'))) return;
     choose({ kind: 'brazil' });
   };
+  const onWheel = (event: React.WheelEvent) => {
+    if (wheelGate.pass() === 'held' || event.deltaY === 0) return;
+    if (!rising || event.deltaY < 0) zoomIn(event.target);
+  };
+  const [touch] = useState(() => window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  const [hintOn, setHintOn] = useState(true);
+  useEffect(() => {
+    if (risingNow) return;
+    const off = window.setTimeout(() => setHintOn(false), HINT_MS);
+    return () => window.clearTimeout(off);
+  }, [risingNow]);
+  const hint = touch ? 'Afaste dois dedos para ver o mapa' : rising ? 'Role para cima para voltar ao mapa' : 'Role para ver o mapa';
   const spread = (touches: React.TouchList) => {
     const a = touches[0];
     const b = touches[1];
@@ -91,9 +108,7 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
       aria-labelledby="welcome-question"
       data-leaving={leaving ? 'true' : 'false'}
       data-rising={risingNow ? 'true' : 'false'}
-      onWheel={(event) => {
-        if (event.ctrlKey ? event.deltaY < 0 : event.deltaY > 0) zoomIn(event.target);
-      }}
+      onWheel={onWheel}
       onTouchStart={(event) => {
         pinch.current = spread(event.touches);
       }}
@@ -132,6 +147,10 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
           </button>
         </div>
       </div>
+      <p className="welcome__hint" data-on={hintOn && !risingNow ? 'true' : 'false'} aria-hidden={!hintOn}>
+        {!touch && <Icon name={rising ? 'arrow-up' : 'chevron-down'} size={16} />}
+        {hint}
+      </p>
     </section>
   );
 }

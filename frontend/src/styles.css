@@ -406,6 +406,30 @@ select {
   font-size: 14px;
   cursor: pointer;
 }
+/* Como chegar ao mapa pela roda: aparece por poucos segundos, embaixo, e some sozinho. */
+.welcome__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.78);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.welcome__hint[data-on='true'] {
+  opacity: 1;
+}
 /* No celular: o título no alto, a pergunta embaixo e o globo visível entre os dois. */
 @media (max-width: 760px) {
   .welcome {

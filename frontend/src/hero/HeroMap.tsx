@@ -46,6 +46,7 @@ import { outlineOf, outlineUrl } from './areaPlaces';
 import { browserStorage, loadView, saveView, type StartChoice } from './startView';
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
 import { PIN_LABEL, coordText, loadPins, pinMarkerHtml, savePins, type Pin, type PinKind } from './pins';
+import { HINT_MS, wheelGate } from './wheelGesture';
 import { buildFireCard, fromMeLine, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
@@ -67,7 +68,12 @@ interface Props {
   start?: StartChoice | null;
   /** Afastar além do Brasil (roda, pinça ou o botão "Afastar"): volta ao globo visto de longe. */
   onLeaveToGlobe?: () => void;
+  /** O globo da abertura está por cima do mapa (o aviso da roda espera ele sair). */
+  covered?: boolean;
 }
+
+/** Guardado depois que a pessoa usa a roda no mapa: o aviso de como usar a roda não volta. */
+const ZOOM_HINT_KEY = 'firesync.dicazoom';
 
 interface View {
   bbox: [number, number, number, number];
@@ -112,7 +118,7 @@ function cellAt(cells: RecentDetectionsHexagonsResponse | null, lat: number, lon
   return null;
 }
 
-export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props) {
+export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered = false }: Props) {
   const leaveToGlobe = useRef(onLeaveToGlobe);
   leaveToGlobe.current = onLeaveToGlobe;
   const mapNode = useRef<HTMLDivElement>(null);
@@ -362,7 +368,17 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
     if (active) mapRef.current?.invalidateSize({ animate: false });
   }, [active, ready]);
 
-  // Roda do mouse: rolar para baixo aproxima e para cima afasta, sem rolar a página.
+  // Como usar a roda, por poucos segundos a cada vez que o mapa aparece, até a pessoa usar a roda no mapa uma vez.
+  const [zoomHint, setZoomHint] = useState(false);
+  const [touch] = useState(() => window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  useEffect(() => {
+    if (!ready || covered || window.localStorage.getItem(ZOOM_HINT_KEY)) return;
+    setZoomHint(true);
+    const off = window.setTimeout(() => setZoomHint(false), HINT_MS);
+    return () => window.clearTimeout(off);
+  }, [ready, covered]);
+
+  // Roda do mouse, como no Google Maps: rolar para cima aproxima e para baixo afasta, sem rolar a página.
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !active || !map) return;
@@ -387,20 +403,30 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
     // The page menu and the "See the fire season in this area" button are the ways out.
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      // O resto de um giro que acabou de passar entre globo e mapa (a inércia do trackpad) não age.
+      if (wheelGate.pass() === 'held') return;
       const unit = e.deltaMode === 1 ? 33 : 120;
       if (!raf && e.deltaY > 0 && map.getZoom() <= SURFACE_VIEW.zoom + 0.01) {
         pushOut += e.deltaY / unit;
         if (pushOut >= 1.5) {
           pushOut = 0;
+          wheelGate.hold();
           leaveToGlobe.current?.();
         }
         return;
       }
       pushOut = 0;
       if (!raf) target = map.getZoom();
-      target = Math.max(SURFACE_VIEW.zoom, Math.min(map.getMaxZoom(), target + Math.max(-1, Math.min(1, e.deltaY / unit)) * 0.6));
+      const before = target;
+      target = Math.max(SURFACE_VIEW.zoom, Math.min(map.getMaxZoom(), target - Math.max(-1, Math.min(1, e.deltaY / unit)) * 0.6));
+      // Afastando, chegou ao Brasil inteiro: o resto deste giro para aqui. Subir ao globo pede um giro novo.
+      if (e.deltaY > 0 && before > SURFACE_VIEW.zoom + 0.01 && target <= SURFACE_VIEW.zoom + 0.01) wheelGate.hold();
       anchor = map.mouseEventToContainerPoint(e);
       if (!raf) raf = requestAnimationFrame(step);
+      if (target !== before) {
+        window.localStorage.setItem(ZOOM_HINT_KEY, '1');
+        setZoomHint(false);
+      }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     // Na pinça o Leaflet deixa passar um pouco do zoom mínimo antes de voltar: passou, sobe ao globo.
@@ -1583,6 +1609,10 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
           )}
         </section>
       )}
+
+      <p className="hm-zoom-hint" data-on={zoomHint ? 'true' : 'false'} aria-hidden={!zoomHint}>
+        {touch ? 'Use dois dedos para aproximar ou afastar' : 'Role para cima para aproximar, para baixo para afastar'}
+      </p>
 
       {announced && (
         <button type="button" className="hm-announce" onClick={onNext}>
