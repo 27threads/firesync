@@ -2,6 +2,13 @@
    às bordas) e --snow/--fog-* os textos; os nomes vêm do tema escuro anterior.
    Âmbar só para seleção e ações (texto em âmbar usa --amber-ink). Cividis só na escala científica. */
 
+/* Ícones (ui/Icon.tsx, traços do Lucide): não encolhem em linha flex e alinham ao meio do texto. */
+.icon {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+
 :root {
   --graphite-950: #f6f7f9;
   --graphite-900: #fbfbfc;
@@ -840,6 +847,13 @@ select {
 
 .controls__toggle {
   display: none;
+}
+
+.controls__caret {
+  transition: transform var(--t-fast) var(--ease);
+}
+.controls__caret--open {
+  transform: rotate(180deg);
 }
 
 .controls__body {
@@ -2054,8 +2068,12 @@ select {
 
 .verdict__icon {
   flex: none;
-  font-size: 32px;
-  line-height: 1.1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--verdict-color);
+  border-radius: 50%;
   color: var(--verdict-color);
 }
 
@@ -2122,14 +2140,20 @@ select {
 }
 
 .controls__more > summary::before {
-  content: '+';
-  width: 1.2em;
-  font-size: 18px;
-  color: var(--amber-ink);
+  /* O chevron do Lucide (ui/icons.ts) como máscara, na cor do texto ao lado; gira quando abre. */
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  background: var(--amber-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--t-fast) var(--ease);
 }
 
 .controls__more[open] > summary::before {
-  content: '−';
+  transform: rotate(180deg);
 }
 
 /* Assistant (RFC 0004): floating button and panel, bottom right, above the map. */
@@ -2162,7 +2186,7 @@ select {
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.75;
   stroke-linejoin: round;
 }
 .assistant-icon__flame {
@@ -2247,14 +2271,14 @@ select {
 }
 
 .assistant-panel__close {
+  display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
   border: 0;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
-  font-size: 22px;
-  line-height: 1;
   cursor: pointer;
 }
 .assistant-panel__close:hover {
@@ -2372,15 +2396,6 @@ div.assistant-msg {
   background: var(--amber);
   color: var(--ink);
   cursor: pointer;
-}
-.assistant-panel__send svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .assistant-panel__send:disabled {
   opacity: 0.4;

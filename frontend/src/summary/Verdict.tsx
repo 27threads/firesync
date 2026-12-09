@@ -1,9 +1,11 @@
 import type { RecentWindow } from '../api/types';
+import { Icon } from '../ui/Icon';
+import type { IconName } from '../ui/icons';
 import type { TypicalStatus } from './summaryModel';
 import { buildVerdict } from './verdictModel';
 
 // A forma do ícone muda junto com a cor, para não depender só da cor (RD04).
-const ICONS: Record<TypicalStatus, string> = { above: '▲', within: '●', below: '▼' };
+const ICONS: Record<TypicalStatus, IconName> = { above: 'trending-up', within: 'equal', below: 'trending-down' };
 
 interface VerdictProps {
   window: RecentWindow;
@@ -15,7 +17,7 @@ export function Verdict({ window, areaLabel }: VerdictProps) {
   return (
     <section className={`verdict verdict--${verdict.status}`} aria-label="Fogo agora">
       <span className="verdict__icon" aria-hidden="true">
-        {ICONS[verdict.status]}
+        <Icon name={ICONS[verdict.status]} size={24} />
       </span>
       <div className="verdict__body">
         <p className="verdict__area">{areaLabel}</p>

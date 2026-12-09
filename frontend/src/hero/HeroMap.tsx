@@ -50,6 +50,8 @@ import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
 import { arrowShape, fetchWeather, interpolateWind, windGrid, type Weather } from './weather';
 import { STATE_BORDER_STYLE, STATES_URL, stateLabels, stateLabelsVisible, type StatesCollection } from './stateBorders';
+import { Icon } from '../ui/Icon';
+import { alertMarkSvg } from '../ui/icons';
 import './heroMap.css';
 
 interface Props {
@@ -571,7 +573,7 @@ export default function HeroMap({ active, onNext }: Props) {
         if (radius >= MIN_ICON_HEX_RADIUS) {
           const size = iconSize(radius);
           L.marker([lat, lng], {
-            icon: L.divIcon({ className: `hm-map-icon hm-map-icon--${level}`, html: '<span>!</span>', iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
+            icon: L.divIcon({ className: `hm-map-icon hm-map-icon--${level}`, html: alertMarkSvg(level), iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
             interactive: false,
             keyboard: false,
           }).addTo(layer);
@@ -937,17 +939,11 @@ export default function HeroMap({ active, onNext }: Props) {
           </select>
         </label>
         <button type="button" className="hm-tool" aria-pressed={areaPanel === 'draw' || drawing !== ''} onClick={() => setAreaPanel(areaPanel === 'draw' ? 'none' : 'draw')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
+          <Icon name="pen-line" size={16} />
           Desenhar área
         </button>
         <button type="button" className="hm-tool" aria-pressed={areaPanel === 'coords'} onClick={() => setAreaPanel(areaPanel === 'coords' ? 'none' : 'coords')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z" />
-            <circle cx="12" cy="10" r="2.5" />
-          </svg>
+          <Icon name="map-pin" size={16} />
           Coordenadas
         </button>
         {areaPanel === 'draw' && (
@@ -991,9 +987,7 @@ export default function HeroMap({ active, onNext }: Props) {
         <button type="button" className="hm-key__head" aria-expanded={keyOpen} onClick={() => setKeyOpen((v) => !v)}>
           <strong>Legenda e filtros</strong>
           {count > 0 && <span className="hm-count">{count}</span>}
-          <span aria-hidden="true" className={keyOpen ? 'hm-caret hm-caret--open' : 'hm-caret'}>
-            ▾
-          </span>
+          <Icon name="chevron-down" size={16} className={keyOpen ? 'hm-caret hm-caret--open' : 'hm-caret'} />
         </button>
         {!keyOpen && mode === 'fire' && solo && <p className="hm-key__note">{SOLO_LABEL[solo]}</p>}
         {keyOpen && mode === 'fire' && (
@@ -1040,7 +1034,7 @@ export default function HeroMap({ active, onNext }: Props) {
               <h3>Comparado ao usual</h3>
               {LEVELS.map((v) => (
                 <button key={v} type="button" className="hm-check" aria-pressed={filters.levels.includes(v)} onClick={() => setFilters({ ...filters, levels: toggle(filters.levels, v) })}>
-                  {v === 'normal' ? <i className="hm-ring" /> : <i className={`hm-icon hm-icon--${v}`}>!</i>}
+                  {v === 'normal' ? <i className="hm-ring" /> : <i className="hm-icon" dangerouslySetInnerHTML={{ __html: alertMarkSvg(v) }} />}
                   <span>{v === 'normal' ? 'Dentro do usual (sem ícone)' : levelName(v)}</span>
                 </button>
               ))}
@@ -1146,12 +1140,12 @@ export default function HeroMap({ active, onNext }: Props) {
           {mode === 'fire' && fresh && fresh !== 'current' && <span className="hm-alert">{fresh === 'outdated' ? 'Dados desatualizados' : 'Os dados podem estar atrasados'}</span>}
         </section>
         <button type="button" className="hm-indicators" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)}>
-          <span aria-hidden="true">▥</span> Indicadores <span className="hm-count">{loading && !data ? '…' : priorities.length}</span>
+          <Icon name="list-ordered" size={16} /> Indicadores <span className="hm-count">{loading && !data ? '…' : priorities.length}</span>
         </button>
         {panelOpen && (
           <aside className="hm-panel" aria-label="Onde olhar primeiro">
             <button type="button" className="hm-panel__close" onClick={() => setPanelOpen(false)} aria-label="Fechar indicadores">
-              ×
+              <Icon name="x" size={20} />
             </button>
             <h2>Onde olhar primeiro</h2>
             {alerts && (
@@ -1172,9 +1166,7 @@ export default function HeroMap({ active, onNext }: Props) {
                       <i className="hm-swatch" style={{ background: TIER_COLOR[tier] }} />
                       <strong>{TIER_LABEL[tier]}</strong>
                       <span>{fmt(cells.length)} áreas</span>
-                      <span aria-hidden="true" className={open ? 'hm-caret hm-caret--open' : 'hm-caret'}>
-                        ▾
-                      </span>
+                      <Icon name="chevron-down" size={16} className={open ? 'hm-caret hm-caret--open' : 'hm-caret'} />
                     </button>
                     {open && (
                       <>
@@ -1218,6 +1210,7 @@ export default function HeroMap({ active, onNext }: Props) {
         onClick={() => setBasemap((b) => (b === 'latest' ? 'clear' : 'latest'))}
         title={basemap === 'latest' ? 'Voltar à vista limpa (NASA Blue Marble; de perto, Sentinel-2 sem nuvens)' : latestImageLabel(imageDate)}
       >
+        <Icon name="image" size={16} />
         {basemap === 'latest' ? 'Vista limpa' : 'Imagem mais recente'}
       </button>
       {basemap === 'latest' && <p className="hm-imagedate">{latestImageLabel(imageDate)}</p>}
@@ -1225,12 +1218,13 @@ export default function HeroMap({ active, onNext }: Props) {
       <div className="hm-layers" role="group" aria-label="Camadas para o combate">
         {(
           [
-            ['wind', 'Vento agora', 'Setas mostram para onde o vento empurra o fogo (Open-Meteo, GFS/NOAA)'],
-            ['roads', 'Estradas e rios', 'Estradas, rios e lugares do OpenStreetMap'],
-            ['slope', 'Inclinação', 'Inclinação do terreno pelo relevo SRTM da NASA; aparece de perto'],
+            ['wind', 'Vento agora', 'Setas mostram para onde o vento empurra o fogo (Open-Meteo, GFS/NOAA)', 'wind'],
+            ['roads', 'Estradas e rios', 'Estradas, rios e lugares do OpenStreetMap', 'route'],
+            ['slope', 'Inclinação', 'Inclinação do terreno pelo relevo SRTM da NASA; aparece de perto', 'mountain'],
           ] as const
-        ).map(([id, label, title]) => (
+        ).map(([id, label, title, icon]) => (
           <button key={id} type="button" aria-pressed={layers[id]} title={title} onClick={() => setLayers((l) => ({ ...l, [id]: !l[id] }))}>
+            <Icon name={icon} size={16} />
             {label}
           </button>
         ))}
@@ -1240,10 +1234,10 @@ export default function HeroMap({ active, onNext }: Props) {
 
       <div className="hm-zoom" role="toolbar" aria-label="Navegação do mapa">
         <button type="button" onClick={() => zoomBy(1)} aria-label="Aproximar" title="Aproximar">
-          +
+          <Icon name="plus" size={20} />
         </button>
         <button type="button" onClick={() => zoomBy(-1)} aria-label="Afastar" title="Afastar">
-          −
+          <Icon name="minus" size={20} />
         </button>
         <button
           type="button"
@@ -1251,7 +1245,7 @@ export default function HeroMap({ active, onNext }: Props) {
           aria-label="Centralizar no Brasil"
           title="Centralizar no Brasil"
         >
-          ⌖
+          <Icon name="locate-fixed" size={20} />
         </button>
       </div>
 
@@ -1263,9 +1257,7 @@ export default function HeroMap({ active, onNext }: Props) {
 
       <button type="button" className="hm-next" onClick={onNext}>
         Ver o calendário do fogo
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Icon name="chevron-down" size={20} />
       </button>
 
       <footer ref={footRef} className="hm-footnote">

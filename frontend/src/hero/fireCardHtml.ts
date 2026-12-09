@@ -1,20 +1,20 @@
 // HTML do card do foco (popup do Leaflet). Todo texto passa por escape antes de virar HTML.
+import { iconSvg, type IconName } from '../ui/icons';
 import type { CardIcon, CardSection, CardTile, FireCard, FuelRow } from './fireCard';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// Ícones do card (traço simples, 24×24): vento, gota, termômetro, morro, raio (potência), régua, pixels.
-const ICON_PATH: Record<CardIcon, string> = {
-  wind: '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h8"/>',
-  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
-  temp: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
-  slope: '<path d="M3 20h18L9 8z"/><path d="M13 13l2-2"/>',
-  power: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
-  ruler: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
-  pixels: '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/>',
+// Ícones do card: os mesmos do resto do site (Lucide, ui/icons.ts), 20 px.
+const CARD_ICON: Record<CardIcon, IconName> = {
+  wind: 'wind',
+  drop: 'droplet',
+  temp: 'thermometer',
+  slope: 'mountain',
+  power: 'zap',
+  ruler: 'ruler',
+  pixels: 'grid-2x2',
 };
-const icon = (name: CardIcon) =>
-  `<svg class="hm-fc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATH[name]}</svg>`;
+const icon = (name: CardIcon) => iconSvg(CARD_ICON[name], 20, 'hm-fc-ico');
 
 const tileHtml = (t: CardTile) =>
   `<div class="hm-fc-tile${t.warn ? ' hm-fc-tile--warn' : ''}">${icon(t.icon)}<span class="hm-fc-label">${escape(t.label)}</span><b class="hm-fc-value">${escape(
@@ -29,7 +29,7 @@ const fuelHtml = (f: FuelRow) =>
 const sectionBody = (s: CardSection) => {
   if (!s.tiles && !s.fuels) return s.lines.map((l) => `<span>${escape(l)}</span>`).join('');
   const headline = s.headline
-    ? `<p class="hm-fc-head"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${s.headlineDeg ?? 0}deg)"><path d="M12 3l6 9h-4v9h-4v-9H6z"/></svg>${escape(s.headline)}</p>`
+    ? `<p class="hm-fc-head"><span class="hm-fc-dir" style="transform:rotate(${Number(s.headlineDeg ?? 0)}deg)">${iconSvg('arrow-up', 24)}</span>${escape(s.headline)}</p>`
     : '';
   const tiles = s.tiles?.length ? `<div class="hm-fc-tiles">${s.tiles.map(tileHtml).join('')}</div>` : '';
   const fuels = s.fuels?.length ? `<div class="hm-fc-fuels">${s.fuels.map(fuelHtml).join('')}</div>` : '';

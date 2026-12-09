@@ -134,12 +134,6 @@
 }
 .hm-caret {
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
-  font-size: 16px;
   transition: transform 0.15s;
 }
 .hm-caret--open {
@@ -221,47 +215,22 @@
   vertical-align: -3px;
 }
 
-/* Ícones de alerta: círculo vermelho (Critical) e triângulo âmbar (Attention), no mapa, nos filtros e na legenda. */
-.hm-map-icon span,
-.hm-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  line-height: 1;
-}
-.hm-map-icon span {
+/* Ícones de alerta (alertMarkSvg): círculo vermelho (muito acima do usual) e triângulo âmbar (acima do usual), no mapa e na legenda. */
+.hm-map-icon svg,
+.hm-icon svg {
+  display: block;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
-.hm-map-icon--critical span,
-.hm-icon--critical {
-  background: #d62728;
-  color: #fff;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  box-sizing: border-box;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-}
-.hm-map-icon--attention {
-  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
-}
-.hm-map-icon--attention span,
-.hm-icon--attention {
-  background: #f2b134;
-  color: #3a2a00;
-  clip-path: polygon(50% 4%, 98% 94%, 2% 94%);
-  align-items: flex-end;
-  padding-bottom: 8%;
-  box-sizing: border-box;
+.hm-map-icon svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 .hm-icon {
   display: inline-flex;
   width: 18px;
   height: 18px;
   flex: none;
-  font-size: 10px;
-  font-style: normal;
   vertical-align: middle;
 }
 
@@ -342,10 +311,15 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 30px;
-  height: 30px;
-  font-size: 20px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
   background: none;
+}
+.hm-panel__close:hover {
+  background: #f1f3f6;
 }
 .hm-sub {
   color: #6b7280;
@@ -521,8 +495,8 @@
   line-height: 1;
 }
 .hm-check[aria-pressed='true']::after {
-  content: '✓';
-  background: #2f4fd6;
+  /* O check do Lucide, branco, no lugar do caractere ✓ (que muda de desenho em cada sistema). */
+  background: #2f4fd6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat;
   border-color: #2f4fd6;
   color: #fff;
 }
@@ -575,8 +549,9 @@
 .hm-zoom button {
   width: 32px;
   height: 32px;
+  display: grid;
+  place-items: center;
   background: none;
-  font-size: 17px;
 }
 .hm-zoom button + button {
   border-top: 1px solid #e5e7eb;
@@ -675,11 +650,6 @@
   align-items: center;
   gap: 5px;
 }
-.hm-tool svg {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
 
 /* What a click on a hexagon or a fire point tells. */
 .hm-popup .leaflet-popup-content-wrapper {
@@ -704,10 +674,6 @@
   color: #6b7280;
 }
 
-.hm-next svg {
-  width: 22px;
-  height: 22px;
-}
 /* After a region, drawing or coordinates: the calendar below already follows that area. */
 .hm-announce {
   position: absolute;
@@ -740,6 +706,9 @@
   right: 12px;
   bottom: calc(var(--hm-foot, 30px) + 128px);
   height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0 10px;
   border-radius: 8px;
   font-size: 12px;
@@ -777,6 +746,9 @@
 }
 .hm-layers button {
   height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0 10px;
   border-radius: 8px;
   font-size: 12px;
@@ -870,11 +842,10 @@
   font-size: 14px;
   font-weight: 700;
 }
-.hm-fc-head svg {
+.hm-fc-dir {
   flex: none;
-  width: 22px;
-  height: 22px;
-  fill: #ea580c;
+  display: inline-flex;
+  color: #ea580c;
 }
 .hm-fc-tiles {
   display: grid;
@@ -892,8 +863,7 @@
 }
 .hm-fc-ico {
   grid-row: span 2;
-  width: 20px;
-  height: 20px;
+  flex: none;
   color: #4b5563;
 }
 .hm-fc-label {
