@@ -16,10 +16,11 @@ test('uses all five real endpoints and downloads the audit ZIP', async ({ page }
   expect(map.type).toBe('FeatureCollection');
   expect(map.total_detections).toBeGreaterThan(0);
 
-  const regionSelect = page.locator('.hm-select select');
-  await expect(regionSelect.locator('option', { hasText: 'Synthetic demo' })).toBeAttached();
+  // The map search finds the biomes from GET /regions too (unified search, no region select).
+  const search = page.locator('.hm').getByRole('combobox', { name: /buscar local/i });
   const calendarResponse = page.waitForResponse(r => r.url().includes('/api/v1/calendar') && r.status() === 200);
-  await regionSelect.selectOption({ label: 'Synthetic demo' });
+  await search.fill('synthetic');
+  await page.locator('.hm').getByRole('option', { name: 'Bioma · Synthetic demo' }).click();
   const calendar = await (await calendarResponse).json();
   expect(calendar.area.biomes[0].name).toBe('Synthetic demo');
   expect(calendar.months[0].detections).toBe(15);
@@ -41,6 +42,7 @@ test('uses all five real endpoints and downloads the audit ZIP', async ({ page }
   expect(bytes.includes(Buffer.from('detections.csv'))).toBe(true);
 
   await page.locator('#top').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Mais opções' }).click();
   await page.getByRole('button', { name: /coordenadas/i }).click();
   await page.getByLabel(/latitude/i).fill('48.8');
   await page.getByLabel(/longitude/i).fill('2.3');

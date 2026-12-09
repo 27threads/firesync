@@ -158,6 +158,26 @@ def test_estados_sem_as_frestas_entre_municipios_nem_as_ilhotas():
     assert not any(p.bounds[0] >= 5 for p in partes)
 
 
+def test_regioes_juntam_os_estados_numa_area_so_que_a_api_aceita():
+    """Busca unificada: escolher "Centro-Oeste" manda à API o contorno da região, que tem de ser um polígono válido.
+    Os estados vizinhos dividem a divisa, então a região sai da união dos municípios e não da soma dos estados."""
+    from shapely.geometry import shape
+
+    mun = camada([(box(0, 0, 1, 1), {"nome": "A", "uf": "MT"}), (box(1, 0, 2, 1), {"nome": "B", "uf": "GO"}),
+                  (box(0, 1, 2, 2), {"nome": "C", "uf": "PA"})])
+    fc = lugares.regioes_geojson(mun)
+    por_regiao = {f["properties"]["region"]: shape(f["geometry"]) for f in fc["features"]}
+    assert set(por_regiao) == {"Centro-Oeste", "Norte"}
+    co = por_regiao["Centro-Oeste"]
+    assert co.is_valid and co.area == pytest.approx(2, rel=0.02)
+    assert len(getattr(co, "geoms", [co])) == 1
+
+
+def test_todas_as_ufs_tem_regiao():
+    assert len(lugares.REGIAO_DA_UF) == 27
+    assert set(lugares.REGIAO_DA_UF.values()) == {"Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"}
+
+
 def test_indice_de_busca_tem_municipios_e_areas_protegidas_com_a_caixa_e_a_uf():
     """Busca por nome no site: cada lugar com o tipo, a UF e a caixa (oeste, sul, leste, norte) para o mapa ir até ele."""
     mun = camada([(box(0, 0, 1, 1), {"nome": "Altamira", "uf": "PA"}), (box(1, 0, 2, 1), {"nome": "Vizinho", "uf": "MT"})])

@@ -1,13 +1,13 @@
 // Divisas dos estados no mapa do hero (IBGE, arquivo gerado por `data-pipeline/lugares.py --estados`).
 // Ajudam a ler o card ("Almeirim, PA") no próprio mapa. Funções puras: a tela só desenha.
-import type { GeoJsonPolygon } from '../api/types';
+import type { GeoJsonMultiPolygon, GeoJsonPolygon } from '../api/types';
 
 export const STATES_URL = `${import.meta.env.BASE_URL}brazil-states.geojson`;
 
 export interface StateFeature {
   type: 'Feature';
   properties: { state: string; label: [number, number] }; // label = [lon, lat], dentro do estado
-  geometry: GeoJsonPolygon | { type: 'MultiPolygon'; coordinates: number[][][][] };
+  geometry: GeoJsonPolygon | GeoJsonMultiPolygon;
 }
 
 export interface StatesCollection {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LayerGroup, Map as LeafletMap, TileLayer } from 'leaflet';
-import { fetchRecentDetections, fetchRegions } from '../api/client';
-import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature, RegionOption } from '../api/types';
+import { fetchRecentDetections } from '../api/client';
+import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature } from '../api/types';
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
 import { loadRoads, paintRoadNames, paintRoads, ROAD_NAMES_MIN_ZOOM, ROAD_OPACITY, ROADS_MIN_ZOOM, sourceTile } from './roads';
@@ -42,6 +42,7 @@ import {
 import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
 import { cardHtml } from './fireCardHtml';
+import { outlineOf, outlineUrl } from './areaPlaces';
 import { browserStorage, loadView, saveView, type StartChoice } from './startView';
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
 import { buildFireCard, fromMeLine, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
@@ -167,9 +168,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
   const [reload, setReload] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
 
-  const [regions, setRegions] = useState<RegionOption[]>([]);
-  const [regionId, setRegionId] = useState('');
-  const [areaPanel, setAreaPanel] = useState<'none' | 'draw' | 'coords'>('none');
+  const [areaPanel, setAreaPanel] = useState<'none' | 'more' | 'draw' | 'coords'>('none');
   const [drawing, setDrawing] = useState('');
   const [hasShape, setHasShape] = useState(false);
   const [coords, setCoords] = useState({ lat: '-3.1', lon: '-60.2', radius: '50' });
@@ -201,13 +200,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
     return () => clearInterval(timer);
   }, []);
 
-  // Regiões da API (as mesmas do seletor do explorador).
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchRegions(controller.signal).then(setRegions).catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-
   // Cria o mapa uma vez, no enquadramento em que a descida do globo termina.
   useEffect(() => {
     let cancelled = false;
@@ -236,6 +228,10 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
       const borders = map.createPane('hm-borders');
       borders.style.zIndex = '450';
       borders.style.pointerEvents = 'none';
+      // O contorno do estado ou da região escolhidos na busca, acima da divisa branca, que tem a mesma linha.
+      const chosen = map.createPane('hm-chosen');
+      chosen.style.zIndex = '455';
+      chosen.style.pointerEvents = 'none';
       const labels = L.layerGroup();
       const syncLabels = () => {
         if (!map) return;
@@ -850,8 +846,39 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
   };
 
   // Lugar escolhido na busca: o mapa enquadra o município ou a área protegida inteira, sem passar do zoom de perto.
+  // Região, estado ou bioma escolhidos na busca também viram a área do painel "Temporada nesta área". O estado e a
+  // região aparecem contornados no mapa, como uma área desenhada.
   const goToPlace = useCallback((place: PlaceEntry) => {
     mapRef.current?.fitBounds(place.bounds, { maxZoom: 11, animate: false });
+    const area = place.area;
+    if (!area) return;
+    const name = place.kind === 'region' ? `Região ${place.name}` : place.name;
+    if (area.type === 'region') {
+      shapeLayer.current?.clearLayers();
+      setHasShape(false);
+      announceArea(area);
+      setAnnounced(name);
+      return;
+    }
+    fetch(outlineUrl(area))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((collection) => {
+        const geometry = outlineOf(collection, area);
+        const L = leafletRef.current;
+        if (!geometry || !L) return;
+        shapeLayer.current?.clearLayers();
+        const outline = L.geoJSON(geometry, {
+          style: { color: '#2f4fd6', weight: 3, opacity: 0.95, fillOpacity: 0.08 },
+          interactive: false,
+          pane: 'hm-chosen',
+          renderer: L.canvas({ pane: 'hm-chosen' }),
+        } as import('leaflet').GeoJSONOptions);
+        shapeLayer.current?.addLayer(outline);
+        setHasShape(true);
+        announceArea({ type: 'geojson', geometry, name });
+        setAnnounced(name);
+      })
+      .catch(() => undefined); // sem o contorno, o mapa só vai até o lugar
   }, []);
 
   // De perto, a ocorrência tem os pixels: o mapa chega mais perto que de longe, onde a ocorrência é uma célula.
@@ -941,21 +968,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
       return;
     }
     map.setZoom(Math.max(SURFACE_VIEW.zoom, map.getZoom() + direction), { animate: false });
-  };
-
-  const goToRegion = (id: string) => {
-    setRegionId(id);
-    const map = mapRef.current;
-    if (!map) return;
-    const region = regions.find((r) => String(r.region_id) === id);
-    if (!region) {
-      map.setView([SURFACE_VIEW.latitude, SURFACE_VIEW.longitude], SURFACE_VIEW.zoom, { animate: false });
-      return;
-    }
-    const [west, south, east, north] = region.bbox;
-    map.fitBounds([[south, west], [north, east]], { animate: false });
-    announceArea({ type: 'region', region_id: region.region_id });
-    setAnnounced(region.name);
   };
 
   const startDraw = (shape: 'Rectangle' | 'Polygon') => {
@@ -1089,26 +1101,28 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe }: Props
           ))}
         </div>
         <PlaceSearchBox onPick={goToPlace} />
-        <span className="hm-area-label">Área</span>
-        <label className="hm-select">
-          <span className="visually-hidden">Região</span>
-          <select value={regionId} onChange={(e) => goToRegion(e.target.value)}>
-            <option value="">Região: Brasil inteiro</option>
-            {regions.map((r) => (
-              <option key={r.region_id} value={String(r.region_id)}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="hm-tool" aria-pressed={areaPanel === 'draw' || drawing !== ''} onClick={() => setAreaPanel(areaPanel === 'draw' ? 'none' : 'draw')}>
-          <Icon name="pen-line" size={16} />
-          Desenhar área
+        <button
+          type="button"
+          className="hm-tool"
+          aria-expanded={areaPanel !== 'none'}
+          aria-pressed={areaPanel !== 'none' || drawing !== ''}
+          onClick={() => setAreaPanel(areaPanel === 'none' ? 'more' : 'none')}
+        >
+          <Icon name="ellipsis" size={16} />
+          Mais opções
         </button>
-        <button type="button" className="hm-tool" aria-pressed={areaPanel === 'coords'} onClick={() => setAreaPanel(areaPanel === 'coords' ? 'none' : 'coords')}>
-          <Icon name="map-pin" size={16} />
-          Coordenadas
-        </button>
+        {areaPanel === 'more' && (
+          <div className="hm-popover" role="group" aria-label="Mais opções de área">
+            <button type="button" className="hm-row" onClick={() => setAreaPanel('draw')}>
+              <Icon name="pen-line" size={16} />
+              Desenhar área
+            </button>
+            <button type="button" className="hm-row" onClick={() => setAreaPanel('coords')}>
+              <Icon name="map-pin" size={16} />
+              Coordenadas
+            </button>
+          </div>
+        )}
         {areaPanel === 'draw' && (
           <div className="hm-popover" role="group" aria-label="Desenhar uma área no mapa">
             <button type="button" className="hm-row" aria-pressed={drawing === 'Rectangle'} onClick={() => startDraw('Rectangle')}>

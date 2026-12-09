@@ -41,5 +41,5 @@ export function describeArea(area: AreaInput, regions: RegionOption[] = []): str
   if (area.type === 'region') {
     return regions.find((r) => r.region_id === area.region_id)?.name ?? `Região ${area.region_id}`;
   }
-  return 'Área desenhada';
+  return area.name ?? 'Área desenhada';
 }
