@@ -33,6 +33,8 @@ Base: `/api/v1`.
 | `POST` | `/ops/entrar` | Entra na operação com o código | — |
 | `GET`, `POST` | `/ops/{id}/equipes` | Lista as equipes; o comando cria uma equipe e recebe o código dela | — |
 | `POST` | `/ops/{id}/equipes/{equipe}/trocar` | O comando troca o código de uma equipe; os celulares que entraram com o velho saem | — |
+| `GET` | `/ops/{id}/estado?desde=` | Equipes, pontos e informes da operação, ou só o que chegou desde a última consulta | — |
+| `POST` | `/ops/{id}/lote` | Envia a fila do celular (pontos, informes e informes comprimidos); cada item entra ou é recusado sozinho | — |
 | `POST` | `/ask` | Assistente virtual: pergunta em linguagem natural, resposta com os números das rotas acima ([RFC 0004](rfcs/0004-assistente-virtual.md)). Opcional: desligado sem `ASSISTANT_PROVIDERS` | — |
 
 `/calendar` e `/export` usam `POST` porque o GeoJSON da área pode ser grande demais para a URL.
@@ -498,6 +500,43 @@ Rotas da operação compartilhada. Toda resposta leva `Cache-Control: no-store`:
 | `GET /ops/{id}/equipes` | — | `200 {"teams": [{"id", "name", "role"}]}`, comando primeiro |
 | `POST /ops/{id}/equipes` | `{"name": "Equipe 3", "role": "crew"}` (`role` opcional: `crew` ou `command`) | `201 {"team", "code"}`; só o comando, até 50 equipes por operação |
 | `POST /ops/{id}/equipes/{equipe}/trocar` | — | `200 {"team", "code"}`; só o comando, nunca para a própria equipe |
+| `GET /ops/{id}/estado?desde=` | `desde`: o `server_time` da resposta anterior (opcional) | `200 {"server_time", "teams", "points", "reports"}` |
+| `POST /ops/{id}/lote` | `{"points": [...], "reports": [...], "compact": [...]}`, até 200 itens no total | `200 {"server_time", "accepted": [ids], "rejected": [{"id", "reason"}]}` |
+
+**Fila do celular (`lote`).** O `id` de cada ponto e informe é um UUID criado no celular. Mandar de novo, ou pelo outro caminho, não duplica: volta em `accepted` como da primeira vez, e o celular pode tirar o item da fila. Um item com problema não segura os outros; o motivo vem em `rejected`:
+
+| `reason` | Quando |
+| --- | --- |
+| `invalid` | fora das regras abaixo; não adianta mandar de novo |
+| `forbidden` | equipe marcando posto de comando ou frente prevista, ou movendo ponto de outra equipe (o comando move qualquer um) |
+| `point_not_found` | informe de um ponto que não é desta operação (o celular deve mandar o ponto antes, no mesmo lote ou em outro) |
+| `team_not_found` | informe comprimido de uma equipe que não é desta operação |
+| `limit` | a operação já tem 500 pontos |
+
+- **Ponto:** `{"id", "type": "team" | "command" | "planned_front", "name" (opcional, até 40), "lat", "lon", "at"}`. O `at` é a hora do celular, com fuso (`Z` ou `-03:00`). Um ponto mantém a equipe e o tipo de quando foi criado; mandar de novo com `at` mais novo move o ponto, e com `at` mais velho não muda nada (o celular atrasado não desfaz a posição nova).
+- **Informe:** `{"id", "point_id", "at"}` e, opcionais, os campos da [RFC 0005](rfcs/0005-informe-de-campo.md): `status`, `behavior`, `spread`, `size`, `vegetation`, `threatened` (lista), `threatened_distance`, `reinforcement` (lista), `people` (0 a 5000), `extinguished_by`, `cause`, `structures` (lista) e `text` (até 280). Os valores são os da migration 008. Informe só entra, nunca muda: uma correção é um informe novo.
+- **Prazo:** cada item aceito empurra a data de apagar a operação para 90 dias depois.
+
+**Estado (`estado`).** Traz as equipes sempre, e os pontos e informes recebidos depois de `desde`, em ordem de chegada. O mapa guarda o `server_time` de cada resposta e o manda na consulta seguinte. A API olha 10 s antes de `desde`, para não perder o que chegou durante a consulta anterior; o que vier repetido o celular reconhece pelo `id`.
+
+**Informe comprimido (`compact`).** Uma linha de até 160 caracteres, para caber num SMS ou numa mensagem de rádio LoRa e para passar de celular para celular por QR. Qualquer membro da operação pode repassar o informe de outra equipe; ele conta para a equipe que o escreveu, e não para quem repassou. O formato, versão `F1`:
+
+```
+F1|a1b2c3|Pyp8Hp1LTiqMHwobLD1OXw|exwtPk9aS2yNfp8KGyw9Tg|tpuag0|-15.79123|-47.88231|s1.b2.a01.r1.p12|Aceiro pronto na face norte
+```
+
+| Parte | O que é |
+| --- | --- |
+| `F1` | versão do formato |
+| `a1b2c3` | os 6 primeiros dígitos hexadecimais do `id` da equipe que escreveu |
+| 2 ids | o `id` do ponto e o do informe, os mesmos do celular, cada um com 16 bytes em base64url sem `=` (22 símbolos) |
+| `tpuag0` | a hora do informe, em segundos Unix na base 36 |
+| lat e lon | graus com até 5 casas |
+| campos | itens separados por `.`: uma letra e a posição da opção na lista da migration 008, começando em 0 (`s` status, `b` comportamento, `v` velocidade, `t` tamanho, `g` vegetação, `d` distância do ameaçado, `e` como apagou, `c` causa); nas listas, um dígito por opção (`a` ameaçado, `r` reforço, `x` estrutura); `p` e o número de pessoas; `k1` posto de comando e `k2` frente prevista (sem `k`, ponto de equipe) |
+| texto | o resto da linha, cortado para que tudo caiba em 160 caracteres |
+
+O ponto do informe comprimido vai para a posição e a hora do informe, sem mudar o nome. Opções novas só entram no fim das listas, para não mudar a posição das antigas; outra mudança vira a versão `F2`.
+
 
 ## Erros
 
@@ -513,7 +552,7 @@ Formato único:
 | 400 | `invalid_period` | Data fora de `2003-01` a `last_month`, ou `start` depois de `end` |
 | 400 | `invalid_bbox`, `invalid_hours`, `invalid_mode` | Parâmetro inválido em `GET /detections/recent` |
 | 404 | `region_not_found` | `region_id` não existe |
-| 400 | `invalid_request` | Pedido de `POST /ask` ou de `/ops` fora das regras |
+| 400 | `invalid_request` | Pedido de `POST /ask` ou de `/ops` fora das regras (em `lote`, só a forma do pedido; os itens são recusados um a um) |
 | 401 | `invalid_code`, `unauthorized` | `/ops`: código que não abre nenhuma operação; sessão ausente, inválida ou de operação encerrada |
 | 403 | `forbidden` | `/ops`: sessão de outra operação, ou de equipe pedindo o que só o comando pode |
 | 404 | `operation_not_found`, `team_not_found` | `/ops`: id que não é de operação ou de equipe daquela operação |

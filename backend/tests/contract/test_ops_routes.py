@@ -1,4 +1,6 @@
 """Field report routes (RFC 0005, step 3): create an operation, join with a code, teams and new codes."""
+import base64
+from datetime import datetime, timedelta
 import re
 from uuid import UUID, uuid4
 
@@ -22,7 +24,7 @@ class Clock:
 
 def make_client(field=None, **options):
     from backend.adapters.inbound.http.app import create_app
-    return TestClient(create_app(repository=FakeApiRepository(), clock=lambda: NOW,
+    return TestClient(create_app(repository=FakeApiRepository(), clock=options.pop('clock', lambda: NOW),
                                  limits=options.pop('limits', LIMITS), field_repository=field, **options))
 
 
@@ -262,3 +264,211 @@ def test_an_operation_has_at_most_50_teams(client, field):
     response = client.post(f"/api/v1/ops/{command['operation']['id']}/equipes", json={'name': 'Equipe 50'},
                            headers=auth(command['token']))
     assert response.status_code == 400 and response.json()['error']['code'] == 'invalid_request'
+
+
+
+class WallClock:
+    def __init__(self):
+        self.now = NOW
+
+    def __call__(self):
+        return self.now
+
+
+def point(kind='team', **extra):
+    return {'id': str(uuid4()), 'type': kind, 'name': 'Equipe 3', 'lat': -15.79, 'lon': -47.88,
+            'at': '2026-11-14T14:00:00Z', **extra}
+
+
+def a_report(point_id, **extra):
+    return {'id': str(uuid4()), 'point_id': point_id, 'at': '2026-11-14T14:05:00Z', 'status': 'em_combate', **extra}
+
+
+def send(client, member, points=(), reports=()):
+    return client.post(f"/api/v1/ops/{member['operation']['id']}/lote", headers=auth(member['token']),
+                       json={'points': list(points), 'reports': list(reports)})
+
+
+def state(client, member, since=None):
+    query = f'?desde={since}' if since else ''
+    response = client.get(f"/api/v1/ops/{member['operation']['id']}/estado{query}", headers=auth(member['token']))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def crew_of(client, command):
+    return join(client, add_team(client, command)['code']).json()
+
+
+def test_a_crew_report_reaches_the_command(client):
+    command = create(client)
+    crew = crew_of(client, command)
+    marked = point()
+    sent = a_report(marked['id'], threatened=['casas'], people=12, text='Aceiro pronto')
+    response = send(client, crew, [marked], [sent])
+    assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
+    assert response.json() == {'server_time': '2026-11-14T15:00:00Z', 'accepted': [marked['id'], sent['id']],
+                                'rejected': []}
+    seen = state(client, command)
+    assert seen['server_time'] == '2026-11-14T15:00:00Z'
+    assert [team['name'] for team in seen['teams']] == ['Comando', 'Equipe 3']
+    assert seen['points'] == [{'id': marked['id'], 'team_id': crew['team']['id'], 'type': 'team', 'name': 'Equipe 3',
+                               'lat': -15.79, 'lon': -47.88, 'at': '2026-11-14T14:00:00Z',
+                               'received_at': '2026-11-14T15:00:00Z'}]
+    assert seen['reports'] == [{'id': sent['id'], 'point_id': marked['id'], 'team_id': crew['team']['id'],
+                                'at': '2026-11-14T14:05:00Z', 'received_at': '2026-11-14T15:00:00Z',
+                                'status': 'em_combate', 'threatened': ['casas'], 'people': 12,
+                                'text': 'Aceiro pronto'}]
+
+
+def test_the_same_batch_twice_is_stored_once(client):
+    crew = crew_of(client, command := create(client))
+    marked = point()
+    sent = a_report(marked['id'])
+    for _ in range(2):
+        assert send(client, crew, [marked], [sent]).json()['accepted'] == [marked['id'], sent['id']]
+    assert len(state(client, command)['reports']) == 1
+
+
+def test_since_returns_only_what_changed_after_the_last_look():
+    clock = WallClock()
+    with make_client(FakeFieldRepository(), clock=clock) as client:
+        command = create(client)
+        crew = crew_of(client, command)
+        first = point()
+        send(client, crew, [first], [a_report(first['id'])])
+        clock.now += timedelta(minutes=1)
+        last_look = state(client, command)['server_time']
+        clock.now += timedelta(minutes=1)
+        later = a_report(first['id'], status='controlado')
+        send(client, crew, reports=[later])
+        seen = state(client, command, last_look)
+        assert seen['points'] == [] and [report['id'] for report in seen['reports']] == [later['id']]
+
+
+def test_bad_items_are_refused_one_by_one(client):
+    crew = crew_of(client, command := create(client))
+    good, bad = point(), point(lat=200)
+    response = send(client, crew, [good, bad, 'ponto'], [a_report(good['id'], status='apagado'),
+                                                       a_report(str(uuid4())), a_report(good['id'])])
+    body = response.json()
+    assert len(body['accepted']) == 2 and body['accepted'][0] == good['id']
+    assert [item['reason'] for item in body['rejected']] == ['invalid', 'invalid', 'invalid', 'point_not_found']
+    assert body['rejected'][0]['id'] == bad['id'] and body['rejected'][1]['id'] is None
+    other = create(client, 'Outra')
+    foreign = point()
+    send(client, other, [{**foreign, 'type': 'command'}])
+    refused = send(client, crew, reports=[a_report(foreign['id'])]).json()
+    assert refused['rejected'][0]['reason'] == 'point_not_found'
+    assert len(state(client, command)['reports']) == 1
+
+
+def test_who_may_mark_and_move_each_point(client):
+    command = create(client)
+    crew = crew_of(client, command)
+    assert send(client, crew, [point('planned_front')]).json()['rejected'][0]['reason'] == 'forbidden'
+    post = point('command', name='Base')
+    send(client, command, [post])
+    moved = send(client, crew, [{**post, 'type': 'team', 'at': '2026-11-14T14:30:00Z'}]).json()
+    assert moved['rejected'] == [{'id': post['id'], 'reason': 'forbidden'}]
+    mine = point()
+    send(client, crew, [mine])
+    by_command = send(client, command, [{**mine, 'lat': -15.8, 'at': '2026-11-14T14:30:00Z'}]).json()
+    assert by_command['accepted'] == [mine['id']]
+    [seen] = [item for item in state(client, crew)['points'] if item['id'] == mine['id']]
+    assert seen['lat'] == -15.8 and seen['team_id'] == crew['team']['id']
+
+
+def test_an_older_position_from_a_late_phone_does_not_win(client):
+    crew = crew_of(client, create(client))
+    mine = point(at='2026-11-14T14:30:00Z')
+    send(client, crew, [mine])
+    late = send(client, crew, [{**mine, 'lat': -10.0, 'at': '2026-11-14T14:00:00Z'}]).json()
+    assert late['accepted'] == [mine['id']]  # nothing left to send, even though it changed nothing
+    assert state(client, crew)['points'][0]['lat'] == -15.79
+
+
+def test_every_accepted_item_pushes_the_deletion_to_90_days_later(client, field):
+    crew = crew_of(client, command := create(client))
+    send(client, crew, [point()])
+    assert field.operations[UUID(command['operation']['id'])]['expires'] == NOW + timedelta(days=90)
+
+
+def test_an_operation_holds_at_most_500_points(client, field):
+    crew = crew_of(client, command := create(client))
+    operation = UUID(command['operation']['id'])
+    for _ in range(500):
+        field.points[uuid4()] = {'operation': operation, 'team': UUID(crew['team']['id']), 'type': 'team',
+                                 'name': None, 'lat': 0.0, 'lon': 0.0, 'at': NOW, 'received': NOW}
+    assert send(client, crew, [point()]).json()['rejected'][0]['reason'] == 'limit'
+
+
+@pytest.mark.parametrize('payload', [[], {'points': 'x'}, {'reports': {}}, {'points': [{}] * 201},
+                                     {'points': [{}] * 100, 'reports': [{}] * 101}])
+def test_a_batch_has_lists_and_at_most_200_items(client, payload):
+    crew = crew_of(client, command := create(client))
+    response = client.post(f"/api/v1/ops/{command['operation']['id']}/lote", json=payload, headers=auth(crew['token']))
+    assert response.status_code == 400 and response.json()['error']['code'] == 'invalid_request'
+
+
+@pytest.mark.parametrize('since', ['ontem', '2026-11-14T14:00:00'])
+def test_since_must_be_a_time_with_zone(client, since):
+    command = create(client)
+    response = client.get(f"/api/v1/ops/{command['operation']['id']}/estado?desde={since}",
+                          headers=auth(command['token']))
+    assert response.status_code == 400 and response.json()['error']['code'] == 'invalid_request'
+
+
+def test_state_and_batch_need_a_session(client):
+    command = create(client)
+    assert client.get(f"/api/v1/ops/{command['operation']['id']}/estado").status_code == 401
+    assert client.post(f"/api/v1/ops/{command['operation']['id']}/lote", json={}).status_code == 401
+
+
+def short(author, point_id, report_id, fields='s2', text='Controlado', at='2026-11-14T14:20:00+00:00'):
+    def b64(value):
+        return base64.urlsafe_b64encode(UUID(value).bytes).decode().rstrip('=')
+    seconds, digits, out = int(datetime.fromisoformat(at).timestamp()), '0123456789abcdefghijklmnopqrstuvwxyz', ''
+    while seconds:
+        seconds, rest = divmod(seconds, 36)
+        out = digits[rest] + out
+    tag = UUID(author['team']['id']).hex[:6]
+    return '|'.join(['F1', tag, b64(point_id), b64(report_id), out, '-15.8', '-47.9', fields, text])
+
+
+def test_a_relayed_compact_report_counts_for_its_author_and_only_once(client):
+    command = create(client)
+    crew = crew_of(client, command)
+    marked = point()
+    send(client, crew, [marked])
+    report_id = str(uuid4())
+    relayed = client.post(
+        f"/api/v1/ops/{command['operation']['id']}/lote", headers=auth(command['token']),
+        json={'compact': [short(crew, marked['id'], report_id)]}).json()
+    assert relayed['accepted'] == [report_id] and relayed['rejected'] == []
+    again = send(client, crew, reports=[a_report(marked['id'], id=report_id, status='controlado')]).json()
+    assert again['accepted'] == [report_id]
+    seen = state(client, command)
+    assert [(item['team_id'], item['status'], item['text']) for item in seen['reports']] == [
+        (crew['team']['id'], 'controlado', 'Controlado')]
+    [moved] = seen['points']
+    assert (moved['lat'], moved['name'], moved['team_id']) == (-15.8, 'Equipe 3', crew['team']['id'])
+
+
+def test_a_compact_report_needs_a_known_author_with_the_right_role(client):
+    command = create(client)
+    crew = crew_of(client, command)
+    stranger = {'team': {'id': str(uuid4())}}
+    body = client.post(f"/api/v1/ops/{command['operation']['id']}/lote", headers=auth(crew['token']),
+                       json={'compact': [short(stranger, str(uuid4()), str(uuid4())),
+                                         short(crew, str(uuid4()), str(uuid4()), fields='k2'),
+                                         'F1|curto']}).json()
+    assert [item['reason'] for item in body['rejected']] == ['team_not_found', 'forbidden', 'invalid']
+    assert body['accepted'] == [] and body['rejected'][2]['id'] is None
+
+
+def test_compact_reports_count_in_the_batch_limit(client):
+    crew = crew_of(client, command := create(client))
+    response = client.post(f"/api/v1/ops/{command['operation']['id']}/lote", headers=auth(crew['token']),
+                           json={'points': [{}] * 100, 'compact': ['x'] * 101})
+    assert response.status_code == 400

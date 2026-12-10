@@ -1,4 +1,4 @@
-"""PostgresFieldRepository against PostGIS (RFC 0005, step 3), and the API reaching it through FIELD_DATABASE_URL."""
+"""PostgresFieldRepository against PostGIS (RFC 0005, steps 3 and 4), and the API reaching it through FIELD_DATABASE_URL."""
 from datetime import datetime, timedelta, UTC
 import os
 from uuid import UUID, uuid4
@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from backend.adapters.outbound.postgres.field import PostgresFieldRepository
+from backend.domain.field import COLUMNS, MAX_POINTS
 from tests.fakes.api import FakeApiRepository
 from tests.integration.repositories.test_history import database  # noqa: F401 - shared isolated PostGIS fixture
 
@@ -87,3 +88,65 @@ def test_the_api_reaches_the_field_database_from_the_environment(database, monke
         joined = client.post('/api/v1/ops/entrar', json={'code': created.json()['code']})
         assert joined.status_code == 200 and joined.json()['team']['role'] == 'command'
         UUID(joined.json()['operation']['id'])
+
+
+def a_point(kind='team', at=T0, lat=-15.79, name='Equipe 3'):
+    return {'id': uuid4(), 'type': kind, 'name': name, 'lat': lat, 'lon': -47.88, 'at': at}
+
+
+def a_report(point_id, at=T0, **columns):
+    return {'id': uuid4(), 'point_id': point_id, 'at': at, **dict.fromkeys(COLUMNS), **columns}
+
+
+def test_points_and_reports_are_shared_once_and_pushed_to_90_days(repository):
+    repo, pool = repository
+    operation, command, _, _ = new_operation(repo)
+    crew = repo.add_team(operation, 'Equipe 3', 'crew', uuid4().bytes)
+    later = T0 + timedelta(hours=1)
+    marked = a_point()
+    assert repo.save_points(operation, crew, False, [marked], later, later + timedelta(days=90)) == {marked['id']: None}
+    sent = a_report(marked['id'], status='em_combate', ameacado=['casas'], pessoas=12, texto='Aceiro pronto')
+    for _ in range(2):
+        assert repo.save_reports(operation, crew, [sent], later, later + timedelta(days=90)) == {sent['id']: None}
+    assert repo.changes(operation, None) == {
+        'points': [{'id': str(marked['id']), 'team_id': str(crew), 'type': 'team', 'name': 'Equipe 3',
+                    'lat': -15.79, 'lon': -47.88, 'at': '2026-12-10T12:00:00Z', 'received_at': '2026-12-10T13:00:00Z'}],
+        'reports': [{'id': str(sent['id']), 'point_id': str(marked['id']), 'team_id': str(crew),
+                     'at': '2026-12-10T12:00:00Z', 'received_at': '2026-12-10T13:00:00Z', 'status': 'em_combate',
+                     'threatened': ['casas'], 'people': 12, 'text': 'Aceiro pronto'}]}
+    assert repo.changes(operation, later) == {'points': [], 'reports': []}
+    with pool.connection() as conn:
+        assert conn.execute('SELECT count(*) FROM informe').fetchone()[0] == 1
+        assert conn.execute('SELECT apagar_em FROM operacao').fetchone()[0] == later + timedelta(days=90)
+    command_post = a_point('command', name='Base')
+    repo.save_points(operation, command, True, [command_post], later, later)
+    # Os dois pontos chegaram no mesmo instante: a ordem entre eles é a do id, sorteado; procura pelo id.
+    shown = {point['id']: point['type'] for point in repo.changes(operation, None)['points']}
+    assert shown == {str(marked['id']): 'team', str(command_post['id']): 'command'}
+
+
+def test_who_moves_a_point_and_the_newest_position_wins(repository):
+    repo, _ = repository
+    operation, command, _, _ = new_operation(repo)
+    crew = repo.add_team(operation, 'Equipe 3', 'crew', uuid4().bytes)
+    other = repo.add_team(operation, 'Equipe 4', 'crew', uuid4().bytes)
+    mine = a_point(at=T0 + timedelta(minutes=30))
+    repo.save_points(operation, crew, False, [mine], T0, T0)
+    assert repo.save_points(operation, other, False, [{**mine, 'lat': -10.0}], T0, T0) == {mine['id']: 'forbidden'}
+    assert repo.save_points(operation, crew, False, [{**mine, 'lat': -10.0, 'at': T0}], T0, T0) == {mine['id']: None}
+    assert repo.changes(operation, None)['points'][0]['lat'] == -15.79
+    moved = {**mine, 'name': None, 'lat': -15.8, 'at': T0 + timedelta(hours=1)}  # a compact report has no name
+    assert repo.save_points(operation, command, True, [moved], T0, T0) == {mine['id']: None}
+    [point] = repo.changes(operation, None)['points']
+    assert (point['lat'], point['name'], point['team_id']) == (-15.8, 'Equipe 3', str(crew))
+    elsewhere, _, _, _ = new_operation(repo, 'Outra')
+    assert repo.save_points(elsewhere, command, True, [mine], T0, T0) == {mine['id']: 'forbidden'}
+    assert list(repo.save_reports(elsewhere, command, [a_report(mine['id'])], T0, T0).values()) == ['point_not_found']
+
+
+def test_an_operation_holds_at_most_the_point_cap(repository):
+    repo, _ = repository
+    operation, command, _, _ = new_operation(repo)
+    points = [a_point() for _ in range(MAX_POINTS + 1)]
+    results = repo.save_points(operation, command, True, points, T0, T0)
+    assert list(results.values()).count(None) == MAX_POINTS and results[points[-1]['id']] == 'limit'

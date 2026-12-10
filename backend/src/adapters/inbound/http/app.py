@@ -318,4 +318,15 @@ def create_app(repository: ApiRepository | None = None, clock=None, monotonic=No
     def rotate_code(operation_id: str, team_id: str, request: Request):
         return private(field_service().rotate_code(request.headers.get('authorization'), operation_id, team_id))
 
+    @app.get('/api/v1/ops/{operation_id}/estado')
+    def operation_state(operation_id: str, request: Request, desde: str | None = None):
+        return private(field_service().changes(request.headers.get('authorization'), operation_id, desde))
+
+    @app.post('/api/v1/ops/{operation_id}/lote')
+    async def sync_queue(operation_id: str, request: Request):
+        service = field_service()
+        payload = await read_request(request)
+        return private(await run_in_threadpool(service.sync, request.headers.get('authorization'), operation_id,
+                                               payload))
+
     return app
