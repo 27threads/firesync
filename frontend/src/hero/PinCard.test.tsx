@@ -59,13 +59,41 @@ describe('cartão do pino marcado no mapa', () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it('ponto marcado: recebe um nome ou número, que vira o título do cartão', () => {
+  it('ponto marcado: o nome só é salvo no botão de salvar (ou Enter), e vira o título do cartão', () => {
     const props = renderCard('team', { name: 'Equipe 3' });
     expect(screen.getByRole('region', { name: 'Equipe 3' })).toBeInTheDocument();
     const nome = screen.getByLabelText('Nome ou número');
     expect(nome).toHaveValue('Equipe 3');
+    expect(screen.queryByRole('button', { name: 'Salvar nome' })).toBeNull(); // nada mudou: nada a salvar
     fireEvent.change(nome, { target: { value: 'Brigada Alfa' } });
+    expect(props.onRename).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar nome' }));
     expect(props.onRename).toHaveBeenCalledWith('Brigada Alfa');
+    expect(screen.getByRole('status')).toHaveTextContent('Salvo neste aparelho');
+  });
+
+  it('Enter no nome também salva', () => {
+    const props = renderCard('command');
+    const nome = screen.getByLabelText('Nome ou número');
+    fireEvent.change(nome, { target: { value: '  Base Norte ' } });
+    fireEvent.keyDown(nome, { key: 'Enter' });
+    expect(props.onRename).toHaveBeenCalledWith('Base Norte');
+  });
+
+  it('fechar com o nome digitado e não salvo salva antes de fechar', () => {
+    const props = renderCard('team');
+    fireEvent.change(screen.getByLabelText('Nome ou número'), { target: { value: 'Equipe 7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(props.onRename).toHaveBeenCalledWith('Equipe 7');
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('marcar o tipo do ponto (ou trocar) mostra que ficou salvo', () => {
+    const props = { at, now: 0, onMove: vi.fn(), onChoose: vi.fn(), onSwitch: vi.fn(), onRemove: vi.fn(), onClose: vi.fn(), onRename: vi.fn(), onAddUpdate: vi.fn() };
+    const { rerender } = render(<PinCard {...props} kind={null} />);
+    expect(screen.queryByRole('status')).toBeNull();
+    rerender(<PinCard {...props} kind="command" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Salvo neste aparelho');
   });
 
   it('registra uma atualização com o status e a ação ou comentário, e mostra as anteriores da mais nova para a mais antiga', () => {

@@ -189,7 +189,12 @@ test.describe('Jornadas do usuário', () => {
     await novo.getByRole('button', { name: 'Equipe de combate' }).click();
     await expect(page.locator('.hm-pin--team')).toBeVisible();
     // O cartão continua aberto no ponto novo: nome ou número, e a primeira atualização com status e comentário.
-    await page.getByRole('region', { name: 'Equipe de combate' }).getByLabel('Nome ou número').fill('Equipe 3');
+    const novoPonto = page.getByRole('region', { name: 'Equipe de combate' });
+    await expect(novoPonto.getByRole('status')).toHaveText('Salvo neste aparelho');
+    await novoPonto.getByLabel('Nome ou número').fill('Equipe 3');
+    // O ✓ só aparece com o nome mudado, e é ele (ou o Enter) que salva.
+    await novoPonto.getByRole('button', { name: 'Salvar nome' }).click();
+    await expect(page.getByRole('region', { name: 'Equipe 3' }).getByRole('button', { name: 'Salvar nome' })).toHaveCount(0);
     const equipe = page.getByRole('region', { name: 'Equipe 3' });
     await equipe.getByRole('button', { name: 'Em combate' }).click();
     await equipe.getByLabel('Ação ou comentário').fill('Aceiro pronto na face norte');
