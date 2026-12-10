@@ -1046,6 +1046,39 @@
   font-size: 10.5px;
   color: #6b7280;
 }
+/* O que o GOES-19 vê agora: a atualização mais recente do card (a cada 10 min), em destaque logo abaixo do título,
+   com a cor do estado: fogo ainda ativo em vermelho, não confirmado em âmbar, sem visão em cinza. */
+.hm-card-fire .hm-fc-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 4px solid #6b7280;
+  border-radius: 6px;
+  background: #f3f4f6;
+}
+.hm-card-fire .hm-fc-now--active {
+  border-left-color: #b42318;
+  background: #fef2f2;
+}
+.hm-card-fire .hm-fc-now--not_seen {
+  border-left-color: #b45309;
+  background: #fffbeb;
+}
+.hm-card-fire .hm-fc-now .hm-fc-now__when {
+  font-size: 11px;
+  font-weight: 600;
+  color: #374151;
+}
+.hm-card-fire .hm-fc-now__title {
+  font-size: 15px;
+  color: #1c1f24;
+}
+.hm-card-fire .hm-fc-now .hm-fc-now__grade {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #374151;
+}
 
 /* Estradas e rios do OSM misturados à imagem: o fundo claro some, as linhas e os nomes ficam. */
 .hm-roads {

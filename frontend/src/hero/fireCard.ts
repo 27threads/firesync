@@ -87,8 +87,21 @@ export interface CardSection {
   note?: string;
 }
 
+/** O que o GOES-19 vê agora, em destaque no topo do card: a informação mais recente (a cada 10 min). */
+export interface NowBlock {
+  tone: GoesStatus['status'];
+  /** "Atualização mais recente · GOES-19 · há 10 min". */
+  when: string;
+  title: string;
+  detail: string;
+  /** Grau de incerteza, em palavras: baixa, alta ou sem como saber. */
+  grade: 'Incerteza baixa' | 'Incerteza alta' | 'Sem como saber';
+  why: string;
+}
+
 export interface FireCard {
   title: string;
+  now?: NowBlock;
   sections: CardSection[];
 }
 
@@ -204,20 +217,51 @@ export function frontGoes(list: (GoesStatus | undefined)[]): GoesStatus | undefi
   };
 }
 
-/** Linha "agora" do card: o que o GOES-19 vê no lugar, a cada 10 min. */
-export function goesLine(g: GoesStatus | undefined, now: number): string | null {
+/** O bloco "agora" do card: o que o GOES-19 vê no lugar (lido a cada 10 min), há quanto tempo e a incerteza. */
+export function goesNow(g: GoesStatus | undefined, now: number): NowBlock | null {
   if (!g) return null;
+  const fresh = g.status !== 'no_reading';
+  const when =
+    fresh && g.checked_utc
+      ? `Atualização mais recente · GOES-19 · ${agoLabel(g.checked_utc, now)}`
+      : `GOES-19 · ${g.checked_utc ? `última leitura ${agoLabel(g.checked_utc, now)}` : 'sem leitura recente'}`;
   if (g.status === 'active') {
-    const mw = g.last_fire_mw !== null ? ` (~${num(g.last_fire_mw, g.last_fire_mw < 10 ? 1 : 0)} MW no pixel de 2 km)` : '';
-    return `Ainda ativo: o GOES-19 viu fogo aqui ${agoLabel(g.last_fire_utc!, now)}${mw}`;
+    const mw = g.last_fire_mw !== null ? ` (~${num(g.last_fire_mw, g.last_fire_mw < 10 ? 1 : 0)} MW no pixel de 2 a 3 km)` : '';
+    return {
+      tone: 'active',
+      when,
+      title: 'Fogo ainda ativo',
+      detail: `O GOES-19 viu fogo aqui ${agoLabel(g.last_fire_utc ?? g.checked_utc!, now)}${mw}.`,
+      grade: 'Incerteza baixa',
+      why: 'O fogo está lá. A posição tem margem de 2 a 3 km, o tamanho do pixel do GOES.',
+    };
   }
   if (g.status === 'not_seen')
-    return (
-      'Não confirmado agora: o GOES-19 não vê fogo aqui com céu limpo' +
-      (g.last_fire_utc ? ` (última vez com fogo: ${agoLabel(g.last_fire_utc, now)})` : '')
-    );
-  if (g.status === 'cloud') return 'Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)';
-  return 'Agora: sem leitura recente do GOES-19 neste lugar';
+    return {
+      tone: 'not_seen',
+      when,
+      title: 'Não confirmado agora',
+      detail: 'O GOES-19 não vê fogo aqui, com céu limpo.' + (g.last_fire_utc ? ` Última vez com fogo: ${agoLabel(g.last_fire_utc, now)}.` : ''),
+      grade: 'Incerteza alta',
+      why: 'O pixel tem 2 a 3 km, e fogo pequeno, rasteiro ou sob a copa pode não aparecer. Não quer dizer apagado: confirme em campo.',
+    };
+  if (g.status === 'cloud')
+    return {
+      tone: 'cloud',
+      when,
+      title: 'Sem visão agora',
+      detail: 'Nuvem sobre o lugar na última hora.',
+      grade: 'Sem como saber',
+      why: 'A nuvem esconde o fogo do satélite.',
+    };
+  return {
+    tone: 'no_reading',
+    when,
+    title: 'Sem leitura agora',
+    detail: 'O GOES-19 não leu este lugar na última hora (reflexo do sol, ângulo ou atraso no envio).',
+    grade: 'Sem como saber',
+    why: 'Vale a última passagem do VIIRS, abaixo.',
+  };
 }
 
 /** Potência somada de uma frente, com quantos pixels e a extensão. */
@@ -237,23 +281,23 @@ export function buildFireCard(input: FireCardInput): FireCard {
   const { point: p, lat, lon, weather, outlook, terrain, access, cell, front, me } = input;
   const now = input.now ?? Date.now();
   const sections: CardSection[] = [];
+  const goes = front ? front.goes : p.goes;
 
-  // 1. Quando e onde.
+  // 1. Quando e onde. O GOES, mais recente, vai em destaque acima (campo `now`); aqui fica a imagem detalhada do VIIRS.
   sections.push({
     heading: 'Quando e onde',
     lines: [
-      `${front ? 'Última passagem' : 'Detectado'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
+      `${front ? 'Última passagem do VIIRS' : 'Visto pelo VIIRS'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`,
       ...(front?.earliestUtc ? [`Primeira detecção nesta ocorrência: ${agoLabel(front.earliestUtc, now)}`] : []),
-      ...[goesLine(front ? front.goes : p.goes, now)].filter((l): l is string => l !== null),
       nextPassLine(lon, now),
       place(lat, lon),
       ...(me ? [fromMeLine(me, lat, lon)] : []),
     ],
     note:
       (front
-        ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS) · área estimada a partir dos pixels com fogo, não o limite do que queimou`
-      : `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`) +
-      ((front ? front.goes : p.goes) ? ' · Agora: GOES-19 (NOAA), a cada 10 min, pixel de ~2 km. Fogo pequeno pode não aparecer: não confirmado não quer dizer apagado' : ''),
+        ? `Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS, pixel de 375 m, duas passagens por dia) · área estimada a partir dos pixels com fogo, não o limite do que queimou`
+        : `Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS, pixel de 375 m), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`) +
+      (goes ? ' · Em destaque acima: GOES-19 (NOAA), a cada 10 min, menos detalhado' : ''),
   });
 
   // 2. Vento e terreno.
@@ -363,6 +407,7 @@ export function buildFireCard(input: FireCardInput): FireCard {
   sections.push({ heading: 'Comparado ao usual', lines: contextLines });
 
   const strong: Record<string, string> = { high: 'forte', medium: 'médio', low: 'fraco' };
-  if (front) return { title: 'Ocorrência de fogo vista pelo satélite', sections };
-  return { title: `Foco ${strong[p.intensity] ?? ''} detectado por satélite`.replace('  ', ' '), sections };
+  const nowBlock = goesNow(goes, now) ?? undefined;
+  const title = front ? 'Ocorrência de fogo vista pelo satélite' : `Foco ${strong[p.intensity] ?? ''} detectado por satélite`.replace('  ', ' ');
+  return nowBlock ? { title, now: nowBlock, sections } : { title, sections };
 }

@@ -1,5 +1,5 @@
 import { bearingDeg, distanceM, nearestAccess, overpassQuery } from './access';
-import { buildFireCard, distanceText, frontGoes, frontPowerLines, goesLine, powerLine } from './fireCard';
+import { buildFireCard, distanceText, frontGoes, frontPowerLines, goesNow, powerLine } from './fireCard';
 import { cardHtml } from './fireCardHtml';
 import { frpColor } from './heroMapModel';
 import { elevation, heightsFromRgba, pixelMeters, slopeAt, slopeClass, tileCenterLat, tileOf } from './terrain';
@@ -133,7 +133,7 @@ describe('card do foco, na ordem de quem combate', () => {
       'Estrada e água',
       'Comparado ao usual',
     ]);
-    expect(card.sections[0]!.lines[0]).toBe('Detectado há 3 h (15 de nov., 11:00, horário de Brasília)');
+    expect(card.sections[0]!.lines[0]).toBe('Visto pelo VIIRS há 3 h (15 de nov., 11:00, horário de Brasília)');
     expect(card.sections[0]!.lines[1]).toMatch(/^Satélite VIIRS na janela de passagem agora|^Próxima passagem do VIIRS/);
     expect(card.sections[0]!.lines[2]).toBe('10.50°S, 48.25°O');
     expect(card.sections[1]!.lines).toEqual(['Vento: buscando…', 'Terreno: indisponível agora']);
@@ -202,7 +202,7 @@ describe('card de uma ocorrência de fogo (pixels vizinhos)', () => {
   it('mostra a potência somada, a extensão, a última passagem e a primeira detecção', () => {
     const card = buildFireCard({ point, lat: -9, lon: -45, front, now: Date.parse('2026-12-05T07:20:00Z') });
     expect(card.title).toBe('Ocorrência de fogo vista pelo satélite');
-    expect(card.sections[0]!.lines[0]).toMatch(/^Última passagem há 2 h/);
+    expect(card.sections[0]!.lines[0]).toMatch(/^Última passagem do VIIRS há 2 h/);
     expect(card.sections[0]!.lines[1]).toMatch(/^Primeira detecção nesta ocorrência: há 14 h/);
     expect(card.sections[0]!.note).toContain('NOAA-20 e NOAA-21');
     expect(card.sections[3]!.lines.slice(0, 2)).toEqual(['Potência total: 240 MW em 12 pixels', 'Extensão: cerca de 3,2 km de ponta a ponta']);
@@ -228,16 +228,28 @@ describe('GOES-19: o fogo ainda está ativo?', () => {
     last_fire_mw: mw,
   });
 
-  it('diz se está ativo, não confirmado, sem visão ou sem leitura', () => {
-    expect(goesLine(g('active', '2026-12-05T18:20:00Z', 55.5), now)).toBe('Ainda ativo: o GOES-19 viu fogo aqui há 10 min (~56 MW no pixel de 2 km)');
-    expect(goesLine(g('active', '2026-12-05T18:20:00Z'), now)).toBe('Ainda ativo: o GOES-19 viu fogo aqui há 10 min');
-    expect(goesLine(g('not_seen', '2026-12-05T15:30:00Z'), now)).toBe(
-      'Não confirmado agora: o GOES-19 não vê fogo aqui com céu limpo (última vez com fogo: há 3 h)',
-    );
-    expect(goesLine(g('not_seen'), now)).toBe('Não confirmado agora: o GOES-19 não vê fogo aqui com céu limpo');
-    expect(goesLine(g('cloud'), now)).toBe('Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)');
-    expect(goesLine(g('no_reading'), now)).toBe('Agora: sem leitura recente do GOES-19 neste lugar');
-    expect(goesLine(undefined, now)).toBeNull();
+  // Pedido do Weberson (09/12/2026): o GOES é a informação mais recente do card (a cada 10 min) e vem em destaque,
+  // acima da passagem do VIIRS de horas atrás, com há quanto tempo foi lido e o grau de incerteza.
+  it('diz se está ativo, não confirmado, sem visão ou sem leitura, com há quanto tempo e a incerteza', () => {
+    expect(goesNow(g('active', '2026-12-05T18:20:00Z', 55.5), now)).toEqual({
+      tone: 'active',
+      when: 'Atualização mais recente · GOES-19 · há 10 min',
+      title: 'Fogo ainda ativo',
+      detail: 'O GOES-19 viu fogo aqui há 10 min (~56 MW no pixel de 2 a 3 km).',
+      grade: 'Incerteza baixa',
+      why: 'O fogo está lá. A posição tem margem de 2 a 3 km, o tamanho do pixel do GOES.',
+    });
+    const notSeen = goesNow(g('not_seen', '2026-12-05T15:30:00Z'), now)!;
+    expect(notSeen.title).toBe('Não confirmado agora');
+    expect(notSeen.detail).toBe('O GOES-19 não vê fogo aqui, com céu limpo. Última vez com fogo: há 3 h.');
+    expect(notSeen.grade).toBe('Incerteza alta');
+    expect(notSeen.why).toContain('Não quer dizer apagado: confirme em campo.');
+    expect(goesNow(g('not_seen'), now)!.detail).toBe('O GOES-19 não vê fogo aqui, com céu limpo.');
+    expect(goesNow(g('cloud'), now)).toMatchObject({ title: 'Sem visão agora', grade: 'Sem como saber', detail: 'Nuvem sobre o lugar na última hora.' });
+    const old = { ...g('no_reading'), checked_utc: '2026-12-05T15:00:00Z' };
+    expect(goesNow(old, now)).toMatchObject({ title: 'Sem leitura agora', when: 'GOES-19 · última leitura há 3 h', grade: 'Sem como saber' });
+    expect(goesNow({ ...old, checked_utc: null }, now)!.when).toBe('GOES-19 · sem leitura recente');
+    expect(goesNow(undefined, now)).toBeNull();
   });
 
   it('numa frente, basta um pixel ativo; fica o fogo mais recente e a maior potência', () => {
@@ -247,11 +259,19 @@ describe('GOES-19: o fogo ainda está ativo?', () => {
     expect(frontGoes([undefined])).toBeUndefined();
   });
 
-  it('entra no card logo abaixo da hora da detecção, com o aviso do pixel de 2 km', () => {
-    const point = { satellite: 'N21', acquired_utc: '2026-12-05T16:30:00Z', confidence: 'nominal', intensity: 'medium', daynight: 'D', frp: 12, goes: g('cloud') } as const;
+  it('vem em destaque no topo do card, antes da passagem do VIIRS, que fica como a imagem de horas atrás', () => {
+    const point = { satellite: 'N21', acquired_utc: '2026-12-05T07:30:00Z', confidence: 'nominal', intensity: 'medium', daynight: 'N', frp: 12, goes: g('not_seen') } as const;
     const card = buildFireCard({ point, lat: -9, lon: -45, now });
-    expect(card.sections[0]!.lines[1]).toBe('Sem visão agora: nuvem sobre o lugar na última hora (GOES-19)');
-    expect(card.sections[0]!.note).toContain('não confirmado não quer dizer apagado');
+    expect(card.now?.title).toBe('Não confirmado agora');
+    expect(card.sections[0]!.lines[0]).toMatch(/^Visto pelo VIIRS há 11 h/);
+    expect(card.sections[0]!.lines.join(' ')).not.toContain('GOES');
+    const html = cardHtml(card);
+    expect(html.indexOf('hm-fc-now')).toBeGreaterThan(-1);
+    expect(html.indexOf('hm-fc-now')).toBeLessThan(html.indexOf('Visto pelo VIIRS'));
+    expect(html).toContain('hm-fc-now--not_seen');
+    expect(html).toContain('Atualização mais recente · GOES-19 · há 10 min');
+    expect(html).toContain('Incerteza alta');
+    expect(buildFireCard({ point: { ...point, goes: undefined }, lat: -9, lon: -45, now }).now).toBeUndefined();
   });
 });
 
