@@ -130,17 +130,37 @@ Decidido em 10/12:
   - Limite por operação: até 20 e-mails por dia, para o botão não virar um jeito de mandar spam.
 - Depois de encerrar, os dados ficam **90 dias** para baixar de novo e para o ROI (o ROI fecha até 72 horas depois da extinção). Depois disso, tudo da operação é apagado.
 
-### Comunicação sem internet
+### Comunicação híbrida (vários caminhos, o que estiver disponível)
 
-O celular, sozinho, não fala com outro celular a quilômetros de distância sem alguma rede: só o rádio da equipe faz isso hoje. O que dá para fazer, do mais simples ao mais trabalhoso:
+**O que as plataformas de campo fazem.** Pesquisa de 10/12/2026:
 
-| Caminho | Como funciona | Precisa de | Alcance | Entra |
+| Plataforma | Como lida com a falta de sinal |
+|---|---|
+| ArcGIS Field Maps, o app recomendado pelo NWCG para os mapas de incidente nos EUA ([NWCG](https://nwcg.gov/publications/pms936-1/work-with-incident-data)) | Baixa o mapa e sincroniza de manhã, na base; em campo trabalha em modo avião; sincroniza ao voltar ao acampamento ([guia do Forest Service](https://ftp.wildfire.gov/public/incident_specific_maps/great_basin/Fuels/UT-CPD/Field%20Maps%20Pocket%20Guide.pdf)) |
+| Aplicativos de gestão e de monitoramento de pragas no agro brasileiro (Aegro, DataFarm Scouting e outros) | Registram no campo sem sinal e sincronizam sozinhos depois; o Aegro diz que é o padrão dos apps profissionais do setor ([Aegro](https://aegro.com.br/blog/software-agricola/)) |
+| John Deere no Brasil e nos EUA | Antena Starlink na máquina, ligada ao modem 4G dela, desde 2024. A empresa diz que 70% das áreas de grãos no Brasil não têm conexão nenhuma ([Teletime](https://teletime.com.br/16/01/2024/john-deere-tera-sinal-da-starlink-em-maquinario-agricola-no-brasil-e-eua/), [The Register](https://www.theregister.com/2024/01/16/john_deere_tractors_get_connectivity/)) |
+| TAK, usado no combate a incêndio florestal nos EUA ([WFTAK](https://wftak.wildfire.gov/pages/what-is-wftak)) | O mesmo app usa a rede que houver: celular, Wi-Fi ou rádio em malha (goTenna, Meshtastic). Pelo rádio vão só posição, rota e mensagem curta ([Meshtastic + TAK](https://meshtastic.org/docs/software/android/user/tak/), [Forterra](https://thelastmile.forterra.com/tag/atak/)) |
+| Garmin inReach (satélite Iridium) | Mensagem curta e posição por satélite; uma API repassa as mensagens ao sistema da organização ([Garmin](https://developer.garmin.com/inReach/IPC_Outbound.pdf)). Tem mensalidade por aparelho |
+
+O padrão é o mesmo em todas: **gravar no aparelho primeiro e mandar pelo caminho que existir**, com o dado pesado (mapa) baixado antes, na base, e só o dado leve (posição, status, texto curto) indo pelos caminhos fracos.
+
+**O que isso vira no firesync.** Cada informe já tem um `id` gerado no celular e o servidor ignora repetidos. Então o mesmo informe pode chegar por qualquer caminho, ou por dois, sem duplicar. É isso que torna o modelo híbrido possível. Os caminhos, do mais comum ao mais raro:
+
+| Camada | Caminho | O que passa | Precisa de | Quando entra |
 |---|---|---|---|---|
-| **Fila no celular** | O informe é gravado na hora, sem sinal, e sobe sozinho quando qualquer sinal aparece (na estrada, na base, num morro) | Nada | — | Já no plano (passo 6) |
-| **Passar por QR** | Sem rede nenhuma, a equipe mostra um QR com os informes pendentes e outro celular da operação (comandante, viatura que vai sair da área) lê com a câmera. Quem tiver sinal primeiro sobe tudo | Nada | Encontro presencial | Proposto para o passo 6 |
-| **Internet por satélite na base ou na viatura** | Uma antena de satélite pequena (por exemplo, Starlink Mini) dá Wi-Fi perto dela; o firesync funciona normalmente ali | Comprar a antena e pagar o plano | Algumas dezenas de metros do Wi-Fi | Não depende do firesync; é escolha de equipamento da operação |
-| **Rádio de texto LoRa (Meshtastic)** | Um rádio pequeno, ligado ao celular por Bluetooth, manda texto curto e posição de rádio em rádio, sem internet nem operadora ([Meshtastic](https://meshtastic.org/docs/overview/)). Um rádio na base com internet repassa ao firesync | Um rádio por equipe e um na base | Alguns quilômetros por salto, mais com rádios no meio do caminho e em lugar alto | Não está no plano. O firesync mandaria o informe pelo rádio via Web Bluetooth, que só funciona no Chrome do Android, não no iPhone |
-| **Satélite direto no celular** | Mensagem de texto via satélite, sem antena extra. A Vivo anunciou o Vivo Satélite com a Starlink em 26/10/2026, mas ainda sem plano aberto ao público | Celular e plano compatíveis | Onde houver céu aberto | Acompanhar; quando houver SMS por satélite, o firesync pode receber informe por SMS |
+| 1 | **Gravar no celular** (fila) | tudo | nada | Passo 6 |
+| 2 | **4G ou Wi-Fi**, onde houver | tudo | sinal | Passo 4 |
+| 3 | **Wi-Fi de uma antena de satélite na viatura ou na base** (Starlink Mini). A internet vai junto com a equipe, como na máquina da John Deere | tudo | antena (de R$ 300 a R$ 1.199, conforme a promoção) e plano Viagem (cerca de R$ 315 a R$ 339 por mês) ([preços](https://www.minhaconexao.com.br/planos/internet-banda-larga/internet-starlink/precos-starlink)) | Não exige código novo: o celular só vê um Wi-Fi |
+| 4 | **Passar por QR** entre celulares da operação, frente a frente | informes pendentes | nada | Passo 6 |
+| 5 | **Rádio de texto LoRa** (Meshtastic), da equipe até a base ou até a viatura com antena de satélite. Lá, um rádio ligado à internet repassa ao firesync | o informe comprimido, numa mensagem curta: status, campos de um toque, posição e o começo do comentário | um rádio por equipe e um na base | Proposta: piloto depois do passo 9 |
+| 6 | **Mensagem por satélite direto no celular** (Vivo Satélite com Starlink, anunciado em 26/10/2026, ainda sem plano aberto ao público) | o mesmo informe comprimido, por SMS | celular e plano compatíveis | Quando houver o serviço |
+
+Para que as camadas 5 e 6 sejam só um caminho a mais, e não uma reescrita, o passo 4 já define o **informe comprimido**: os campos de um toque viram códigos curtos, a posição vira números com 5 casas e o texto vai cortado. Assim, um informe cabe numa mensagem de rádio ou de SMS.
+
+Limites conhecidos:
+- **Rádio pelo site:** o site só fala com o rádio por Bluetooth no Chrome do Android. No iPhone, o firesync mostra o informe comprimido para copiar no app do rádio.
+- **Alcance do rádio:** depende do relevo e da vegetação, e cai quando há muita gente na mesma rede ([WFTAK](https://wftak.wildfire.gov/pages/application-utility)).
+- **O mapa novo** (fundo de satélite, focos) só chega pelas camadas 2 e 3. Pelos caminhos fracos chegam os informes, não as imagens.
 
 O rádio de voz continua sendo o canal principal; o firesync não o substitui.
 
@@ -219,7 +239,7 @@ O rádio de voz continua sendo o canal principal; o firesync não o substitui.
 1. **Esta RFC aprovada** pelo Mateus no PR.
 2. **Banco:** migration 008, o papel `firesync_campo` e a limpeza no prazo; testes de integração com PostGIS.
 3. **API:** criar operação, entrar, equipes e trocar código; testes de contrato.
-4. **API:** `estado` e `lote` idempotente; testes de contrato e de integração.
+4. **API:** `estado` e `lote` idempotente, e o formato do informe comprimido (para rádio e SMS); testes de contrato e de integração.
 5. **Front:** "Operação" (criar, entrar com link, QR ou código, sair) e o pino ligado à operação.
 6. **Front:** fila sem sinal (IndexedDB), o selo "esperando sinal" e a passagem de informes por QR entre celulares da operação; jornada nova no celular, com a rede desligada e religada.
 7. **Front:** campos do informe e frente prevista marcada pelo comando.
@@ -231,4 +251,4 @@ O rádio de voz continua sendo o canal principal; o firesync não o substitui.
 
 O Weberson aprovou a proposta em 10/12/2026 e pediu a aprovação do Mateus no PR antes do merge. Nenhum passo do plano começa antes do merge desta RFC.
 
-**Em aberto:** se o rádio de texto LoRa (Meshtastic) entra no plano, como um passo a mais depois do passo 9.
+**Em aberto:** se o piloto do rádio de texto LoRa (camada 5) entra no plano, como um passo a mais depois do passo 9.
