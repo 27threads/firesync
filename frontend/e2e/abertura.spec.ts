@@ -12,7 +12,7 @@ test('A1: na primeira visita, pergunta se quer ver o fogo perto; "Ver o Brasil i
   await page.goto('/');
   const pergunta = page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' });
   await expect(pergunta).toBeVisible();
-  await expect(page.getByRole('heading', { name: /cada hora conta/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /cada minuto conta/i })).toBeVisible();
   await page.getByRole('button', { name: 'Ver o Brasil inteiro' }).click();
   await expect(pergunta).toBeHidden();
   await expect(page.locator('.hm[data-active="true"]')).toBeAttached();
