@@ -1651,3 +1651,24 @@
 .hm-pin-card__log .hm-pin-card__fields {
   color: #374151;
 }
+
+/* O relatório da operação (passo 8): baixar o PDF e o CSV lado a lado, o e-mail e encerrar. */
+.hm-op-report {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+}
+.hm-op-report h4,
+.hm-op-report p {
+  margin: 0;
+}
+.hm-op-report__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hm-op-report__note {
+  font-size: 13px;
+  color: #4b5563;
+}

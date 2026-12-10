@@ -350,5 +350,46 @@ test.describe('Jornadas do usuário', () => {
     await expect(page.locator('.hm-pin--planned_front')).toBeVisible();
     await expect(page.locator('.hm-pin--planned_front .hm-pin__label')).toHaveText('Frente');
   });
+
+  test('J18: o comando baixa o relatório, manda por e-mail e encerra a operação', async ({ page }) => {
+    await simularApi(page);
+    const command = { id: 'team-c', name: 'Comando', role: 'command' };
+    const operation = { id: '6f1c2a3b-0000-4000-8000-000000000001', name: 'Serra do Rio Preto' };
+    const emails: string[][] = [];
+    await page.addInitScript((session) => window.localStorage.setItem('firesync.operacao', JSON.stringify(session)), { operation, team: command, token: 'tok-c' });
+    await page.route('**/api/v1/ops/*/equipes', (r) => r.fulfill({ json: { teams: [command] } }));
+    await page.route('**/api/v1/ops/*/estado**', (r) =>
+      r.fulfill({ json: { server_time: '2026-12-10T14:10:00Z', teams: [command], points: [], reports: [], report_email: true } }));
+    await page.route('**/api/v1/ops/*/relatorio.csv', (r) =>
+      r.fulfill({
+        body: 'Hora (Brasília);Equipe\r\n',
+        headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="firesync-operacao-2026-12-10.csv"', 'Access-Control-Expose-Headers': 'Content-Disposition' },
+      }));
+    await page.route('**/api/v1/ops/*/relatorio/email', (r) => {
+      const to = (r.request().postDataJSON() as { to: string[] }).to;
+      emails.push(to);
+      return r.fulfill({ json: { sent: to.length } });
+    });
+    await page.route('**/api/v1/ops/*/encerrar', (r) => r.fulfill({ json: { closed_at: '2026-12-10T19:00:00Z', delete_after: '2027-03-10T19:00:00Z' } }));
+    await page.goto('/');
+    await irAoMapa(page);
+
+    await page.getByRole('button', { name: 'Operação Serra do Rio Preto' }).click();
+    const painel = page.getByRole('region', { name: 'Operação' });
+    const baixando = page.waitForEvent('download');
+    await painel.getByRole('button', { name: 'Baixar CSV' }).click();
+    expect((await baixando).suggestedFilename()).toBe('firesync-operacao-2026-12-10.csv');
+
+    await painel.getByLabel('Mandar por e-mail').fill('ana@exemplo.org, bruno@exemplo.org');
+    await painel.getByRole('button', { name: 'Enviar' }).click();
+    await expect(painel.getByRole('status')).toHaveText('Relatório enviado para 2 endereços.');
+    expect(emails).toEqual([['ana@exemplo.org', 'bruno@exemplo.org']]);
+
+    await painel.getByRole('button', { name: 'Encerrar operação' }).click();
+    await painel.getByRole('button', { name: 'Confirmar encerramento' }).click();
+    await expect(painel).toContainText('Operação encerrada em');
+    await expect(painel.getByRole('heading', { name: 'Equipes' })).toHaveCount(0);
+    await expect(painel.getByRole('button', { name: 'Baixar PDF' })).toBeVisible();
+  });
 });
 

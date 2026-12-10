@@ -31,6 +31,23 @@ class FakeFieldRepository:
         found['last_use'] = now
         return self.membership(found['team'])
 
+    def report_session(self, token_hash, now):
+        found = self.sessions.get(token_hash)
+        if not found:
+            return None
+        found['last_use'] = now
+        membership = self.membership(found['team'])
+        operation = self.operations[self.teams_by_id[found['team']]['operation']]
+        membership['operation'] |= {'created': iso(operation['created']),
+                                    'closed': iso(operation['closed']) if operation['closed'] else None}
+        return membership
+
+    def close_operation(self, operation_id, now, expires):
+        self.operations[operation_id].update(closed=now, expires=expires)
+        self.sessions = {token: session for token, session in self.sessions.items()
+                         if self.teams_by_id[session['team']]['role'] == 'command'
+                         or self.teams_by_id[session['team']]['operation'] != operation_id}
+
     def add_team(self, operation_id, name, role, code_hash):
         team_id = uuid4()
         self.teams_by_id[team_id] = {'operation': operation_id, 'name': name, 'role': role, 'code': code_hash}

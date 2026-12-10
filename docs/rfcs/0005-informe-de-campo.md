@@ -130,6 +130,11 @@ Decidido em 10/12:
   - Para ligar: alguém da equipe cria a conta no Resend, põe os registros de DNS no domínio e a chave no `infra/.env` da VPS (`RESEND_API_KEY`). Sem a chave, o botão de e-mail some e o download continua.
   - Limite por operação: até 20 e-mails por dia, para o botão não virar um jeito de mandar spam.
 - Depois de encerrar, os dados ficam **90 dias** para baixar de novo e para o ROI (o ROI fecha até 72 horas depois da extinção). Depois disso, tudo da operação é apagado.
+- Como ficou no passo 8:
+  - o PDF é escrito pelo próprio firesync, sem biblioteca; o mapa mostra os pontos nas posições marcadas, com escala e norte, mas sem imagem de fundo;
+  - as horas do resumo são as do primeiro informe de cada status, em horário de Brasília, e o PDF pede para conferir com as equipes antes de lançar no ROI;
+  - encerrar só funciona com a fila do celular vazia, para nada ficar fora do relatório; as sessões das equipes de combate acabam, e a do comando fica só para o relatório;
+  - a conta de 20 e-mails por dia fica na memória da API; reiniciar a API zera a conta do dia.
 
 ### Comunicação híbrida (vários caminhos, o que estiver disponível)
 

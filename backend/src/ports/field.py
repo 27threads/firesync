@@ -45,3 +45,11 @@ class FieldRepository(Protocol):
     def changes(self, operation_id: UUID, since: datetime | None) -> dict:
         """{'points': [...], 'reports': [...]} received after `since` (all when None), in the API format."""
         ...
+
+    def report_session(self, token_hash: bytes, now: datetime) -> dict | None:
+        """Like session, also for a closed operation; 'operation' adds 'created' and 'closed' (ISO or None)."""
+        ...
+
+    def close_operation(self, operation_id: UUID, now: datetime, expires: datetime) -> None:
+        """Close it: deletion date set to `expires`, only the command's sessions stay (for the report)."""
+        ...

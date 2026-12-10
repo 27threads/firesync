@@ -20,7 +20,7 @@ const state: OpState = {
 const mine: Pin = { id: 'p-3', lat: -15.8, lon: -47.8, kind: 'team', op: { id: 'op-1', teamId: 'team-3', team: 'Equipe 3' } };
 const local: Pin = { id: 'só-aqui', lat: 1, lon: 2, kind: 'command' };
 
-function setup(session: OpSession | null, api = { send: vi.fn(), state: vi.fn() }) {
+function setup(session: OpSession | null, api = { send: vi.fn(), state: vi.fn(), close: vi.fn() }) {
   window.localStorage.clear();
   if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   api.send.mockImplementation(async (_s, batch: { points: { id: string }[]; reports: { id: string }[]; compact: string[] }) => ({
@@ -86,7 +86,7 @@ describe('operação: envio e consulta', () => {
   });
 
   it('código trocado ou operação encerrada: sai da operação, tira os pontos dela e avisa por quê', async () => {
-    const api = { send: vi.fn(), state: vi.fn() };
+    const api = { send: vi.fn(), state: vi.fn(), close: vi.fn() };
     const { hook } = setup(crew, api);
     await waitFor(() => expect(hook.result.current.pins).toHaveLength(3));
     api.state.mockRejectedValue(new ApiClientError(401, 'unauthorized', null, 'Invalid session.'));
@@ -125,5 +125,46 @@ describe('link de entrada (#entrar=)', () => {
     });
     expect(hook.result.current[0]).toBe('ABCDEFGH');
     expect(window.location.hash).toBe('');
+  });
+});
+
+describe('encerrar a operação', () => {
+  const command: OpSession = { ...crew, team: { id: 'team-c', name: 'Comando', role: 'command' }, token: 'tok-c' };
+
+  it('manda a fila antes, guarda que encerrou e para de consultar; o e-mail continua como estava', async () => {
+    const { api, hook } = setup(command);
+    await waitFor(() => expect(api.state).toHaveBeenCalled());
+    api.state.mockResolvedValue({ ...state, report_email: true });
+    await act(() => hook.result.current.sync());
+    expect(hook.result.current.reportEmail).toBe(true);
+    api.close.mockResolvedValue({ closed_at: '2026-12-10T19:00:00Z', delete_after: '2027-03-10T19:00:00Z' });
+    await act(async () => hook.result.current.queue((box) => queuePoint(box, mine, '2026-12-10T14:20:00Z')));
+    const calls = api.state.mock.calls.length;
+    await act(() => hook.result.current.close());
+    expect(api.send).toHaveBeenCalled();
+    expect(api.close).toHaveBeenCalledWith(command);
+    const closed = { ...command, closed: '2026-12-10T19:00:00Z', reportEmail: true };
+    expect(hook.result.current.session).toEqual(closed);
+    expect(JSON.parse(window.localStorage.getItem(SESSION_KEY)!)).toEqual(closed);
+    expect(hook.result.current.pins.map((pin) => pin.id)).toContain('p-4'); // os pontos ficam para ver
+    await act(() => hook.result.current.sync());
+    expect(api.state.mock.calls.length).toBe(calls + 1); // a última consulta, antes de encerrar; depois, nenhuma
+  });
+
+  it('com envios esperando sinal, não encerra: o que falta ficaria fora do relatório', async () => {
+    const { api, hook } = setup(command);
+    await waitFor(() => expect(api.state).toHaveBeenCalled());
+    api.send.mockRejectedValue(new TypeError('Failed to fetch'));
+    await act(async () => hook.result.current.queue((box) => queuePoint(box, mine, '2026-12-10T14:20:00Z')));
+    await expect(act(() => hook.result.current.close())).rejects.toMatchObject({ code: 'queue_waiting' });
+    expect(api.close).not.toHaveBeenCalled();
+    expect(hook.result.current.session).toEqual(command);
+  });
+
+  it('a operação já encerrada não consulta nada ao abrir o mapa', async () => {
+    const { api } = setup({ ...command, closed: '2026-12-10T19:00:00Z' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.state).not.toHaveBeenCalled();
+    expect(api.send).not.toHaveBeenCalled();
   });
 });

@@ -72,6 +72,30 @@ def test_a_closed_operation_opens_nothing(repository):
     assert repo.team_by_code(code) is None and repo.session(token, T0) is None
 
 
+def test_closing_keeps_only_the_command_and_the_report_session(repository):
+    repo, pool = repository
+    operation, command, _, command_token = new_operation(repo)
+    crew = repo.add_team(operation, 'Brigada Alfa', 'crew', uuid4().bytes)
+    crew_token = uuid4().bytes
+    repo.add_session(crew_token, crew, T0)
+    other, _, _, other_token = new_operation(repo, 'Outra')
+    other_crew_token = uuid4().bytes
+    repo.add_session(other_crew_token, repo.add_team(other, 'Equipe 1', 'crew', uuid4().bytes), T0)
+    open_session = repo.report_session(command_token, T0)
+    assert open_session == {'operation': {'id': str(operation), 'name': 'Serra do Rio Preto',
+                                          'created': '2026-12-10T12:00:00Z', 'closed': None},
+                            'team': {'id': str(command), 'name': 'Comando', 'role': 'command'}}
+    closed_at = T0 + timedelta(hours=5)
+    repo.close_operation(operation, closed_at, closed_at + timedelta(days=90))
+    assert repo.session(command_token, closed_at) is None  # the map stops; only the report goes on
+    assert repo.report_session(command_token, closed_at)['operation']['closed'] == '2026-12-10T17:00:00Z'
+    assert repo.report_session(crew_token, closed_at) is None and repo.report_session(uuid4().bytes, T0) is None
+    assert repo.session(other_crew_token, T0) is not None and repo.session(other_token, T0) is not None
+    with pool.connection() as conn:
+        assert conn.execute('SELECT apagar_em FROM operacao WHERE id = %s', (operation,)).fetchone()[0] == \
+            closed_at + timedelta(days=90)
+
+
 def test_the_api_reaches_the_field_database_from_the_environment(database, monkeypatch):  # noqa: F811
     from backend.adapters.inbound.http.app import create_app
     pool, _, _ = database

@@ -1,12 +1,16 @@
-"""Field report use cases (RFC 0005, steps 3 and 4): operation, join, teams, new codes, shared points and reports."""
+"""Field report use cases (RFC 0005, steps 3, 4 and 8): operation, join, teams, new codes, shared points and reports,
+the report (PDF, CSV and email) and closing the operation."""
 from datetime import datetime, timedelta
+import re
 from uuid import UUID, uuid4
 
 from backend.domain.field import (COMMAND_ONLY, RETENTION, clean_name, code_digest, display_code, iso, new_code,
                                   new_operation_expiry, new_token, normalize_code, parse_compact, parse_point,
                                   parse_report, token_digest)
 from backend.domain.models.error import CalendarError
+from backend.domain.report import BRASILIA, report_csv, report_pdf
 from backend.ports.field import FieldRepository
+from backend.ports.mailer import Mailer
 
 OPERATION_NAME_MAX, TEAM_NAME_MAX = 80, 40
 MAX_BATCH = 200  # points and reports per request; a phone with a longer queue sends several
@@ -15,6 +19,10 @@ SINCE_MARGIN = timedelta(seconds=10)
 MAX_TEAMS = 50  # per operation, so one session cannot fill the database (RFC 0005)
 COMMAND_TEAM = 'Comando'
 ROLES = ('crew', 'command')
+# Only the command sends, to at most 5 addresses at a time and 20 per operation per day, so the button is no spam
+# relay (RFC 0005). The count lives in memory: a restart gives a new day's worth, which is still a small number.
+MAX_RECIPIENTS, EMAILS_PER_DAY = 5, 20
+EMAIL = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s.]+')
 
 
 def parse_id(value, code, message):
@@ -25,8 +33,9 @@ def parse_id(value, code, message):
 
 
 class FieldService:
-    def __init__(self, repository: FieldRepository, clock, code=new_code, token=new_token):
-        self.repository, self.clock, self.code, self.token = repository, clock, code, token
+    def __init__(self, repository: FieldRepository, clock, code=new_code, token=new_token, mailer: Mailer | None = None):
+        self.repository, self.clock, self.code, self.token, self.mailer = repository, clock, code, token, mailer
+        self.emails = {}  # (operation id, day) -> addresses sent to
 
     def create_operation(self, payload) -> dict:
         name = clean_name(payload.get('name') if isinstance(payload, dict) else None, OPERATION_NAME_MAX)
@@ -49,9 +58,12 @@ class FieldService:
         return {**membership, 'token': token}
 
     def member(self, authorization: str | None, operation_id: str) -> dict:
+        return self.signed_in(authorization, operation_id, self.repository.session)
+
+    def signed_in(self, authorization, operation_id, find) -> dict:
         operation = parse_id(operation_id, 'operation_not_found', 'Operation not found.')
         scheme, _, token = (authorization or '').partition(' ')
-        membership = scheme == 'Bearer' and token and self.repository.session(token_digest(token), self.clock())
+        membership = scheme == 'Bearer' and token and find(token_digest(token), self.clock())
         if not membership:
             raise CalendarError('unauthorized', 'Join the operation with its code first.')
         if membership['operation']['id'] != str(operation):
@@ -151,7 +163,58 @@ class FieldService:
             start -= SINCE_MARGIN
         now, operation = self.clock(), membership['operation_id']
         return {'server_time': iso(now), 'teams': self.repository.teams(operation),
-                **self.repository.changes(operation, start)}
+                **self.repository.changes(operation, start), 'report_email': self.mailer is not None}
+
+    def reporter(self, authorization, operation_id) -> dict:
+        """The command, also after closing: the report stays for 90 days (RFC 0005)."""
+        membership = self.signed_in(authorization, operation_id, self.repository.report_session)
+        if membership['team']['role'] != 'command':
+            raise CalendarError('forbidden', 'Only the command post can do this.')
+        return membership
+
+    def report(self, authorization, operation_id, kind) -> tuple[str, bytes]:
+        """The report's file name and content; kind is 'pdf' or 'csv'."""
+        return self.files(self.reporter(authorization, operation_id))[kind]
+
+    def files(self, membership) -> dict:
+        operation, teams = membership['operation'], self.repository.teams(membership['operation_id'])
+        data = self.repository.changes(membership['operation_id'], None)
+        day = datetime.fromisoformat(operation['created']).astimezone(BRASILIA).date().isoformat()
+        return {'pdf': (f'firesync-operacao-{day}.pdf', report_pdf(operation, teams, data, iso(self.clock()))),
+                'csv': (f'firesync-operacao-{day}.csv', report_csv(teams, data))}
+
+    def email(self, authorization, operation_id, payload) -> dict:
+        if self.mailer is None:
+            raise CalendarError('email_off', 'Email is not set up on this server; download the report instead.')
+        membership = self.reporter(authorization, operation_id)
+        raw = payload.get('to') if isinstance(payload, dict) else None
+        to = [item.strip().lower() for item in raw if isinstance(item, str)] if isinstance(raw, list) else []
+        if not raw or len(to) != len(raw) or len(to) > MAX_RECIPIENTS or not all(
+                len(item) <= 254 and EMAIL.fullmatch(item) for item in to):
+            raise CalendarError('invalid_request', f'Send {{"to": [...]}} with 1 to {MAX_RECIPIENTS} email addresses.')
+        today = self.clock().astimezone(BRASILIA).date()
+        self.emails = {key: count for key, count in self.emails.items() if key[1] == today}
+        key = (membership['operation_id'], today)
+        if self.emails.get(key, 0) + len(to) > EMAILS_PER_DAY:
+            raise CalendarError('too_many_emails', f'An operation sends at most {EMAILS_PER_DAY} emails a day.')
+        files = self.files(membership)
+        name = membership['operation']['name']
+        try:
+            self.mailer.send(to, f'Relatório da operação {name}',
+                             f'Segue o relatório da operação {name}, gerado pelo firesync: o PDF com o resumo para o '
+                             'ROI, o mapa dos pontos e a linha do tempo de cada equipe, e o CSV com todos os informes.',
+                             [files['pdf'], files['csv']])
+        except Exception as error:
+            raise CalendarError('email_failed', 'The email did not go. Try again or download the report.') from error
+        self.emails[key] = self.emails.get(key, 0) + len(to)
+        return {'sent': len(to)}
+
+    def close(self, authorization, operation_id) -> dict:
+        """Ends the crews' sessions and codes; the data stays 90 days for the report, then it is deleted."""
+        membership = self.command(authorization, operation_id)
+        now = self.clock()
+        self.repository.close_operation(membership['operation_id'], now, now + RETENTION)
+        return {'closed_at': iso(now), 'delete_after': iso(now + RETENTION)}
 
 
 def shown(raw):
