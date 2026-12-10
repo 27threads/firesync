@@ -46,8 +46,11 @@ import { outlineOf, outlineUrl } from './areaPlaces';
 import { browserStorage, loadView, saveView, type StartChoice } from './startView';
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
 import { HINT_MS, wheelGate } from './wheelGesture';
+import { OperationPanel } from './OperationPanel';
+import { canEdit, operationApi, queuePoint, queueReport } from './operation';
 import { PinCard } from './PinCard';
-import { PIN_DROP_SIZE, PIN_LABEL, addUpdate, loadPins, pinMarkerHtml, pinName, savePins, type Pin, type PinKind } from './pins';
+import { useJoinCode, useOperation } from './useOperation';
+import { PIN_DROP_SIZE, PIN_LABEL, addUpdate, loadPins, pinMarkerHtml, pinName, savePins, type Pin, type PinKind, type PinStatus } from './pins';
 import { buildFireCard, fromMeLine, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
@@ -137,6 +140,11 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   const [pins, setPins] = useState<Pin[]>(() => loadPins(window.localStorage));
   const [pinDraft, setPinDraft] = useState<{ lat: number; lon: number } | null>(null);
   const [pinOpen, setPinOpen] = useState<string | null>(null);
+  // Operação compartilhada (RFC 0005): os pontos de quem está nela vão para o servidor e voltam para as outras equipes.
+  const operation = useOperation(setPins);
+  const opSession = operation.session;
+  const [opPanel, setOpPanel] = useState(false);
+  const [joinCode, forgetJoinCode] = useJoinCode();
   const [pinDrag, setPinDrag] = useState<{ x: number; y: number } | null>(null);
   const pinDragStart = useRef<{ x: number; y: number } | null>(null);
   const pinDropped = useRef(false);
@@ -974,6 +982,19 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     }
   }, [me, locating, ready]);
 
+  // O link de entrada (#entrar=CÓDIGO) abre o painel com o código no campo.
+  useEffect(() => {
+    if (joinCode) {
+      closePinCard();
+      setMePanel(false);
+      setOpPanel(true);
+    }
+  }, [joinCode]); // só um código novo abre o painel
+  // Saiu da operação sem pedir (código trocado, operação encerrada): o painel abre para dizer por quê.
+  useEffect(() => {
+    if (operation.notice) setOpPanel(true);
+  }, [operation.notice]);
+
   // Desenha os pontos marcados e guarda a lista neste aparelho.
   useEffect(() => {
     savePins(window.localStorage, pins);
@@ -986,11 +1007,12 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
       L.marker([pin.lat, pin.lon], {
         icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(pin), iconSize: PIN_DROP_SIZE, iconAnchor: [PIN_DROP_SIZE[0] / 2, PIN_DROP_SIZE[1] - 1] }),
         title: `${PIN_LABEL[pin.kind]}: ${pinName(pin)}`,
-        draggable: true,
+        draggable: canEdit(pin, opSession),
         zIndexOffset: 900,
       })
         .on('click', () => {
           setMePanel(false);
+          setOpPanel(false);
           setPinDraft(null);
           setPinOpen(pin.id);
         })
@@ -1011,11 +1033,31 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           setPinDraft({ lat, lon: lng });
         })
         .addTo(group);
-  }, [pins, pinDraft, ready]);
+  }, [pins, pinDraft, ready, opSession]);
 
   const openPin = pins.find((pin) => pin.id === pinOpen) ?? null;
-  const editPin = (id: string, change: (pin: Pin) => Pin) => setPins((list) => list.map((pin) => (pin.id === id ? change(pin) : pin)));
+  // Ponto de uma operação: a mudança entra na fila e vai para o servidor (a posição e o nome mais novos ganham).
+  const sharePin = (pin: Pin) => {
+    if (pin.op) operation.queue((box) => queuePoint(box, pin, new Date().toISOString()));
+  };
+  const editPin = (id: string, change: (pin: Pin) => Pin) => {
+    const pin = pins.find((item) => item.id === id);
+    if (!pin) return;
+    const next = change(pin);
+    setPins((list) => list.map((item) => (item.id === id ? next : item)));
+    sharePin(next);
+  };
   const movePin = (id: string, lat: number, lon: number) => editPin(id, (pin) => ({ ...pin, lat, lon }));
+  // A atualização de um ponto da operação leva um id (o mesmo no servidor) e a equipe deste celular.
+  const updatePin = (pin: Pin, update: { status: PinStatus | null; text: string }) => {
+    const next = addUpdate(pin, update, new Date().toISOString());
+    if (pin.op && opSession) {
+      const last = { ...next.updates!.at(-1)!, id: crypto.randomUUID(), team: opSession.team.name };
+      next.updates = [...next.updates!.slice(0, -1), last];
+      operation.queue((box) => queueReport(box, pin.id, last));
+    }
+    setPins((list) => list.map((item) => (item.id === pin.id ? next : item)));
+  };
   // O pino solto no mapa (no ponto da tela) ou, num clique sem arrastar ou fora do mapa, no meio do que se vê.
   const dropPin = (screen: { x: number; y: number } | null) => {
     const map = mapRef.current;
@@ -1024,6 +1066,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     const inside = screen && screen.x >= box.left && screen.x <= box.right && screen.y >= box.top && screen.y <= box.bottom;
     const at = inside ? map.containerPointToLatLng([screen.x - box.left, screen.y - box.top]) : map.getCenter();
     setMePanel(false);
+    setOpPanel(false);
     setPinOpen(null);
     setPinDraft({ lat: at.lat, lon: at.lng });
   };
@@ -1034,8 +1077,12 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   // Marcado o tipo, o cartão continua aberto no ponto novo, para dar o nome e a primeira atualização.
   const placePin = (kind: PinKind) => {
     if (!pinDraft) return;
-    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    setPins((list) => [...list, { id, lat: pinDraft.lat, lon: pinDraft.lon, kind }]);
+    // Na operação, o id é um UUID criado aqui: o mesmo no servidor, por qualquer caminho que o ponto chegue.
+    const id = opSession ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const pin: Pin = { id, lat: pinDraft.lat, lon: pinDraft.lon, kind };
+    if (opSession) pin.op = { id: opSession.operation.id, teamId: opSession.team.id, team: opSession.team.name };
+    setPins((list) => [...list, pin]);
+    sharePin(pin);
     setPinDraft(null);
     setPinOpen(id);
   };
@@ -1514,6 +1561,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           className={locating ? 'hm-zoom__on' : undefined}
           onClick={() => {
             closePinCard();
+            setOpPanel(false);
             setMePanel((open) => !open);
           }}
           aria-expanded={mePanel}
@@ -1521,6 +1569,20 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           title="Mostrar onde estou"
         >
           <Icon name="locate-fixed" size={20} />
+        </button>
+        <button
+          type="button"
+          className={opSession ? 'hm-zoom__on' : undefined}
+          onClick={() => {
+            closePinCard();
+            setMePanel(false);
+            setOpPanel((open) => !open);
+          }}
+          aria-expanded={opPanel}
+          aria-label={opSession ? `Operação ${opSession.operation.name}` : 'Operação: dividir os pontos com as equipes'}
+          title={opSession ? `Operação ${opSession.operation.name}` : 'Operação: dividir os pontos com as equipes'}
+        >
+          <Icon name="users" size={20} />
         </button>
         <button
           type="button"
@@ -1559,6 +1621,22 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         <div className="hm-pin-ghost" style={{ left: pinDrag.x, top: pinDrag.y }} aria-hidden="true">
           <Icon name="map-pin" size={24} />
         </div>
+      )}
+
+      {opPanel && (
+        <OperationPanel
+          session={opSession}
+          initialCode={joinCode}
+          notice={operation.notice}
+          api={operationApi}
+          origin={window.location.origin}
+          path={window.location.pathname}
+          onSession={(next) => {
+            operation.setSession(next);
+            forgetJoinCode();
+          }}
+          onClose={() => setOpPanel(false)}
+        />
       )}
 
       {mePanel && (
@@ -1612,7 +1690,11 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           onChoose={placePin}
           onSwitch={() => openPin && editPin(openPin.id, (pin) => ({ ...pin, kind: pin.kind === 'team' ? 'command' : 'team' }))}
           onRename={(name) => openPin && editPin(openPin.id, (pin) => ({ ...pin, name }))}
-          onAddUpdate={(update) => openPin && editPin(openPin.id, (pin) => addUpdate(pin, update, new Date().toISOString()))}
+          onAddUpdate={(update) => openPin && updatePin(openPin, update)}
+          operation={opSession && (openPin ? openPin.op : true) ? opSession.operation.name : null}
+          author={openPin?.op?.team}
+          canEdit={openPin ? canEdit(openPin, opSession) : true}
+          kinds={opSession?.team.role === 'crew' ? ['team'] : undefined}
           onRemove={() => {
             if (openPin) setPins((list) => list.filter((pin) => pin.id !== openPin.id));
             setPinOpen(null);

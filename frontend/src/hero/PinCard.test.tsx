@@ -125,3 +125,35 @@ describe('cartão do pino marcado no mapa', () => {
     expect(screen.getByRole('listitem')).not.toHaveTextContent('há 0 min');
   });
 });
+
+describe('cartão do pino numa operação', () => {
+  const base = { at, now: Date.parse('2026-12-10T15:00:00Z'), onMove: vi.fn(), onChoose: vi.fn(), onSwitch: vi.fn(), onRemove: vi.fn(), onClose: vi.fn(), onRename: vi.fn(), onAddUpdate: vi.fn() };
+
+  it('pino novo numa operação: vai para a operação, e a equipe só marca equipe de combate', () => {
+    render(<PinCard {...base} kind={null} operation="Serra do Rio Preto" kinds={['team']} />);
+    expect(screen.getByText(/vai para a operação Serra do Rio Preto/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /equipe de combate/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /centro de comando/i })).toBeNull();
+  });
+
+  it('ponto de outra equipe: mostra quem lançou e quem mandou cada atualização; não muda nome, lugar nem tipo', () => {
+    const updates = [{ id: 'r-1', at: '2026-12-10T14:50:00Z', status: 'em_combate' as const, text: '', team: 'Equipe 4' }];
+    render(<PinCard {...base} kind="team" name="Equipe 4" updates={updates} operation="Serra do Rio Preto" author="Equipe 4" canEdit={false} />);
+    expect(screen.getByText('Lançado por Equipe 4')).toBeInTheDocument();
+    expect(screen.getByRole('listitem')).toHaveTextContent('Equipe 4');
+    expect(screen.queryByLabelText('Nome ou número')).toBeNull();
+    expect(screen.getByLabelText('Latitude')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /trocar para/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /remover ponto/i })).toBeNull();
+    expect(screen.getByText('Dividido com a operação Serra do Rio Preto.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Registrar atualização' })).toBeInTheDocument(); // qualquer um informa
+  });
+
+  it('ponto da própria equipe na operação: muda nome e lugar, mas não troca o tipo nem apaga', () => {
+    render(<PinCard {...base} kind="team" operation="Serra do Rio Preto" author="Equipe 3" canEdit />);
+    expect(screen.getByLabelText('Nome ou número')).toBeInTheDocument();
+    expect(screen.getByLabelText('Latitude')).not.toBeDisabled();
+    expect(screen.queryByRole('button', { name: /trocar para/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /remover ponto/i })).toBeNull();
+  });
+});

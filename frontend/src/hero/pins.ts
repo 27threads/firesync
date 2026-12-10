@@ -1,6 +1,7 @@
 // Pontos que a pessoa marca no mapa: arrasta o pino até o lugar (ou digita a latitude e a longitude) e diz o que ele
 // é, uma equipe de combate em campo ou o centro de comando. Cada ponto tem um nome ou número e recebe atualizações
-// (hora, status, ação ou comentário). Por enquanto tudo fica só neste aparelho: dividir com as equipes pede login.
+// (hora, status, ação ou comentário). Fora de uma operação, tudo fica só neste aparelho; numa operação (operation.ts),
+// os pontos e as atualizações vão para o servidor e chegam às outras equipes.
 import { iconSvg } from '../ui/icons';
 
 export type PinKind = 'team' | 'command';
@@ -23,6 +24,9 @@ export interface PinUpdate {
   at: string;
   status: PinStatus | null;
   text: string;
+  /** Na operação: o id do informe (o mesmo no servidor) e a equipe que mandou. */
+  id?: string;
+  team?: string;
 }
 
 export interface Pin {
@@ -33,6 +37,8 @@ export interface Pin {
   /** Nome ou número da equipe ou do posto ("Equipe 3", "Brigada Alfa"). */
   name?: string;
   updates?: PinUpdate[];
+  /** Ponto de uma operação compartilhada: a operação e a equipe que lançou. Sem isso, o ponto é só deste aparelho. */
+  op?: { id: string; teamId: string; team: string };
 }
 
 /** Até onde vão o nome (cabe na etiqueta do mapa) e o texto de uma atualização. */
@@ -40,17 +46,20 @@ export const NAME_MAX = 40;
 export const UPDATE_MAX = 280;
 
 function toUpdate(value: unknown): PinUpdate | null {
-  const u = value as { at?: unknown; status?: unknown; text?: unknown } | null;
+  const u = value as { at?: unknown; status?: unknown; text?: unknown; id?: unknown; team?: unknown } | null;
   if (typeof u?.at !== 'string' || !Number.isFinite(Date.parse(u.at)) || typeof u.text !== 'string') return null;
   if (u.status !== null && !(typeof u.status === 'string' && u.status in STATUS_LABEL)) return null;
-  return { at: u.at, status: u.status as PinStatus | null, text: u.text.slice(0, UPDATE_MAX) };
+  const update: PinUpdate = { at: u.at, status: u.status as PinStatus | null, text: u.text.slice(0, UPDATE_MAX) };
+  if (typeof u.id === 'string') update.id = u.id;
+  if (typeof u.team === 'string') update.team = u.team;
+  return update;
 }
 
 export const PINS_KEY = 'firesync.pinos';
 
 /** Um ponto salvo; o tipo "frente de combate" da primeira versão volta como equipe de combate. */
 function toPin(value: unknown): Pin | null {
-  const p = value as { id?: unknown; lat?: unknown; lon?: unknown; kind?: unknown; name?: unknown; updates?: unknown } | null;
+  const p = value as { id?: unknown; lat?: unknown; lon?: unknown; kind?: unknown; name?: unknown; updates?: unknown; op?: unknown } | null;
   if (typeof p?.id !== 'string' || typeof p.lat !== 'number' || Math.abs(p.lat) > 90) return null;
   if (typeof p.lon !== 'number' || Math.abs(p.lon) > 180) return null;
   const kind = p.kind === 'front' ? 'team' : p.kind;
@@ -58,6 +67,8 @@ function toPin(value: unknown): Pin | null {
   const pin: Pin = { id: p.id, lat: p.lat, lon: p.lon, kind };
   if (typeof p.name === 'string' && p.name.trim()) pin.name = p.name.trim().slice(0, NAME_MAX);
   if (Array.isArray(p.updates)) pin.updates = p.updates.map(toUpdate).filter((u): u is PinUpdate => u !== null);
+  const op = p.op as { id?: unknown; teamId?: unknown; team?: unknown } | undefined;
+  if (typeof op?.id === 'string' && typeof op.teamId === 'string' && typeof op.team === 'string') pin.op = { id: op.id, teamId: op.teamId, team: op.team };
   return pin;
 }
 

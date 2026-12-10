@@ -7,7 +7,7 @@ import { NAME_MAX, PIN_LABEL, STATUS_LABEL, UPDATE_MAX, parseCoord, type PinKind
 const formatCoord = (value: number) => value.toFixed(5).replace('.', ',');
 
 // Um campo de latitude ou longitude: digitar move o pino; arrastar o pino atualiza o campo (fora da digitação).
-function CoordField({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (value: number) => void }) {
+function CoordField({ label, value, max, disabled, onChange }: { label: string; value: number; max: number; disabled?: boolean; onChange: (value: number) => void }) {
   const [text, setText] = useState(() => formatCoord(value));
   const typing = useRef(false);
   useEffect(() => {
@@ -19,6 +19,7 @@ function CoordField({ label, value, max, onChange }: { label: string; value: num
       <input
         inputMode="decimal"
         value={text}
+        disabled={disabled}
         aria-invalid={parseCoord(text, max) === null}
         onFocus={() => {
           typing.current = true;
@@ -148,11 +149,20 @@ interface Props {
   onClose: () => void;
   onRename: (name: string) => void;
   onAddUpdate: (update: { status: PinStatus | null; text: string }) => void;
+  /** Numa operação: o nome dela (o ponto vai para todos) e a equipe que lançou o ponto. */
+  operation?: string | null;
+  author?: string;
+  /** false: ponto de outra equipe da operação, que só ela e o comando mudam. Atualizar, todos podem. */
+  canEdit?: boolean;
+  /** Os tipos que este celular pode marcar (numa operação, a equipe só marca equipe de combate). */
+  kinds?: PinKind[];
 }
 
 // O cartão do pino: a coordenada para ajustar à mão, o tipo do lugar (equipe de combate ou centro de comando) e, depois
 // de marcado, o nome ou número e as atualizações da equipe, da mais nova para a mais antiga.
-export function PinCard({ at, kind, name, updates, now = Date.now(), onMove, onChoose, onSwitch, onRemove, onClose, onRename, onAddUpdate }: Props) {
+export function PinCard(props: Props) {
+  const { at, kind, name, updates, now = Date.now(), onMove, onChoose, onSwitch, onRemove, onClose, onRename, onAddUpdate } = props;
+  const { operation = null, author, canEdit = true, kinds = ['team', 'command'] } = props;
   const title = kind ? name?.trim() || PIN_LABEL[kind] : 'Marcar este ponto';
   const [saved, flash] = useSavedFlash(kind);
   const draft = useRef<string | null>(null); // o nome digitado e ainda não salvo, para salvar ao fechar
@@ -176,12 +186,13 @@ export function PinCard({ at, kind, name, updates, now = Date.now(), onMove, onC
       </button>
       <h3>{title}</h3>
       {kind && name?.trim() && <p className="hm-pin-card__kind">{PIN_LABEL[kind]}</p>}
+      {kind && author && <p className="hm-pin-card__kind">Lançado por {author}</p>}
       {saved && (
         <p className="hm-pin-card__saved" role="status">
           <Icon name="check" size={16} /> Salvo neste aparelho
         </p>
       )}
-      {kind && (
+      {kind && canEdit && (
         <NameField
           name={name ?? ''}
           onSave={rename}
@@ -191,8 +202,8 @@ export function PinCard({ at, kind, name, updates, now = Date.now(), onMove, onC
         />
       )}
       <div className="hm-pin-card__coords">
-        <CoordField label="Latitude" value={at.lat} max={90} onChange={(lat) => onMove(lat, at.lon)} />
-        <CoordField label="Longitude" value={at.lon} max={180} onChange={(lon) => onMove(at.lat, lon)} />
+        <CoordField label="Latitude" value={at.lat} max={90} disabled={!canEdit} onChange={(lat) => onMove(lat, at.lon)} />
+        <CoordField label="Longitude" value={at.lon} max={180} disabled={!canEdit} onChange={(lon) => onMove(at.lat, lon)} />
       </div>
       {kind ? (
         <>
@@ -202,31 +213,45 @@ export function PinCard({ at, kind, name, updates, now = Date.now(), onMove, onC
             <ol className="hm-pin-card__log">
               {[...updates].reverse().map((u) => (
                 <li key={u.at + u.text}>
-                  <time dateTime={u.at}>{`${brasiliaLabel(u.at)} · ${since(u.at, now)}`}</time>
+                  <time dateTime={u.at}>{`${brasiliaLabel(u.at)} · ${since(u.at, now)}${u.team ? ` · ${u.team}` : ''}`}</time>
                   {u.status && <b>{STATUS_LABEL[u.status]}</b>}
                   {u.text && <span>{u.text}</span>}
                 </li>
               ))}
             </ol>
           )}
-          <p className="hm-pin-card__local">As atualizações ficam só neste aparelho.</p>
-          <button type="button" onClick={onSwitch}>
-            <Icon name={kind === 'team' ? 'flag' : 'hard-hat'} size={16} />
-            {kind === 'team' ? 'Trocar para centro de comando' : 'Trocar para equipe de combate'}
-          </button>
-          <button type="button" onClick={onRemove}>
-            <Icon name="x" size={16} /> Remover ponto
-          </button>
+          {operation ? (
+            <p className="hm-pin-card__local">Dividido com a operação {operation}.</p>
+          ) : (
+            <>
+              <p className="hm-pin-card__local">As atualizações ficam só neste aparelho.</p>
+              <button type="button" onClick={onSwitch}>
+                <Icon name={kind === 'team' ? 'flag' : 'hard-hat'} size={16} />
+                {kind === 'team' ? 'Trocar para centro de comando' : 'Trocar para equipe de combate'}
+              </button>
+              <button type="button" onClick={onRemove}>
+                <Icon name="x" size={16} /> Remover ponto
+              </button>
+            </>
+          )}
         </>
       ) : (
         <>
-          <p>Arraste o pino para ajustar. O que é este lugar? O ponto fica só neste aparelho.</p>
-          <button type="button" onClick={() => onChoose('team')}>
-            <Icon name="hard-hat" size={16} /> Equipe de combate
-          </button>
-          <button type="button" onClick={() => onChoose('command')}>
-            <Icon name="flag" size={16} /> Centro de comando
-          </button>
+          {operation ? (
+            <p>Arraste o pino para ajustar. O que é este lugar? O ponto vai para a operação {operation}.</p>
+          ) : (
+            <p>Arraste o pino para ajustar. O que é este lugar? O ponto fica só neste aparelho.</p>
+          )}
+          {kinds.includes('team') && (
+            <button type="button" onClick={() => onChoose('team')}>
+              <Icon name="hard-hat" size={16} /> Equipe de combate
+            </button>
+          )}
+          {kinds.includes('command') && (
+            <button type="button" onClick={() => onChoose('command')}>
+              <Icon name="flag" size={16} /> Centro de comando
+            </button>
+          )}
         </>
       )}
     </section>
