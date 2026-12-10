@@ -29,6 +29,10 @@ Base: `/api/v1`.
 | `POST` | `/calendar` | Calendário, sazonalidade, ranking de anos, mês atual, anomalias e indicadores de uma área | RF06–RF12, RD06 |
 | `POST` | `/export` | Pacote de auditoria em ZIP da mesma busca | RF13, RD05 |
 | `GET` | `/detections/recent` | Focos recentes na área visível do mapa: hexágonos com a contagem no mapa afastado, pontos no mapa próximo | RD07 |
+| `POST` | `/ops` | Informe de campo: cria a operação e devolve a sessão e o código do comando ([RFC 0005](rfcs/0005-informe-de-campo.md)). Opcional: desligado sem `FIELD_DATABASE_URL` | — |
+| `POST` | `/ops/entrar` | Entra na operação com o código | — |
+| `GET`, `POST` | `/ops/{id}/equipes` | Lista as equipes; o comando cria uma equipe e recebe o código dela | — |
+| `POST` | `/ops/{id}/equipes/{equipe}/trocar` | O comando troca o código de uma equipe; os celulares que entraram com o velho saem | — |
 | `POST` | `/ask` | Assistente virtual: pergunta em linguagem natural, resposta com os números das rotas acima ([RFC 0004](rfcs/0004-assistente-virtual.md)). Opcional: desligado sem `ASSISTANT_PROVIDERS` | — |
 
 `/calendar` e `/export` usam `POST` porque o GeoJSON da área pode ser grande demais para a URL.
@@ -479,6 +483,22 @@ Resposta:
 { "status": "ok", "data_version": "2026-11-14T19:48:30Z", "last_month": "2026-11", "updated_at": "2026-11-14T15:00:00Z", "h3_resolution": 6 }
 ```
 
+## Informe de campo: `/ops` ([RFC 0005](rfcs/0005-informe-de-campo.md))
+
+Rotas da operação compartilhada. Toda resposta leva `Cache-Control: no-store`: tem sessão ou código. Sem `FIELD_DATABASE_URL` (com senha) ou com o banco fora, todas respondem `503 field_unavailable`, e o resto da API continua no ar.
+
+**Sessão:** o `token` de `POST /ops` ou de `POST /ops/entrar` vai no cabeçalho `Authorization: Bearer <token>` das outras rotas. O servidor guarda só o hash do token e do código. O código aparece uma vez só, na resposta que o cria; depois, só trocando.
+
+**Código:** 8 símbolos sem 0/O e 1/I, mostrados em dois grupos (`"RPT7 K4XQ"`). A API aceita minúsculas, espaços e hífens. Depois de 10 códigos errados do mesmo IP em uma hora, `POST /ops/entrar` responde `429 too_many_attempts` com `Retry-After` até a hora passar.
+
+| Rota | Pedido | Resposta |
+| --- | --- | --- |
+| `POST /ops` | `{"name": "Serra do Rio Preto"}` (até 80 caracteres) | `201 {"operation": {"id", "name"}, "team": {"id", "name": "Comando", "role": "command"}, "token", "code"}` |
+| `POST /ops/entrar` | `{"code": "rpt7-k4xq"}` | `200 {"operation", "team", "token"}`; código errado: `401 invalid_code` |
+| `GET /ops/{id}/equipes` | — | `200 {"teams": [{"id", "name", "role"}]}`, comando primeiro |
+| `POST /ops/{id}/equipes` | `{"name": "Equipe 3", "role": "crew"}` (`role` opcional: `crew` ou `command`) | `201 {"team", "code"}`; só o comando, até 50 equipes por operação |
+| `POST /ops/{id}/equipes/{equipe}/trocar` | — | `200 {"team", "code"}`; só o comando, nunca para a própria equipe |
+
 ## Erros
 
 Formato único:
@@ -493,10 +513,15 @@ Formato único:
 | 400 | `invalid_period` | Data fora de `2003-01` a `last_month`, ou `start` depois de `end` |
 | 400 | `invalid_bbox`, `invalid_hours`, `invalid_mode` | Parâmetro inválido em `GET /detections/recent` |
 | 404 | `region_not_found` | `region_id` não existe |
-| 400 | `invalid_request` | Pedido de `POST /ask` fora das regras |
+| 400 | `invalid_request` | Pedido de `POST /ask` ou de `/ops` fora das regras |
+| 401 | `invalid_code`, `unauthorized` | `/ops`: código que não abre nenhuma operação; sessão ausente, inválida ou de operação encerrada |
+| 403 | `forbidden` | `/ops`: sessão de outra operação, ou de equipe pedindo o que só o comando pode |
+| 404 | `operation_not_found`, `team_not_found` | `/ops`: id que não é de operação ou de equipe daquela operação |
 | 413 | `area_too_large` | Mais de 250.000 células |
 | 429 | `rate_limited` | Passou do limite de pedidos por IP (RNF06). A resposta traz o cabeçalho `Retry-After`, com os segundos até poder tentar de novo |
 | 500 | `internal_error` | Qualquer outro. A mensagem não expõe detalhes do servidor |
+| 429 | `too_many_attempts` | `POST /ops/entrar`: 10 códigos errados do mesmo IP em uma hora. Traz `Retry-After` |
+| 503 | `field_unavailable` | `/ops`: informe de campo desligado ou sem banco |
 | 503 | `assistant_unavailable` | `POST /ask`: assistente desligado, todos os provedores falharam ou teto diário atingido |
 
 Área fora da cobertura **não** é erro: é `200` com `coverage.status = "none"`.

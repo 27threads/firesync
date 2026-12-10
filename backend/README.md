@@ -39,6 +39,10 @@ O proxy existente encaminha `/api` para a API. `VITE_API_URL` permite uma API em
 | `ASSISTANT_TIMEOUT_S` | `20` | Tempo máximo de cada chamada a um provedor |
 | `ASSISTANT_BUDGET_S` | `60` | Tempo máximo da pergunta inteira, somando rodadas e provedores. Fica abaixo dos ~100 s que o Cloudflare Tunnel espera |
 | `RATE_LIMIT_ASK` | `5` | Pedidos do assistente por IP na janela |
+| `FIELD_DATABASE_URL` | vazio (informe de campo desligado) | PostgreSQL com o papel `firesync_campo` (migration 008, [RFC 0005](../docs/rfcs/0005-informe-de-campo.md)). Sem senha, ou com o banco fora no início, só as rotas `/ops` ficam desligadas (`503`, erro no log) |
+| `FIELD_POOL_TIMEOUT` | `5` | Segundos para conectar ao banco do informe de campo ao subir, antes de desligá-lo |
+| `RATE_LIMIT_OPS` | `5` | Operações criadas por IP na janela |
+| `RATE_LIMIT_ENTRAR` | `10` | Tentativas de entrar com código por IP na janela (além da trava de 10 códigos errados por hora) |
 | `ALERT_RULES_PATH` | `config/alert_rules.json` do checkout | Versão, limites do alerta e da classe de intensidade |
 
 Rate limit e cache são locais a cada processo. Para conservar o limite global configurado, rode um worker; o segundo limite no proxy pertence ao deploy C7. O IP vem da conexão ASGI: cabeçalhos encaminhados só devem ser confiados pelo Uvicorn quando vierem do proxy configurado. `429` inclui `Retry-After` em segundos. Os logs do Uvicorn incluem endpoint, status, duração e número de células.
