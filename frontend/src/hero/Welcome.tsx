@@ -138,10 +138,10 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
           <h2>
             Cada minuto conta.
             <br />
-            O satélite vê o fogo. Quem combate atualiza o mapa.
+            Agilidade no combate. Menos espaço para o fogo.
           </h2>
         </div>
-        <p className="welcome__lead">O firesync junta os dados da NASA e os informes das equipes de campo num só mapa, para o comando decidir com a informação mais recente e agir antes que o fogo cresça.</p>
+        <p className="welcome__lead">Acompanhe focos de incêndio e atualizações das equipes em campo. Posicione recursos e oriente o combate com mais rapidez.</p>
         <div className="welcome__ask">
           <h3 id="welcome-question">Quer ver o fogo perto de você?</h3>
           <button ref={first} type="button" className="btn btn--primary welcome__me" onClick={() => choose({ kind: 'me' })}>
