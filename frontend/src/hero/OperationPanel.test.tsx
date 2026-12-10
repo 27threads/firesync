@@ -1,0 +1,121 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { ApiClientError } from '../api/client';
+import { OperationPanel } from './OperationPanel';
+import type { OpSession } from './operation';
+
+const command: OpSession = {
+  operation: { id: 'op-1', name: 'Serra do Rio Preto' },
+  team: { id: 'team-c', name: 'Comando', role: 'command' },
+  token: 'tok-c',
+};
+
+function fakeApi() {
+  return {
+    create: vi.fn(async (name: string) => ({ ...command, operation: { id: 'op-1', name }, code: 'RPT7 K4XQ' })),
+    join: vi.fn(async () => ({ ...command, team: { id: 'team-3', name: 'Equipe 3', role: 'crew' as const }, token: 'tok-3' })),
+    teams: vi.fn(async () => ({ teams: [command.team, { id: 'team-3', name: 'Equipe 3', role: 'crew' as const }] })),
+    addTeam: vi.fn(async (_s: OpSession, name: string) => ({ team: { id: 'team-4', name, role: 'crew' as const }, code: 'ABCD EFGH' })),
+    rotate: vi.fn(async () => ({ team: { id: 'team-3', name: 'Equipe 3', role: 'crew' as const }, code: 'NEWC ODE2' })),
+  };
+}
+
+function renderPanel(session: OpSession | null, extra: { initialCode?: string; notice?: string } = {}) {
+  const api = fakeApi();
+  const props = { session, api, origin: 'https://firesync.test', path: '/', onSession: vi.fn(), onClose: vi.fn(), ...extra };
+  const view = render(<OperationPanel {...props} />);
+  return { api, props, view };
+}
+
+describe('painel da operação', () => {
+  it('fora da operação: entra com o código digitado e guarda a sessão da equipe', async () => {
+    const { api, props } = renderPanel(null);
+    fireEvent.change(screen.getByLabelText('Código da equipe'), { target: { value: 'rpt7 k4xq' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Entrar' })));
+    expect(api.join).toHaveBeenCalledWith('rpt7 k4xq');
+    expect(props.onSession).toHaveBeenCalledWith({
+      operation: command.operation,
+      team: { id: 'team-3', name: 'Equipe 3', role: 'crew' },
+      token: 'tok-3',
+    });
+  });
+
+  it('o código que veio pelo link já aparece no campo, mesmo com o painel já aberto', () => {
+    const { props, view } = renderPanel(null, { initialCode: 'RPT7K4XQ' });
+    expect(screen.getByLabelText('Código da equipe')).toHaveValue('RPT7K4XQ');
+    view.rerender(<OperationPanel {...props} initialCode="ABCDEFGH" />);
+    expect(screen.getByLabelText('Código da equipe')).toHaveValue('ABCDEFGH');
+  });
+
+  it('código errado, muitas tentativas ou sem sinal: diz o que houve, em português', async () => {
+    const { api } = renderPanel(null);
+    fireEvent.change(screen.getByLabelText('Código da equipe'), { target: { value: 'XXXX XXXX' } });
+    api.join.mockRejectedValueOnce(new ApiClientError(401, 'invalid_code', null, 'Unknown code.'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Entrar' })));
+    expect(screen.getByRole('alert')).toHaveTextContent('Código não encontrado');
+    api.join.mockRejectedValueOnce(new ApiClientError(429, 'too_many_attempts', 1800, 'Too many wrong codes.'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Entrar' })));
+    expect(screen.getByRole('alert')).toHaveTextContent('Muitos códigos errados. Tente de novo em 30 min.');
+    api.join.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Entrar' })));
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem conexão com o servidor');
+    api.join.mockRejectedValueOnce(new ApiClientError(503, 'field_unavailable', null, 'Off.'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Entrar' })));
+    expect(screen.getByRole('alert')).toHaveTextContent('ainda não recebe operações');
+  });
+
+  it('cria a operação: o comando entra e vê o código dele, com o link e o WhatsApp', async () => {
+    const { api, props, view } = renderPanel(null);
+    fireEvent.change(screen.getByLabelText('Nome da operação'), { target: { value: 'Serra do Rio Preto' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Criar operação' })));
+    expect(api.create).toHaveBeenCalledWith('Serra do Rio Preto');
+    expect(props.onSession).toHaveBeenCalledWith(command);
+    view.rerender(<OperationPanel {...props} session={command} />);
+    const invite = await screen.findByRole('region', { name: 'Código de Comando' });
+    expect(invite).toHaveTextContent('RPT7 K4XQ');
+    expect(invite).toHaveTextContent('https://firesync.test/#entrar=RPT7K4XQ');
+    expect(screen.getByRole('link', { name: /whatsapp/i }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=.*RPT7%20K4XQ/);
+  });
+
+  it('o comando adiciona uma equipe e recebe o código dela uma vez', async () => {
+    const { api } = renderPanel(command);
+    expect(await screen.findByText('Equipe 3')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Nome da equipe'), { target: { value: 'Brigada Alfa' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar equipe' })));
+    expect(api.addTeam).toHaveBeenCalledWith(command, 'Brigada Alfa', 'crew');
+    const invite = screen.getByRole('region', { name: 'Código de Brigada Alfa' });
+    expect(invite).toHaveTextContent('ABCD EFGH');
+    expect(invite).toHaveTextContent('só aparece agora');
+    expect(api.teams).toHaveBeenCalledTimes(2); // a lista se atualiza com a equipe nova
+  });
+
+  it('o comando troca o código de uma equipe, depois de confirmar', async () => {
+    const { api } = renderPanel(command);
+    await screen.findByText('Equipe 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar código de Equipe 3' }));
+    expect(api.rotate).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar troca do código de Equipe 3' })));
+    expect(api.rotate).toHaveBeenCalledWith(command, 'team-3');
+    expect(screen.getByRole('region', { name: 'Código de Equipe 3' })).toHaveTextContent('NEWC ODE2');
+  });
+
+  it('a equipe vê em que operação está, sem as ferramentas do comando', () => {
+    const crew: OpSession = { ...command, team: { id: 'team-3', name: 'Equipe 3', role: 'crew' }, token: 'tok-3' };
+    const { api } = renderPanel(crew);
+    expect(screen.getByText(/Você entrou como Equipe 3/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nome da equipe')).toBeNull();
+    expect(api.teams).not.toHaveBeenCalled();
+  });
+
+  it('sair da operação pede confirmação', () => {
+    const { props } = renderPanel(command);
+    fireEvent.click(screen.getByRole('button', { name: 'Sair da operação' }));
+    expect(props.onSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar saída' }));
+    expect(props.onSession).toHaveBeenCalledWith(null);
+  });
+
+  it('o aviso de saída forçada (código trocado ou operação encerrada) aparece fora da operação', () => {
+    renderPanel(null, { notice: 'Você saiu da operação.' });
+    expect(screen.getByRole('status')).toHaveTextContent('Você saiu da operação.');
+  });
+});

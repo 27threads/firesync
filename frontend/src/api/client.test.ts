@@ -7,6 +7,7 @@ import {
   fetchHealth,
   fetchRecentDetections,
   fetchRegions,
+  opsRequest,
 } from './client';
 import type { CalendarResponse, NoCoverageResponse, RecentDetectionsResponse } from './types';
 
@@ -348,5 +349,22 @@ describe('API client', () => {
     const pending = fetchCalendar({ area: { type: 'region', region_id: 1 } }, caller.signal);
     caller.abort(new DOMException('replaced', 'AbortError'));
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('opsRequest manda o JSON e a sessão da equipe no cabeçalho, sem cache, e traduz o erro do contrato', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ teams: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await opsRequest('/api/v1/ops/op-1/equipes', { method: 'POST', token: 'tok', body: { name: 'Equipe 3' } });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/ops/op-1/equipes');
+    expect(init).toMatchObject({ method: 'POST', body: '{"name":"Equipe 3"}', cache: 'no-store' });
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer tok' });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({}));
+    await opsRequest('/api/v1/ops/op-1/estado', { method: 'GET' });
+    expect((fetchMock.mock.calls[1] as [string, RequestInit])[1]).toMatchObject({ headers: {}, body: undefined });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: { code: 'invalid_code', message: 'Unknown code.' } }, 401));
+    await expect(opsRequest('/api/v1/ops/entrar', { method: 'POST', body: { code: 'x' } })).rejects.toMatchObject({ status: 401, code: 'invalid_code' });
   });
 });

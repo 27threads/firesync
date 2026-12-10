@@ -214,4 +214,57 @@ test.describe('Jornadas do usuário', () => {
     await ponto.getByRole('button', { name: /remover ponto/i }).click();
     await expect(page.locator('.hm-pin')).toHaveCount(0);
   });
+
+  test('J15: o comando cria a operação, dá o código a uma equipe, vê o ponto de outra equipe e manda o posto de comando', async ({ page }) => {
+    await simularApi(page);
+    const command = { id: 'team-c', name: 'Comando', role: 'command' };
+    const operation = { id: '6f1c2a3b-0000-4000-8000-000000000001', name: 'Serra do Rio Preto' };
+    const lotes: { points: { type: string }[] }[] = [];
+    await page.route('**/api/v1/ops', (r) => r.fulfill({ status: 201, json: { operation, team: command, token: 'tok-c', code: 'RPT7 K4XQ' } }));
+    await page.route('**/api/v1/ops/*/equipes', (r) =>
+      r.request().method() === 'POST'
+        ? r.fulfill({ status: 201, json: { team: { id: 'team-3', name: 'Equipe 3', role: 'crew' }, code: 'ABCD EFGH' } })
+        : r.fulfill({ json: { teams: [command] } }));
+    await page.route('**/api/v1/ops/*/estado**', (r) =>
+      r.fulfill({
+        json: {
+          server_time: '2026-12-10T14:10:00Z',
+          teams: [command, { id: 'team-4', name: 'Equipe 4', role: 'crew' }],
+          points: [{ id: 'p-4', team_id: 'team-4', type: 'team', name: 'Equipe 4', lat: -10, lon: -55, at: '2026-12-10T14:00:00Z', received_at: '2026-12-10T14:01:00Z' }],
+          reports: [{ id: 'r-1', point_id: 'p-4', team_id: 'team-4', at: '2026-12-10T14:02:00Z', received_at: '2026-12-10T14:03:00Z', status: 'em_combate' }],
+        },
+      }));
+    await page.route('**/api/v1/ops/*/lote', (r) => {
+      const body = r.request().postDataJSON() as { points: { id: string; type: string }[]; reports: { id: string }[] };
+      lotes.push(body);
+      return r.fulfill({ json: { server_time: 'x', accepted: [...body.points, ...body.reports].map((item) => item.id), rejected: [] } });
+    });
+    await page.goto('/');
+    await irAoMapa(page);
+
+    await page.getByRole('button', { name: 'Operação: dividir os pontos com as equipes' }).click();
+    const painel = page.getByRole('region', { name: 'Operação' });
+    await painel.getByLabel('Nome da operação').fill('Serra do Rio Preto');
+    await painel.getByRole('button', { name: 'Criar operação' }).click();
+    await expect(page.getByRole('region', { name: 'Código de Comando' })).toContainText('RPT7 K4XQ');
+    await page.getByLabel('Nome da equipe').fill('Equipe 3');
+    await page.getByRole('button', { name: 'Adicionar equipe' }).click();
+    const convite = page.getByRole('region', { name: 'Código de Equipe 3' });
+    await expect(convite).toContainText('ABCD EFGH');
+    await expect(convite.getByRole('link', { name: 'Mandar no WhatsApp' })).toHaveAttribute('href', /wa\.me\/\?text=.*ABCD%20EFGH/);
+
+    // O ponto da Equipe 4 chega do servidor, com o último status.
+    await expect(page.locator('.hm-pin__label', { hasText: 'Equipe 4 · Em combate' })).toBeVisible();
+
+    // O posto de comando marcado aqui vai para a operação.
+    await page.getByRole('button', { name: 'Fechar' }).first().click();
+    const mapa = page.locator('.hm .leaflet-container');
+    const caixa = (await mapa.boundingBox())!;
+    await page.getByRole('button', { name: /marcar um ponto/i }).dragTo(mapa, { targetPosition: { x: caixa.width * 0.45, y: caixa.height * 0.55 } });
+    const novo = page.getByRole('region', { name: 'Marcar este ponto' });
+    await expect(novo).toContainText('O ponto vai para a operação Serra do Rio Preto.');
+    await novo.getByRole('button', { name: 'Centro de comando' }).click();
+    await expect.poll(() => lotes.flatMap((lote) => lote.points.map((point) => point.type))).toContain('command');
+    await expect(page.getByRole('region', { name: 'Centro de comando' })).toContainText('Dividido com a operação Serra do Rio Preto.');
+  });
 });

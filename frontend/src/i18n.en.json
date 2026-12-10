@@ -231,7 +231,9 @@
   "\"Marcar um ponto: arraste o pino até o lugar no mapa\"": "\"Mark a spot: drag the pin to the place on the map\"",
   "\"Arraste o pino até o lugar no mapa\"": "\"Drag the pin to the place on the map\"",
   "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'",
-  "`Ver mais ${PAGE}`": "`See ${PAGE} more`"
+  "`Ver mais ${PAGE}`": "`See ${PAGE} more`",
+  "`Operação ${opSession.operation.name}`": "`Operation ${opSession.operation.name}`",
+  "'Operação: dividir os pontos com as equipes'": "'Operation: share spots with the crews'"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -621,6 +623,57 @@
   ">Atualizações": "Updates",
   ">As atualizações ficam só neste aparelho.": "Updates stay on this device only.",
   "\"Ex.: Equipe 3, Brigada Alfa\"": "\"E.g. Crew 3, Brigade Alpha\"",
-  "'agora'": "'just now'"
+  "'agora'": "'just now'",
+  ">Lançado por": "Posted by",
+  ">Dividido com a operação": "Shared with operation",
+  ">Arraste o pino para ajustar. O que é este lugar? O ponto vai para a operação": "Drag the pin to adjust. What is this place? The spot goes to operation"
+ },
+ "src/hero/OperationPanel.tsx": {
+  "{ command: 'Comando', crew: 'Equipe de combate' }": "{ command: 'Command', crew: 'Fire crew' }",
+  "'Sem conexão com o servidor. Tente de novo quando tiver sinal.'": "'No connection to the server. Try again when you have signal.'",
+  "'Código não encontrado. Confira com quem mandou, letra por letra.'": "'Code not found. Check it with whoever sent it, letter by letter.'",
+  "`Muitos códigos errados. Tente de novo em ": "`Too many wrong codes. Try again in ",
+  "'O servidor do firesync ainda não recebe operações. Avise a equipe do firesync.'": "'The firesync server does not take operations yet. Let the firesync team know.'",
+  "'Sua entrada nesta operação não vale mais. Peça um código novo ao comando.'": "'Your access to this operation is no longer valid. Ask the command for a new code.'",
+  "'Confira o que foi digitado: o nome vai de 1 a 80 letras.'": "'Check what you typed: the name takes 1 to 80 characters.'",
+  "'O servidor não respondeu como esperado. Tente de novo em instantes.'": "'The server did not answer as expected. Try again in a moment.'",
+  "`Código de ${team}`": "`Code for ${team}`",
+  ">O código só aparece agora. Mande já ou anote; para outro, use “Trocar código”.": "The code is shown only now. Send it or write it down; for another one, use “New code”.",
+  ">Mandar no WhatsApp": "Send on WhatsApp",
+  "'Link copiado' : 'Copiar link'": "'Link copied' : 'Copy link'",
+  "`Você entrou como ${session.team.name} (${ROLE_LABEL[session.team.role].toLowerCase()}).`": "`You joined as ${session.team.name} (${ROLE_LABEL[session.team.role].toLowerCase()}).`",
+  ">Os pontos e as atualizações que você marcar vão para todos da operação.": "The spots and updates you add go to everyone in the operation.",
+  ">Equipes": "Teams",
+  "`Confirmar troca do código de ${team.name}`": "`Confirm new code for ${team.name}`",
+  ">Confirmar troca": "Confirm",
+  ">Cancelar": "Cancel",
+  "`Trocar código de ${team.name}`": "`New code for ${team.name}`",
+  ">Trocar código": "New code",
+  ">Os celulares que entraram com o código atual saem da operação.": "Phones that joined with the current code leave the operation.",
+  ">Nome da equipe": "Team name",
+  "\"Ex.: Equipe 3, Viatura 12\"": "\"E.g. Crew 3, Engine 12\"",
+  ">Papel": "Role",
+  ">Equipe de combate": "Fire crew",
+  ">Comando": "Command",
+  ">Adicionar equipe": "Add team",
+  ">Este celular sai da operação e os pontos dela somem daqui. Para voltar, precisa do código.": "This phone leaves the operation and its spots disappear from here. To come back, you need the code.",
+  ">Confirmar saída": "Confirm leaving",
+  ">Sair da operação": "Leave operation",
+  "\"Operação\"": "\"Operation\"",
+  ">Operação": "Operation",
+  ">Numa operação, o comando e as equipes veem os pontos e as atualizações uns dos outros.": "In an operation, the command and the crews see each other's spots and updates.",
+  ">Código da equipe": "Team code",
+  "\"Ex.: RPT7 K4XQ\"": "\"E.g. RPT7 K4XQ\"",
+  ">Entrar": "Join",
+  ">Nome da operação": "Operation name",
+  "\"Ex.: Serra do Rio Preto\"": "\"E.g. Rio Preto Ridge\"",
+  ">Criar operação": "Create operation",
+  "\"Fechar\"": "\"Close\""
+ },
+ "src/hero/operation.ts": {
+  "`firesync · operação ${operation}\\nEntre como ${team}: toque no link ou digite o código ${code}.\\n${link}`": "`firesync · operation ${operation}\\nJoin as ${team}: tap the link or type the code ${code}.\\n${link}`"
+ },
+ "src/hero/useOperation.ts": {
+  "'Você saiu da operação: o código desta equipe foi trocado ou a operação foi encerrada. Peça um código novo ao comando.'": "'You left the operation: this team got a new code or the operation was closed. Ask the command for a new code.'"
  }
 }

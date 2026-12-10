@@ -97,6 +97,20 @@ async function requestJson<T>(path: string, init: RequestInit, timeoutMs = REQUE
   return (await response.json()) as T;
 }
 
+/** Pedido às rotas /api/v1/ops do informe de campo: JSON, com a sessão da equipe no cabeçalho Authorization. */
+export function opsRequest<T>(path: string, options: { method: 'GET' | 'POST'; body?: unknown; token?: string; signal?: AbortSignal }): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  return requestJson<T>(path, {
+    method: options.method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
+    cache: 'no-store',
+  });
+}
+
 /** Fetches API health metadata including last_month and updated_at. */
 export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/api/v1/health', { method: 'GET', signal });
