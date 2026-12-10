@@ -72,6 +72,67 @@ function UpdateForm({ onAdd }: { onAdd: (update: { status: PinStatus | null; tex
   );
 }
 
+// O nome ou número: só vai para o ponto no ✓ (ou Enter), para ficar claro quando salvou. Fechar o cartão também salva.
+function NameField({ name, onSave, onDraft }: { name: string; onSave: (name: string) => void; onDraft: (draft: string) => void }) {
+  const [draft, setDraft] = useState(name);
+  useEffect(() => setDraft(name), [name]);
+  const changed = draft.trim() !== name.trim();
+  return (
+    <form
+      className="hm-pin-card__name"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed) onSave(draft.trim());
+      }}
+    >
+      <label htmlFor="hm-pin-name">Nome ou número</label>
+      <div>
+        <input
+          id="hm-pin-name"
+          value={draft}
+          maxLength={NAME_MAX}
+          placeholder="Ex.: Equipe 3, Brigada Alfa"
+          enterKeyHint="done"
+          onChange={(event) => {
+            setDraft(event.target.value);
+            onDraft(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              if (changed) onSave(draft.trim());
+            }
+          }}
+          data-unsaved={changed || undefined}
+        />
+        {changed && (
+          <button type="submit" className="hm-pin-card__save" aria-label="Salvar nome" title="Salvar nome">
+            <Icon name="check" size={16} />
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** "✓ Salvo neste aparelho" por alguns segundos, depois de salvar o nome ou o tipo do ponto. */
+function useSavedFlash(kind: PinKind | null) {
+  const [saved, setSaved] = useState(false);
+  const previous = useRef(kind);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const flash = () => {
+    setSaved(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSaved(false), 6000);
+  };
+  useEffect(() => {
+    if (kind && kind !== previous.current) flash();
+    previous.current = kind;
+  }, [kind]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [saved, flash] as const;
+}
+
 interface Props {
   at: { lat: number; lon: number };
   /** null: o pino acabou de cair e ainda não tem tipo. */
@@ -93,18 +154,41 @@ interface Props {
 // de marcado, o nome ou número e as atualizações da equipe, da mais nova para a mais antiga.
 export function PinCard({ at, kind, name, updates, now = Date.now(), onMove, onChoose, onSwitch, onRemove, onClose, onRename, onAddUpdate }: Props) {
   const title = kind ? name?.trim() || PIN_LABEL[kind] : 'Marcar este ponto';
+  const [saved, flash] = useSavedFlash(kind);
+  const draft = useRef<string | null>(null); // o nome digitado e ainda não salvo, para salvar ao fechar
+  const rename = (next: string) => {
+    draft.current = null;
+    onRename(next);
+    flash();
+  };
   return (
     <section className="hm-me-panel hm-pin-card" aria-label={title}>
-      <button type="button" className="hm-me-panel__close" onClick={onClose} aria-label="Fechar">
+      <button
+        type="button"
+        className="hm-me-panel__close"
+        onClick={() => {
+          if (draft.current !== null) onRename(draft.current);
+          onClose();
+        }}
+        aria-label="Fechar"
+      >
         <Icon name="x" size={16} />
       </button>
       <h3>{title}</h3>
       {kind && name?.trim() && <p className="hm-pin-card__kind">{PIN_LABEL[kind]}</p>}
+      {saved && (
+        <p className="hm-pin-card__saved" role="status">
+          <Icon name="check" size={16} /> Salvo neste aparelho
+        </p>
+      )}
       {kind && (
-        <label className="hm-pin-card__name">
-          Nome ou número
-          <input value={name ?? ''} maxLength={NAME_MAX} placeholder="Ex.: Equipe 3, Brigada Alfa" onChange={(event) => onRename(event.target.value)} />
-        </label>
+        <NameField
+          name={name ?? ''}
+          onSave={rename}
+          onDraft={(value) => {
+            draft.current = value.trim() === (name ?? '').trim() ? null : value.trim();
+          }}
+        />
       )}
       <div className="hm-pin-card__coords">
         <CoordField label="Latitude" value={at.lat} max={90} onChange={(lat) => onMove(lat, at.lon)} />

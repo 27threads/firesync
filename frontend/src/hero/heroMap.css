@@ -796,12 +796,40 @@
   color: #6b7280;
 }
 .hm-pin-card__name,
+.hm-pin-card__name label,
 .hm-pin-card__form label {
   display: grid;
   gap: 2px;
   font-size: 12px;
   font-weight: 600;
   color: #374151;
+}
+.hm-pin-card__name div {
+  display: flex;
+  gap: 6px;
+}
+.hm-pin-card__name input[data-unsaved] {
+  border-color: #2f4fd6;
+}
+/* O ✓ do nome: aparece só quando há o que salvar, do tamanho do campo, na cor dos botões de ação do cartão. */
+.hm-me-panel button.hm-pin-card__save {
+  flex: none;
+  justify-content: center;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-color: #2f4fd6;
+  background: #2f4fd6;
+  color: #ffffff;
+}
+.hm-me-panel p.hm-pin-card__saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15803d;
 }
 .hm-pin-card__name input,
 .hm-pin-card__form textarea {
