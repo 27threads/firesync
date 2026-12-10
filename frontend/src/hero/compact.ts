@@ -3,11 +3,13 @@
 // própria sessão; ela conta para a equipe que escreveu. O servidor ignora o informe que já recebeu por outro caminho.
 import type { OpReport, Outbox } from './operation';
 import type { Pin, PinKind, PinStatus } from './pins';
+import { cleanFields, compactFields } from './reportFields';
 
 const VERSION = 'F1';
 const MAX = 160;
 /** A ordem das opções é a da migration 008: a linha leva a posição, então opção nova só entra no fim. */
 const STATUS_ORDER: PinStatus[] = ['a_caminho', 'em_combate', 'controlado', 'extinto', 'falso_alarme'];
+const KIND_TOKEN: Record<PinKind, string> = { team: '', command: 'k1', planned_front: 'k2' };
 const LINE = /^F1\|[0-9a-f]{6}\|[A-Za-z0-9_-]{22}\|[A-Za-z0-9_-]{22}\|/;
 
 const hexOf = (uuid: string) => uuid.replace(/-/g, '').toLowerCase();
@@ -26,9 +28,10 @@ function textToId(text: string): string {
 /** Graus com até 5 casas, sem zeros sobrando (o servidor aceita -?ddd.ddddd). */
 const degrees = (value: number) => String(Number(value.toFixed(5)) || 0);
 
-/** A linha F1 de um informe deste celular, com a posição e o tipo do ponto. */
-export function compactLine(report: Pick<OpReport, 'id' | 'point_id' | 'at' | 'status' | 'text'>, point: { lat: number; lon: number; type: PinKind }, teamId: string): string {
-  const fields = [report.status ? `s${STATUS_ORDER.indexOf(report.status)}` : '', point.type === 'command' ? 'k1' : ''].filter(Boolean).join('.');
+/** A linha F1 de um informe deste celular (status e campos), com a posição e o tipo do ponto. */
+export function compactLine(report: OpReport, point: { lat: number; lon: number; type: PinKind }, teamId: string): string {
+  const status = report.status ? [`s${STATUS_ORDER.indexOf(report.status)}`] : [];
+  const fields = [...status, ...compactFields(cleanFields(report) ?? {}), KIND_TOKEN[point.type]].filter(Boolean).join('.');
   const seconds = Math.floor(Date.parse(report.at) / 1000).toString(36);
   const head = [VERSION, hexOf(teamId).slice(0, 6), idToText(report.point_id), idToText(report.id), seconds, degrees(point.lat), degrees(point.lon), fields].join('|');
   const text = (report.text ?? '').replace(/\s+/g, ' ').trim();

@@ -100,6 +100,18 @@ describe('pontos marcados no mapa (equipe de combate e centro de comando)', () =
     expect(Object.values(STATUS_LABEL)).toEqual(['A caminho', 'Em combate', 'Controlado', 'Extinto', 'Falso alarme']);
   });
 
+  it('a atualização guarda os campos do informe; a frente prevista é um tipo de ponto', () => {
+    const pin: Pin = { id: 'f', lat: -3, lon: -60, kind: 'planned_front' };
+    const next = addUpdate(pin, { status: null, text: '', fields: { size: '10_100' } }, '2026-12-09T13:00:00Z');
+    expect(next.updates).toEqual([{ at: '2026-12-09T13:00:00Z', status: null, text: '', fields: { size: '10_100' } }]);
+    const storage = memoryStorage();
+    savePins(storage, [next]);
+    storage.setItem(PINS_KEY, storage.getItem(PINS_KEY)!.replace('"size":"10_100"', '"size":"10_100","pessoas":3'));
+    expect(loadPins(storage)).toEqual([next]);
+    expect(pinMarkerHtml(next)).toContain('hm-pin--planned_front');
+    expect(pinName(next)).toBe('Frente');
+  });
+
   it('guarda o nome e as atualizações e lê de volta; o que estiver estragado fica de fora', () => {
     const storage = memoryStorage();
     storage.setItem(

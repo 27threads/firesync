@@ -157,3 +157,50 @@ describe('cartão do pino numa operação', () => {
     expect(screen.queryByRole('button', { name: /remover ponto/i })).toBeNull();
   });
 });
+
+describe('campos do informe no cartão', () => {
+  it('em combate, mostra primeiro o que se vê ao chegar; os toques vão junto com a atualização', () => {
+    const props = renderCard('team');
+    expect(screen.queryByRole('group', { name: 'Comportamento do fogo' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Em combate' }));
+    const groups = screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent);
+    expect(groups).toEqual(['Ao chegar', 'Agora']);
+    fireEvent.click(screen.getByRole('group', { name: 'Comportamento do fogo' }).querySelector('button[aria-pressed]')!);
+    const threatened = screen.getByRole('group', { name: 'O que está ameaçado' });
+    fireEvent.click(threatened.querySelectorAll('button')[0]);
+    fireEvent.click(threatened.querySelectorAll('button')[1]);
+    fireEvent.change(screen.getByLabelText('Pessoas no combate'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar atualização' }));
+    expect(props.onAddUpdate).toHaveBeenCalledWith({ status: 'em_combate', text: '', fields: { behavior: 'fumaca', threatened: ['casas', 'estrada'], people: 12 } });
+  });
+
+  it('extinto: o que se pede no fim vem primeiro; um campo só já registra a atualização', () => {
+    const props = renderCard('team');
+    fireEvent.click(screen.getByRole('button', { name: 'Extinto' }));
+    expect(screen.getAllByRole('heading', { level: 5 }).map((heading) => heading.textContent)).toEqual(['No fim', 'Agora']);
+    fireEvent.click(screen.getByRole('button', { name: 'Extinto' }));
+    expect(screen.getByRole('button', { name: 'Registrar atualização' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais de 1.000 ha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar atualização' }));
+    expect(props.onAddUpdate).toHaveBeenCalledWith({ status: null, text: '', fields: { size: 'gt1000' } });
+  });
+
+  it('a lista de atualizações mostra os campos numa linha', () => {
+    renderCard('team', { updates: [{ at: '2026-12-09T14:00:00Z', status: 'em_combate', text: '', fields: { behavior: 'rapido', people: 8 } }] });
+    expect(screen.getByRole('listitem')).toHaveTextContent('Avançando rápido · 8 pessoas');
+  });
+});
+
+describe('frente prevista', () => {
+  const base = { at, onMove: vi.fn(), onChoose: vi.fn(), onSwitch: vi.fn(), onRemove: vi.fn(), onClose: vi.fn(), onRename: vi.fn(), onAddUpdate: vi.fn() };
+
+  it('o comando marca onde o fogo deve chegar; o ponto não troca de tipo', () => {
+    const view = render(<PinCard {...base} kind={null} kinds={['team', 'command', 'planned_front']} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Frente prevista' }));
+    expect(base.onChoose).toHaveBeenCalledWith('planned_front');
+    view.rerender(<PinCard {...base} kind="planned_front" kinds={['team', 'command', 'planned_front']} />);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Frente prevista');
+    expect(screen.queryByRole('button', { name: /trocar para/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /remover ponto/i })).toBeInTheDocument();
+  });
+});

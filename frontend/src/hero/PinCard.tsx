@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui/Icon';
 import { agoLabel, brasiliaLabel } from './heroMapModel';
 import { NAME_MAX, PIN_LABEL, STATUS_LABEL, UPDATE_MAX, parseCoord, type PinKind, type PinStatus, type PinUpdate } from './pins';
+import { FIELDS, GROUP_FIELDS, GROUP_LABEL, PEOPLE_MAX, fieldsSummary, groupsFor, shownFields, toggleField, type ReportFields } from './reportFields';
 
 /** Coordenada com vírgula decimal e 5 casas (~1 m), como se lê no rádio. */
 const formatCoord = (value: number) => value.toFixed(5).replace('.', ',');
@@ -41,32 +42,105 @@ function CoordField({ label, value, max, disabled, onChange }: { label: string; 
 /** Há quanto tempo, com "agora" no primeiro minuto (em vez de "há 0 min"). */
 const since = (iso: string, now: number) => (now - Date.parse(iso) < 60_000 ? 'agora' : agoLabel(iso, now));
 
-// Nova atualização do ponto: o status (opcional, um toque) e a ação ou comentário da equipe. A hora entra sozinha.
-function UpdateForm({ onAdd }: { onAdd: (update: { status: PinStatus | null; text: string }) => void }) {
+type NewUpdate = { status: PinStatus | null; text: string; fields?: ReportFields };
+
+const FIELD_BY_KEY = new Map(FIELDS.map((field) => [field.key, field]));
+
+// Os campos de um toque do informe (RFC 0005), em grupos: ao chegar, agora e no fim, o mais provável primeiro.
+function FieldRows({ status, fields, onChange }: { status: PinStatus | null; fields: ReportFields; onChange: (fields: ReportFields) => void }) {
+  return (
+    <div className="hm-pin-card__fields-form">
+      {groupsFor(status).map((group) => (
+        <div key={group} className="hm-pin-card__group">
+          <h5>{GROUP_LABEL[group]}</h5>
+          {GROUP_FIELDS[group].map((key) =>
+            key === 'people' ? (
+              <label key={key} className="hm-pin-card__people">
+                Pessoas no combate
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={PEOPLE_MAX}
+                  value={fields.people ?? ''}
+                  onChange={(event) => {
+                    const value = Number.parseInt(event.target.value, 10);
+                    const next = { ...fields };
+                    if (Number.isInteger(value) && value >= 0 && value <= PEOPLE_MAX) next.people = value;
+                    else delete next.people;
+                    onChange(next);
+                  }}
+                />
+              </label>
+            ) : (
+              <div key={key} className="hm-pin-card__field" role="group" aria-label={FIELD_BY_KEY.get(key)!.label}>
+                <span>{FIELD_BY_KEY.get(key)!.label}</span>
+                {FIELD_BY_KEY.get(key)!.options.map(([value, label]) => {
+                  const current = fields[key];
+                  const on = Array.isArray(current) ? current.includes(value) : current === value;
+                  return (
+                    <button key={value} type="button" aria-pressed={on} onClick={() => onChange(toggleField(fields, FIELD_BY_KEY.get(key)!, value))}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Nova atualização do ponto: o status (opcional, um toque), os campos do informe (abertos com o status que pede) e a
+// ação ou comentário da equipe. A hora entra sozinha.
+function UpdateForm({ onAdd }: { onAdd: (update: NewUpdate) => void }) {
   const [status, setStatus] = useState<PinStatus | null>(null);
   const [text, setText] = useState('');
+  const [fields, setFields] = useState<ReportFields>({});
+  const [more, setMore] = useState(false);
+  const groups = groupsFor(status);
+  const picked = more ? shownFields(fields, groups) : undefined;
   return (
     <form
       className="hm-pin-card__form"
       onSubmit={(event) => {
         event.preventDefault();
-        onAdd({ status, text: text.trim() });
+        onAdd(picked ? { status, text: text.trim(), fields: picked } : { status, text: text.trim() });
         setStatus(null);
         setText('');
+        setFields({});
+        setMore(false);
       }}
     >
       <div className="hm-pin-card__status" role="group" aria-label="Status">
         {(Object.keys(STATUS_LABEL) as PinStatus[]).map((key) => (
-          <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus((s) => (s === key ? null : key))}>
+          <button
+            key={key}
+            type="button"
+            aria-pressed={status === key}
+            onClick={() => {
+              const next = status === key ? null : key;
+              setStatus(next);
+              setMore(groupsFor(next).length > 0);
+            }}
+          >
             {STATUS_LABEL[key]}
           </button>
         ))}
       </div>
+      {groups.length > 0 && (
+        <button type="button" className="hm-pin-card__more" aria-expanded={more} onClick={() => setMore(!more)}>
+          <Icon name="chevron-down" size={16} /> {more ? 'Menos detalhes' : 'Mais detalhes do fogo'}
+        </button>
+      )}
+      {more && <FieldRows status={status} fields={fields} onChange={setFields} />}
       <label>
         Ação ou comentário
         <textarea rows={2} maxLength={UPDATE_MAX} value={text} onChange={(event) => setText(event.target.value)} />
       </label>
-      <button type="submit" className="hm-pin-card__add" disabled={!status && !text.trim()}>
+      <button type="submit" className="hm-pin-card__add" disabled={!status && !text.trim() && !picked}>
         Registrar atualização
       </button>
     </form>
@@ -148,7 +222,7 @@ interface Props {
   onRemove: () => void;
   onClose: () => void;
   onRename: (name: string) => void;
-  onAddUpdate: (update: { status: PinStatus | null; text: string }) => void;
+  onAddUpdate: (update: NewUpdate) => void;
   /** Numa operação: o nome dela (o ponto vai para todos) e a equipe que lançou o ponto. */
   operation?: string | null;
   author?: string;
@@ -215,6 +289,7 @@ export function PinCard(props: Props) {
                 <li key={u.at + u.text}>
                   <time dateTime={u.at}>{`${brasiliaLabel(u.at)} · ${since(u.at, now)}${u.team ? ` · ${u.team}` : ''}`}</time>
                   {u.status && <b>{STATUS_LABEL[u.status]}</b>}
+                  {u.fields && <span className="hm-pin-card__fields">{fieldsSummary(u.fields)}</span>}
                   {u.text && <span>{u.text}</span>}
                 </li>
               ))}
@@ -225,10 +300,12 @@ export function PinCard(props: Props) {
           ) : (
             <>
               <p className="hm-pin-card__local">As atualizações ficam só neste aparelho.</p>
-              <button type="button" onClick={onSwitch}>
-                <Icon name={kind === 'team' ? 'flag' : 'hard-hat'} size={16} />
-                {kind === 'team' ? 'Trocar para centro de comando' : 'Trocar para equipe de combate'}
-              </button>
+              {kind !== 'planned_front' && (
+                <button type="button" onClick={onSwitch}>
+                  <Icon name={kind === 'team' ? 'flag' : 'hard-hat'} size={16} />
+                  {kind === 'team' ? 'Trocar para centro de comando' : 'Trocar para equipe de combate'}
+                </button>
+              )}
               <button type="button" onClick={onRemove}>
                 <Icon name="x" size={16} /> Remover ponto
               </button>
@@ -250,6 +327,11 @@ export function PinCard(props: Props) {
           {kinds.includes('command') && (
             <button type="button" onClick={() => onChoose('command')}>
               <Icon name="flag" size={16} /> Centro de comando
+            </button>
+          )}
+          {kinds.includes('planned_front') && (
+            <button type="button" onClick={() => onChoose('planned_front')}>
+              <Icon name="flame" size={16} /> Frente prevista
             </button>
           )}
         </>

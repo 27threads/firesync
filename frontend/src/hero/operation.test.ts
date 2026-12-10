@@ -151,6 +151,11 @@ describe('fila de envio', () => {
     expect(waitingCount(emptyOutbox)).toBe(0);
   });
 
+  it('o informe leva os campos com as chaves da API', () => {
+    const box = queueReport(emptyOutbox, 'p-1', { id: 'u-9', at: '2026-12-10T14:06:00.000Z', status: 'em_combate', text: '', fields: { behavior: 'copa', reinforcement: ['agua'] } });
+    expect(box.reports['u-9']).toEqual({ id: 'u-9', point_id: 'p-1', at: '2026-12-10T14:06:00.000Z', status: 'em_combate', behavior: 'copa', reinforcement: ['agua'] });
+  });
+
   it('a fila fica no aparelho', () => {
     const storage = memory();
     expect(loadOutbox(storage)).toEqual(emptyOutbox);
@@ -178,22 +183,23 @@ describe('o que chega do servidor', () => {
     ],
     reports: [
       { id: 'r-2', point_id: 'p-4', team_id: 'team-4', at: '2026-12-10T14:05:00Z', received_at: '2026-12-10T14:06:00Z', text: 'Aceiro pronto' },
-      { id: 'r-1', point_id: 'p-4', team_id: 'team-4', at: '2026-12-10T14:02:00Z', received_at: '2026-12-10T14:06:00Z', status: 'em_combate' },
+      { id: 'r-1', point_id: 'p-4', team_id: 'team-4', at: '2026-12-10T14:02:00Z', received_at: '2026-12-10T14:06:00Z', status: 'em_combate', behavior: 'rapido', people: 9 },
     ],
   };
   const local: Pin = { id: 'meu', lat: 1, lon: 2, kind: 'team' };
 
   it('os pontos das outras equipes entram no mapa, com quem lançou e as atualizações em ordem', () => {
     const pins = mergeState([local], state, 'op-1', emptyOutbox);
-    expect(pins.map((pin) => pin.id)).toEqual(['meu', 'p-4', 'p-c']); // a frente prevista chega no passo 7
-    const [, team4, base] = pins;
+    expect(pins.map((pin) => pin.id)).toEqual(['meu', 'p-4', 'p-c', 'p-f']);
+    const [, team4, base, front] = pins;
     expect(team4).toMatchObject({ kind: 'team', lat: -15.7, lon: -47.9, op: { id: 'op-1', teamId: 'team-4', team: 'Equipe 4' } });
     expect(team4.name).toBeUndefined();
     expect(team4.updates).toEqual([
-      { id: 'r-1', at: '2026-12-10T14:02:00Z', status: 'em_combate', text: '', team: 'Equipe 4' },
+      { id: 'r-1', at: '2026-12-10T14:02:00Z', status: 'em_combate', text: '', team: 'Equipe 4', fields: { behavior: 'rapido', people: 9 } },
       { id: 'r-2', at: '2026-12-10T14:05:00Z', status: null, text: 'Aceiro pronto', team: 'Equipe 4' },
     ]);
     expect(base).toMatchObject({ kind: 'command', name: 'Base' });
+    expect(front).toMatchObject({ kind: 'planned_front', op: { teamId: 'team-c', team: 'Comando' } });
   });
 
   it('juntar de novo não repete atualização, e o ponto movido no servidor se move aqui', () => {

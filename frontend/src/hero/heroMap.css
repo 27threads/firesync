@@ -739,6 +739,9 @@
 .hm-pin--command {
   --pin: #111827;
 }
+.hm-pin--planned_front {
+  --pin: #dc2626;
+}
 .hm-pin__drop {
   position: absolute;
   inset: 0;
@@ -1589,4 +1592,62 @@
   margin: 0;
   font-size: 12px;
   color: #166534;
+}
+
+/* Os campos do informe no cartão do ponto: grupos (ao chegar, agora, no fim) com fileiras de botões de um toque. */
+.hm-me-panel button.hm-pin-card__more {
+  justify-self: start;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.hm-pin-card__more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.hm-pin-card__fields-form {
+  display: grid;
+  gap: 8px;
+}
+.hm-pin-card__group {
+  display: grid;
+  gap: 6px;
+}
+.hm-pin-card__group h5 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+.hm-pin-card__field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hm-pin-card__field > span {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: #374151;
+}
+.hm-me-panel .hm-pin-card__field button {
+  padding: 4px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.hm-me-panel .hm-pin-card__field button[aria-pressed='true'] {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+.hm-pin-card__people {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+.hm-pin-card__people input {
+  width: 6em;
+}
+.hm-pin-card__log .hm-pin-card__fields {
+  color: #374151;
 }

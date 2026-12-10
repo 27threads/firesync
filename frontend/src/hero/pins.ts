@@ -3,10 +3,12 @@
 // (hora, status, ação ou comentário). Fora de uma operação, tudo fica só neste aparelho; numa operação (operation.ts),
 // os pontos e as atualizações vão para o servidor e chegam às outras equipes.
 import { iconSvg } from '../ui/icons';
+import { cleanFields, type ReportFields } from './reportFields';
 
-export type PinKind = 'team' | 'command';
+/** A frente prevista é onde o comando espera que o fogo chegue (RFC 0005); só o comando marca. */
+export type PinKind = 'team' | 'command' | 'planned_front';
 
-export const PIN_LABEL: Record<PinKind, string> = { team: 'Equipe de combate', command: 'Centro de comando' };
+export const PIN_LABEL: Record<PinKind, string> = { team: 'Equipe de combate', command: 'Centro de comando', planned_front: 'Frente prevista' };
 
 /** Situação do combate no ponto, na atualização. */
 export type PinStatus = 'a_caminho' | 'em_combate' | 'controlado' | 'extinto' | 'falso_alarme';
@@ -27,6 +29,8 @@ export interface PinUpdate {
   /** Na operação: o id do informe (o mesmo no servidor) e a equipe que mandou. */
   id?: string;
   team?: string;
+  /** Os campos de um toque do informe (comportamento do fogo, tamanho, o que está ameaçado…). */
+  fields?: ReportFields;
 }
 
 export interface Pin {
@@ -46,12 +50,14 @@ export const NAME_MAX = 40;
 export const UPDATE_MAX = 280;
 
 function toUpdate(value: unknown): PinUpdate | null {
-  const u = value as { at?: unknown; status?: unknown; text?: unknown; id?: unknown; team?: unknown } | null;
+  const u = value as { at?: unknown; status?: unknown; text?: unknown; id?: unknown; team?: unknown; fields?: unknown } | null;
   if (typeof u?.at !== 'string' || !Number.isFinite(Date.parse(u.at)) || typeof u.text !== 'string') return null;
   if (u.status !== null && !(typeof u.status === 'string' && u.status in STATUS_LABEL)) return null;
   const update: PinUpdate = { at: u.at, status: u.status as PinStatus | null, text: u.text.slice(0, UPDATE_MAX) };
   if (typeof u.id === 'string') update.id = u.id;
   if (typeof u.team === 'string') update.team = u.team;
+  const fields = cleanFields(u.fields);
+  if (fields) update.fields = fields;
   return update;
 }
 
@@ -63,7 +69,7 @@ function toPin(value: unknown): Pin | null {
   if (typeof p?.id !== 'string' || typeof p.lat !== 'number' || Math.abs(p.lat) > 90) return null;
   if (typeof p.lon !== 'number' || Math.abs(p.lon) > 180) return null;
   const kind = p.kind === 'front' ? 'team' : p.kind;
-  if (kind !== 'team' && kind !== 'command') return null;
+  if (kind !== 'team' && kind !== 'command' && kind !== 'planned_front') return null;
   const pin: Pin = { id: p.id, lat: p.lat, lon: p.lon, kind };
   if (typeof p.name === 'string' && p.name.trim()) pin.name = p.name.trim().slice(0, NAME_MAX);
   if (Array.isArray(p.updates)) pin.updates = p.updates.map(toUpdate).filter((u): u is PinUpdate => u !== null);
@@ -92,8 +98,9 @@ export function parseCoord(text: string, max: number): number | null {
 }
 
 /** Uma atualização nova no fim da lista, com a hora em que foi registrada. Não muda o ponto recebido. */
-export function addUpdate(pin: Pin, update: { status: PinStatus | null; text: string }, at: string): Pin {
+export function addUpdate(pin: Pin, update: { status: PinStatus | null; text: string; fields?: ReportFields }, at: string): Pin {
   const next: PinUpdate = { at, status: update.status, text: update.text.trim().slice(0, UPDATE_MAX) };
+  if (update.fields) next.fields = update.fields;
   return { ...pin, updates: [...(pin.updates ?? []), next] };
 }
 
@@ -104,7 +111,7 @@ export function pinStatus(pin: Pick<Pin, 'updates'>): PinStatus | null {
 
 /** O nome que o mapa mostra: o dado pela pessoa ou, sem ele, o tipo em uma palavra. */
 export function pinName(pin: Pick<Pin, 'kind' | 'name'>): string {
-  return pin.name?.trim() || (pin.kind === 'team' ? 'Equipe' : 'Comando');
+  return pin.name?.trim() || { team: 'Equipe', command: 'Comando', planned_front: 'Frente' }[pin.kind];
 }
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -118,7 +125,7 @@ const DROP =
  * status; sem tipo ainda, a gota azul do pino novo. */
 export function pinMarkerHtml(pin: Pick<Pin, 'kind' | 'name' | 'updates'> | null): string {
   if (pin === null) return `<div class="hm-pin hm-pin--draft">${DROP}<span class="hm-pin__dot"></span></div>`;
-  const icon = pin.kind === 'team' ? iconSvg('hard-hat', 16) : iconSvg('flag', 16);
+  const icon = iconSvg(({ team: 'hard-hat', command: 'flag', planned_front: 'flame' } as const)[pin.kind], 16);
   const status = pinStatus(pin);
   const label = escape(pinName(pin) + (status ? ` · ${STATUS_LABEL[status]}` : ''));
   return `<div class="hm-pin hm-pin--${pin.kind}" title="${PIN_LABEL[pin.kind]}">${DROP}<span class="hm-pin__icon">${icon}</span><span class="hm-pin__label">${label}</span></div>`;

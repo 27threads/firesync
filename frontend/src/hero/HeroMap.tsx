@@ -48,6 +48,7 @@ import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosi
 import { HINT_MS, wheelGate } from './wheelGesture';
 import { OperationPanel } from './OperationPanel';
 import { pendingLines } from './compact';
+import type { ReportFields } from './reportFields';
 import { canEdit, operationApi, queuePoint, queueRelay, queueReport } from './operation';
 import { PinCard } from './PinCard';
 import { useJoinCode, useOperation } from './useOperation';
@@ -1053,7 +1054,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   };
   const movePin = (id: string, lat: number, lon: number) => editPin(id, (pin) => ({ ...pin, lat, lon }));
   // A atualização de um ponto da operação leva um id (o mesmo no servidor) e a equipe deste celular.
-  const updatePin = (pin: Pin, update: { status: PinStatus | null; text: string }) => {
+  const updatePin = (pin: Pin, update: { status: PinStatus | null; text: string; fields?: ReportFields }) => {
     const next = addUpdate(pin, update, new Date().toISOString());
     if (pin.op && opSession) {
       const last = { ...next.updates!.at(-1)!, id: crypto.randomUUID(), team: opSession.team.name };
@@ -1706,7 +1707,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           operation={opSession && (openPin ? openPin.op : true) ? opSession.operation.name : null}
           author={openPin?.op?.team}
           canEdit={openPin ? canEdit(openPin, opSession) : true}
-          kinds={opSession?.team.role === 'crew' ? ['team'] : undefined}
+          kinds={opSession?.team.role === 'crew' ? ['team'] : ['team', 'command', 'planned_front']}
           onRemove={() => {
             if (openPin) setPins((list) => list.filter((pin) => pin.id !== openPin.id));
             setPinOpen(null);
