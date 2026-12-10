@@ -598,7 +598,12 @@
  },
  "src/hero/pins.ts": {
   "{ team: 'Equipe de combate', command: 'Centro de comando' }": "{ team: 'Fire crew', command: 'Command post' }",
-  "'Equipe' : 'Comando'": "'Crew' : 'Command'"
+  "'Equipe' : 'Comando'": "'Crew' : 'Command'",
+  "'A caminho'": "'On the way'",
+  "'Em combate'": "'Fighting the fire'",
+  "'Controlado'": "'Contained'",
+  "'Extinto'": "'Out'",
+  "'Falso alarme'": "'False alarm'"
  },
  "src/hero/PinCard.tsx": {
   "value.toFixed(5).replace('.', ',')": "value.toFixed(5)",
@@ -609,6 +614,13 @@
   ">Remover ponto": "Remove spot",
   ">Arraste o pino para ajustar. O que é este lugar? O ponto fica só neste aparelho.": "Drag the pin to adjust. What is this place? The spot stays on this device only.",
   ">Equipe de combate": "Fire crew",
-  ">Centro de comando": "Command post"
+  ">Centro de comando": "Command post",
+  ">Nome ou número": "Name or number",
+  ">Ação ou comentário": "Action or comment",
+  ">Registrar atualização": "Log update",
+  ">Atualizações": "Updates",
+  ">As atualizações ficam só neste aparelho.": "Updates stay on this device only.",
+  "\"Ex.: Equipe 3, Brigada Alfa\"": "\"E.g. Crew 3, Brigade Alpha\"",
+  "'agora'": "'just now'"
  }
 }

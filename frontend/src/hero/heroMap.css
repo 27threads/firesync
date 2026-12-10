@@ -706,16 +706,48 @@
   border-right: 7px solid transparent;
   border-bottom: 11px solid #2563eb;
 }
-/* Pontos marcados à mão: a equipe de combate em laranja com o capacete, o comando como o posto (quadrado escuro). */
+/* Pontos marcados à mão, em gota como no Maps: a equipe de combate em laranja com o capacete, o comando em escuro com
+   a bandeira, o pino novo em azul. Embaixo, o nome (ou número) e o último status. */
 .hm-pin {
   position: relative;
   width: 100%;
   height: 100%;
-  display: grid;
-  place-items: center;
-  color: #fff;
+  --pin: #2f4fd6;
 }
-.hm-pin span {
+.hm-pin--team {
+  --pin: #c2410c;
+}
+.hm-pin--command {
+  --pin: #111827;
+}
+.hm-pin__drop {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+.hm-pin__drop path {
+  fill: var(--pin);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.hm-pin__icon {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  color: #ffffff;
+}
+.hm-pin__dot {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.hm-pin__label {
   position: absolute;
   top: calc(100% + 2px);
   left: 50%;
@@ -723,34 +755,22 @@
   padding: 1px 6px;
   border-radius: 4px;
   background: rgba(17, 24, 39, 0.85);
+  color: #ffffff;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
-}
-.hm-pin--team {
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #c2410c;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
-}
-.hm-pin--command {
-  border: 2px solid #fff;
-  border-radius: 6px;
-  background: #111827;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
-}
-.hm-pin--draft {
-  color: #2f4fd6;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-}
-.hm-pin--draft svg {
-  fill: #fff;
 }
 /* O pino que se arrasta até o mapa, junto do zoom, e a cópia dele que segue o dedo ou o mouse. */
 .hm-zoom button.hm-pin-tool {
   color: #2f4fd6;
   cursor: grab;
   touch-action: none;
+}
+/* O botão e a cópia que se arrasta mostram o pino cheio, como o 📍 do Maps. */
+.hm-pin-tool svg,
+.hm-pin-ghost svg {
+  fill: currentColor;
+  stroke: #ffffff;
 }
 .hm-pin-ghost {
   position: fixed;
@@ -760,8 +780,94 @@
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
   pointer-events: none;
 }
-.hm-pin-ghost svg {
-  fill: #fff;
+/* O cartão do pino cresce com as atualizações: rola por dentro sem passar do mapa. */
+.hm-me-panel.hm-pin-card {
+  max-height: calc(100% - var(--hm-foot, 30px) - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hm-pin-card h4 {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.hm-me-panel p.hm-pin-card__kind {
+  margin-top: -6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+.hm-pin-card__name,
+.hm-pin-card__form label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+.hm-pin-card__name input,
+.hm-pin-card__form textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: #111827;
+  resize: vertical;
+}
+.hm-pin-card__form {
+  display: grid;
+  gap: 6px;
+}
+.hm-pin-card__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hm-me-panel .hm-pin-card__status button:not(.hm-me-panel__close) {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.hm-me-panel .hm-pin-card__status button[aria-pressed='true'] {
+  border-color: #2f4fd6;
+  background: #2f4fd6;
+  color: #ffffff;
+}
+.hm-me-panel button.hm-pin-card__add {
+  justify-content: center;
+  border-color: #2f4fd6;
+  background: #2f4fd6;
+  color: #ffffff;
+}
+.hm-me-panel button.hm-pin-card__add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.hm-pin-card__log {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hm-pin-card__log li {
+  display: grid;
+  gap: 1px;
+  padding: 6px 8px;
+  border-left: 3px solid #d1d5db;
+  border-radius: 4px;
+  background: #f9fafb;
+}
+.hm-pin-card__log time {
+  font-size: 11px;
+  color: #6b7280;
+}
+.hm-me-panel p.hm-pin-card__local {
+  font-size: 11px;
+  color: #6b7280;
 }
 /* A coordenada do pino, para ajustar à mão. */
 .hm-pin-card__coords {

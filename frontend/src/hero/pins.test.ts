@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIN_LABEL, PINS_KEY, loadPins, parseCoord, pinMarkerHtml, savePins, type Pin } from './pins';
+import { PIN_LABEL, PINS_KEY, STATUS_LABEL, addUpdate, loadPins, parseCoord, pinMarkerHtml, pinName, pinStatus, savePins, type Pin } from './pins';
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -64,13 +64,64 @@ describe('pontos marcados no mapa (equipe de combate e centro de comando)', () =
     expect(parseCoord('abc', 90)).toBeNull();
   });
 
-  it('desenha a equipe com o capacete e o comando com a bandeira, cada um com a etiqueta', () => {
-    const team = pinMarkerHtml('team');
+  it('desenha o pino em gota, como no Maps: a equipe com o capacete, o comando com a bandeira, e o nome embaixo', () => {
+    const team = pinMarkerHtml({ kind: 'team' });
     expect(team).toContain('hm-pin--team');
-    expect(team).toContain('<span>Equipe</span>');
-    const command = pinMarkerHtml('command');
+    expect(team).toContain('hm-pin__drop');
+    expect(team).toContain('<span class="hm-pin__label">Equipe</span>');
+    const command = pinMarkerHtml({ kind: 'command', name: 'Posto Rio Preto' });
     expect(command).toContain('hm-pin--command');
-    expect(command).toContain('<span>Comando</span>');
+    expect(command).toContain('<span class="hm-pin__label">Posto Rio Preto</span>');
     expect(pinMarkerHtml(null)).toContain('hm-pin--draft');
+  });
+
+  // Pedido do Weberson (09/12/2026): as equipes têm nome ou número, e cada ponto recebe atualizações com a hora, a ação
+  // ou o comentário da equipe e o status.
+  it('o nome dado ao ponto (número ou nome) aparece no mapa, sem virar HTML', () => {
+    expect(pinName({ kind: 'team', name: '  Equipe 3 ' })).toBe('Equipe 3');
+    expect(pinName({ kind: 'team', name: '' })).toBe('Equipe');
+    expect(pinName({ kind: 'command' })).toBe('Comando');
+    expect(pinMarkerHtml({ kind: 'team', name: '<b>7</b>' })).toContain('&#60;b&#62;7');
+  });
+
+  it('cada atualização guarda a hora, o status e a ação ou comentário; o mapa mostra o último status junto do nome', () => {
+    const pin: Pin = { id: 'a', lat: -3, lon: -60, kind: 'team', name: 'Brigada 2' };
+    const one = addUpdate(pin, { status: 'a_caminho', text: 'Saindo da base' }, '2026-12-09T13:00:00Z');
+    const two = addUpdate(one, { status: null, text: '  Aceiro de 200 m pronto na face norte ' }, '2026-12-09T14:30:00Z');
+    expect(two.updates).toEqual([
+      { at: '2026-12-09T13:00:00Z', status: 'a_caminho', text: 'Saindo da base' },
+      { at: '2026-12-09T14:30:00Z', status: null, text: 'Aceiro de 200 m pronto na face norte' },
+    ]);
+    expect(pin.updates).toBeUndefined();
+    expect(pinStatus(two)).toBe('a_caminho');
+    expect(pinStatus(addUpdate(two, { status: 'em_combate', text: '' }, '2026-12-09T15:00:00Z'))).toBe('em_combate');
+    expect(pinStatus(pin)).toBeNull();
+    expect(pinMarkerHtml(two)).toContain('<span class="hm-pin__label">Brigada 2 · A caminho</span>');
+    expect(Object.values(STATUS_LABEL)).toEqual(['A caminho', 'Em combate', 'Controlado', 'Extinto', 'Falso alarme']);
+  });
+
+  it('guarda o nome e as atualizações e lê de volta; o que estiver estragado fica de fora', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      PINS_KEY,
+      JSON.stringify([
+        {
+          id: 'a',
+          lat: -3,
+          lon: -60,
+          kind: 'team',
+          name: 'Equipe 12 com um nome comprido demais para caber no mapa',
+          updates: [
+            { at: '2026-12-09T13:00:00Z', status: 'em_combate', text: 'ok' },
+            { at: 'ontem', status: 'em_combate', text: 'sem hora' },
+            { at: '2026-12-09T14:00:00Z', status: 'dormindo', text: 'status que não existe' },
+            { at: '2026-12-09T15:00:00Z', status: null, text: 'só comentário' },
+          ],
+        },
+      ]),
+    );
+    const [p] = loadPins(storage);
+    expect(p!.name).toHaveLength(40);
+    expect(p!.updates!.map((u) => u.text)).toEqual(['ok', 'só comentário']);
   });
 });

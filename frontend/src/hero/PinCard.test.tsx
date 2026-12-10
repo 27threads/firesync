@@ -1,10 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PinCard } from './PinCard';
+import type { PinUpdate } from './pins';
 
 const at = { lat: -3.10123, lon: -60.02519 };
 
-function renderCard(kind: 'team' | 'command' | null) {
-  const props = { at, kind, onMove: vi.fn(), onChoose: vi.fn(), onSwitch: vi.fn(), onRemove: vi.fn(), onClose: vi.fn() };
+function renderCard(kind: 'team' | 'command' | null, extra: { name?: string; updates?: PinUpdate[] } = {}) {
+  const props = {
+    at,
+    kind,
+    ...extra,
+    now: Date.parse('2026-12-09T15:00:00Z'),
+    onMove: vi.fn(),
+    onChoose: vi.fn(),
+    onSwitch: vi.fn(),
+    onRemove: vi.fn(),
+    onClose: vi.fn(),
+    onRename: vi.fn(),
+    onAddUpdate: vi.fn(),
+  };
   render(<PinCard {...props} />);
   return props;
 }
@@ -44,5 +57,43 @@ describe('cartão do pino marcado no mapa', () => {
     expect(props.onRemove).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('ponto marcado: recebe um nome ou número, que vira o título do cartão', () => {
+    const props = renderCard('team', { name: 'Equipe 3' });
+    expect(screen.getByRole('region', { name: 'Equipe 3' })).toBeInTheDocument();
+    const nome = screen.getByLabelText('Nome ou número');
+    expect(nome).toHaveValue('Equipe 3');
+    fireEvent.change(nome, { target: { value: 'Brigada Alfa' } });
+    expect(props.onRename).toHaveBeenCalledWith('Brigada Alfa');
+  });
+
+  it('registra uma atualização com o status e a ação ou comentário, e mostra as anteriores da mais nova para a mais antiga', () => {
+    const updates: PinUpdate[] = [
+      { at: '2026-12-09T13:00:00Z', status: 'a_caminho', text: 'Saindo da base' },
+      { at: '2026-12-09T14:30:00Z', status: null, text: 'Aceiro de 200 m pronto na face norte' },
+    ];
+    const props = renderCard('team', { updates });
+    const itens = screen.getAllByRole('listitem');
+    expect(itens[0]).toHaveTextContent('Aceiro de 200 m pronto na face norte');
+    expect(itens[0]).toHaveTextContent('há 30 min');
+    expect(itens[1]).toHaveTextContent('A caminho');
+    expect(itens[1]).toHaveTextContent('Saindo da base');
+    expect(itens[0]).not.toHaveTextContent('agora');
+
+    const registrar = screen.getByRole('button', { name: 'Registrar atualização' });
+    expect(registrar).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Em combate' }));
+    expect(screen.getByRole('button', { name: 'Em combate' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByLabelText('Ação ou comentário'), { target: { value: 'Linha de água na cabeça do fogo' } });
+    fireEvent.click(registrar);
+    expect(props.onAddUpdate).toHaveBeenCalledWith({ status: 'em_combate', text: 'Linha de água na cabeça do fogo' });
+    expect(screen.getByLabelText('Ação ou comentário')).toHaveValue('');
+  });
+
+  it('a atualização do último minuto aparece como "agora", não "há 0 min"', () => {
+    renderCard('command', { updates: [{ at: '2026-12-09T14:59:30Z', status: null, text: 'Posto montado' }] });
+    expect(screen.getByRole('listitem')).toHaveTextContent('agora');
+    expect(screen.getByRole('listitem')).not.toHaveTextContent('há 0 min');
   });
 });

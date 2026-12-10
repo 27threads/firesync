@@ -47,7 +47,7 @@ import { browserStorage, loadView, saveView, type StartChoice } from './startVie
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
 import { HINT_MS, wheelGate } from './wheelGesture';
 import { PinCard } from './PinCard';
-import { PIN_LABEL, loadPins, pinMarkerHtml, savePins, type Pin, type PinKind } from './pins';
+import { PIN_DROP_SIZE, PIN_LABEL, addUpdate, loadPins, pinMarkerHtml, pinName, savePins, type Pin, type PinKind } from './pins';
 import { buildFireCard, fromMeLine, frontGoes, type CellContext, type FireCardInput, type FrontSummary } from './fireCard';
 import { groupFronts, type FireFront, type FirePixel } from './fireFronts';
 import { loadHeights, paintSlope, SLOPE_COLOR, terrainAt, tileCenterLat, type PointTerrain } from './terrain';
@@ -984,8 +984,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     // Os dois se arrastam para ajustar o lugar.
     for (const pin of pins)
       L.marker([pin.lat, pin.lon], {
-        icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(pin.kind), iconSize: [34, 34], iconAnchor: [17, 17] }),
-        title: PIN_LABEL[pin.kind],
+        icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(pin), iconSize: PIN_DROP_SIZE, iconAnchor: [PIN_DROP_SIZE[0] / 2, PIN_DROP_SIZE[1] - 1] }),
+        title: `${PIN_LABEL[pin.kind]}: ${pinName(pin)}`,
         draggable: true,
         zIndexOffset: 900,
       })
@@ -1001,7 +1001,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         .addTo(group);
     if (pinDraft)
       L.marker([pinDraft.lat, pinDraft.lon], {
-        icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(null), iconSize: [30, 30], iconAnchor: [15, 28] }),
+        icon: L.divIcon({ className: 'hm-me-icon', html: pinMarkerHtml(null), iconSize: PIN_DROP_SIZE, iconAnchor: [PIN_DROP_SIZE[0] / 2, PIN_DROP_SIZE[1] - 1] }),
         title: 'Pino novo: arraste para ajustar',
         draggable: true,
         zIndexOffset: 1100,
@@ -1014,7 +1014,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   }, [pins, pinDraft, ready]);
 
   const openPin = pins.find((pin) => pin.id === pinOpen) ?? null;
-  const movePin = (id: string, lat: number, lon: number) => setPins((list) => list.map((pin) => (pin.id === id ? { ...pin, lat, lon } : pin)));
+  const editPin = (id: string, change: (pin: Pin) => Pin) => setPins((list) => list.map((pin) => (pin.id === id ? change(pin) : pin)));
+  const movePin = (id: string, lat: number, lon: number) => editPin(id, (pin) => ({ ...pin, lat, lon }));
   // O pino solto no mapa (no ponto da tela) ou, num clique sem arrastar ou fora do mapa, no meio do que se vê.
   const dropPin = (screen: { x: number; y: number } | null) => {
     const map = mapRef.current;
@@ -1030,10 +1031,13 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     setPinDraft(null);
     setPinOpen(null);
   };
+  // Marcado o tipo, o cartão continua aberto no ponto novo, para dar o nome e a primeira atualização.
   const placePin = (kind: PinKind) => {
     if (!pinDraft) return;
-    setPins((list) => [...list, { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, lat: pinDraft.lat, lon: pinDraft.lon, kind }]);
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    setPins((list) => [...list, { id, lat: pinDraft.lat, lon: pinDraft.lon, kind }]);
     setPinDraft(null);
+    setPinOpen(id);
   };
 
   const startLocating = (next: Role) => {
@@ -1602,9 +1606,13 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         <PinCard
           at={openPin ?? pinDraft!}
           kind={openPin?.kind ?? null}
+          name={openPin?.name}
+          updates={openPin?.updates}
           onMove={(lat, lon) => (openPin ? movePin(openPin.id, lat, lon) : setPinDraft({ lat, lon }))}
           onChoose={placePin}
-          onSwitch={() => openPin && setPins((list) => list.map((pin) => (pin.id === openPin.id ? { ...pin, kind: pin.kind === 'team' ? 'command' : 'team' } : pin)))}
+          onSwitch={() => openPin && editPin(openPin.id, (pin) => ({ ...pin, kind: pin.kind === 'team' ? 'command' : 'team' }))}
+          onRename={(name) => openPin && editPin(openPin.id, (pin) => ({ ...pin, name }))}
+          onAddUpdate={(update) => openPin && editPin(openPin.id, (pin) => addUpdate(pin, update, new Date().toISOString()))}
           onRemove={() => {
             if (openPin) setPins((list) => list.filter((pin) => pin.id !== openPin.id));
             setPinOpen(null);

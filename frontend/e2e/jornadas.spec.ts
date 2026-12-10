@@ -173,7 +173,7 @@ test.describe('Jornadas do usuário', () => {
     await expect(page.getByRole('listbox', { name: /lugares encontrados/i })).toHaveCount(0);
   });
 
-  test('J14: arrasta o pino até o mapa, diz se é equipe de combate ou centro de comando, ajusta a coordenada, e o ponto fica para a próxima visita', async ({ page }) => {
+  test('J14: arrasta o pino até o mapa, diz se é equipe de combate ou centro de comando, dá nome, registra uma atualização, ajusta a coordenada, e o ponto fica para a próxima visita', async ({ page }) => {
     await simularApi(page);
     await page.goto('/');
     await irAoMapa(page);
@@ -188,17 +188,25 @@ test.describe('Jornadas do usuário', () => {
     await expect(novo.getByLabel('Latitude')).toHaveValue(/^-?\d+,\d{5}$/);
     await novo.getByRole('button', { name: 'Equipe de combate' }).click();
     await expect(page.locator('.hm-pin--team')).toBeVisible();
+    // O cartão continua aberto no ponto novo: nome ou número, e a primeira atualização com status e comentário.
+    await page.getByRole('region', { name: 'Equipe de combate' }).getByLabel('Nome ou número').fill('Equipe 3');
+    const equipe = page.getByRole('region', { name: 'Equipe 3' });
+    await equipe.getByRole('button', { name: 'Em combate' }).click();
+    await equipe.getByLabel('Ação ou comentário').fill('Aceiro pronto na face norte');
+    await equipe.getByRole('button', { name: 'Registrar atualização' }).click();
+    await expect(page.locator('.hm-pin__label')).toHaveText('Equipe 3 · Em combate');
 
     await page.reload();
     await irAoMapa(page);
     await page.locator('.hm-pin--team').click();
-    const ponto = page.getByRole('region', { name: 'Equipe de combate' });
+    const ponto = page.getByRole('region', { name: 'Equipe 3' });
+    await expect(ponto.getByRole('listitem')).toContainText('Aceiro pronto na face norte');
     // Mais preciso: a latitude digitada, com vírgula, move o ponto.
     await ponto.getByLabel('Latitude').fill('-10,5');
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('firesync.pinos')!)[0].lat)).toBe(-10.5);
     await ponto.getByRole('button', { name: /trocar para centro de comando/i }).click();
     await expect(page.locator('.hm-pin--command')).toBeVisible();
-    await page.getByRole('region', { name: 'Centro de comando' }).getByRole('button', { name: /remover ponto/i }).click();
+    await ponto.getByRole('button', { name: /remover ponto/i }).click();
     await expect(page.locator('.hm-pin')).toHaveCount(0);
   });
 });
