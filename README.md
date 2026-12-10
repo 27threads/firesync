@@ -273,6 +273,7 @@ The submission requires identifying AI-generated code. Record here which parts w
 | Pin card: explicit save (✓ button or Enter) for the name and a "saved on this device" notice (`frontend/src/hero/PinCard.tsx`, `heroMap.css`, tests, E2E J14) | Claude Code (Claude Opus 5.5) | Unit tests written first; checked in the browser. The team reviews in the PR |
 | Opening screen: "Every minute counts" headline and lead about hotspots and field crew updates (`frontend/src/hero/Welcome.tsx`, `i18n.en.json`, `Welcome.test.tsx`, `e2e/abertura.spec.ts`) | Claude Code (Claude Opus 5.5) | Portuguese wording written by Weberson on 10/12/2026; Claude applied it, wrote the English version and checked desktop and phone widths. The team reviews in the PR |
 | Map: the location button only centers the map on the person (blue "You" dot), with no command post or field crew choice (`frontend/src/hero/HeroMap.tsx`, `myLocation.ts`, `fireCard.ts`, `heroMap.css`, `i18n.en.json`, tests, E2E A9) | Claude Code (Claude Opus 5.5) | Asked by Weberson on 10/12/2026; Claude changed the code and tests and ran the opening journeys locally. The team reviews in the PR |
+| Map: city and town names over the satellite image from zoom 6, without turning on the roads layer (`frontend/src/hero/places.ts`, `roads.ts`, `HeroMap.tsx`, `heroMap.css`, `places.test.ts`) | Claude Code (Claude Opus 5.5) | Asked by Weberson on 10/12/2026; Claude wrote the code and tests and checked it in the browser. The team reviews in the PR |
 
 ## Data and credits
 
