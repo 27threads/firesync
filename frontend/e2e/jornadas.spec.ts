@@ -326,5 +326,29 @@ test.describe('Jornadas do usuário', () => {
     await expect(page.getByRole('button', { name: 'Operação Serra do Rio Preto' })).toBeVisible();
     await expect(semSinal.getByText(/esperando sinal/)).toHaveCount(0);
   });
+
+  test('J17: a equipe registra o que viu ao chegar com um toque, e o comando marca a frente prevista', async ({ page }) => {
+    await simularApi(page);
+    await page.goto('/');
+    await irAoMapa(page);
+    const mapa = page.locator('.hm .leaflet-container');
+    const caixa = (await mapa.boundingBox())!;
+    const pino = page.getByRole('button', { name: /marcar um ponto/i });
+
+    await pino.dragTo(mapa, { targetPosition: { x: caixa.width * 0.4, y: caixa.height * 0.5 } });
+    await page.getByRole('region', { name: 'Marcar este ponto' }).getByRole('button', { name: 'Equipe de combate' }).click();
+    const ponto = page.getByRole('region', { name: 'Equipe de combate' });
+    await ponto.getByRole('button', { name: 'Em combate' }).click();
+    await ponto.getByRole('group', { name: 'Comportamento do fogo' }).getByRole('button', { name: 'Avançando rápido' }).click();
+    await ponto.getByRole('group', { name: 'O que está ameaçado' }).getByRole('button', { name: 'Casas' }).click();
+    await ponto.getByRole('button', { name: 'Registrar atualização' }).click();
+    await expect(ponto.getByRole('listitem')).toContainText('Avançando rápido · ameaça casas');
+    await ponto.getByRole('button', { name: 'Fechar' }).click();
+
+    await pino.dragTo(mapa, { targetPosition: { x: caixa.width * 0.6, y: caixa.height * 0.5 } });
+    await page.getByRole('region', { name: 'Marcar este ponto' }).getByRole('button', { name: 'Frente prevista' }).click();
+    await expect(page.locator('.hm-pin--planned_front')).toBeVisible();
+    await expect(page.locator('.hm-pin--planned_front .hm-pin__label')).toHaveText('Frente');
+  });
 });
 

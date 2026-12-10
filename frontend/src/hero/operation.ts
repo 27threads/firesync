@@ -3,6 +3,7 @@
 // Aqui ficam a sessão no aparelho, o link de entrada, a fila de envio e a junção do que chega do servidor.
 import { opsRequest } from '../api/client';
 import { compactReportId } from './compact';
+import { cleanFields, type ReportFields } from './reportFields';
 import type { Pin, PinKind, PinStatus, PinUpdate } from './pins';
 
 export type OpRole = 'command' | 'crew';
@@ -63,13 +64,13 @@ export interface OpPoint {
   at: string;
 }
 
-export interface OpReport {
+export type OpReport = {
   id: string;
   point_id: string;
   at: string;
   status?: PinStatus;
   text?: string;
-}
+} & ReportFields;
 
 export interface Outbox {
   points: Record<string, OpPoint>;
@@ -95,6 +96,7 @@ export function queueReport(outbox: Outbox, pointId: string, update: PinUpdate &
   const report: OpReport = { id: update.id, point_id: pointId, at: update.at };
   if (update.status) report.status = update.status;
   if (update.text.trim()) report.text = update.text.trim();
+  Object.assign(report, update.fields);
   return { ...outbox, reports: { ...outbox.reports, [update.id]: report } };
 }
 
@@ -148,20 +150,19 @@ export function saveOutbox(storage: Storage, outbox: Outbox): void {
 export interface OpState {
   server_time: string;
   teams: OpTeam[];
-  points: { id: string; team_id: string; type: PinKind | 'planned_front'; name: string | null; lat: number; lon: number; at: string; received_at: string }[];
-  reports: { id: string; point_id: string; team_id: string; at: string; received_at: string; status?: PinStatus; text?: string }[];
+  points: { id: string; team_id: string; type: PinKind; name: string | null; lat: number; lon: number; at: string; received_at: string }[];
+  reports: ({ id: string; point_id: string; team_id: string; at: string; received_at: string; status?: PinStatus; text?: string } & ReportFields)[];
 }
 
 /**
  * Junta o estado do servidor aos pontos do aparelho. O ponto que mudou aqui e ainda está na fila fica como está aqui;
- * as atualizações entram pelo id, sem repetir. A frente prevista ainda não tem desenho (passo 7 da RFC).
+ * as atualizações entram pelo id, sem repetir, com os campos do informe.
  */
 export function mergeState(pins: Pin[], state: OpState, operationId: string, outbox: Outbox): Pin[] {
   const teams = new Map(state.teams.map((team) => [team.id, team.name]));
   const byId = new Map(pins.map((pin) => [pin.id, pin]));
   const added: Pin[] = [];
   for (const point of state.points) {
-    if (point.type === 'planned_front') continue;
     const current = byId.get(point.id);
     if (current && outbox.points[point.id]) continue;
     const next: Pin = {
@@ -180,6 +181,8 @@ export function mergeState(pins: Pin[], state: OpState, operationId: string, out
     const pin = byId.get(report.point_id);
     if (!pin || pin.updates?.some((update) => update.id === report.id)) continue;
     const update: PinUpdate = { id: report.id, at: report.at, status: report.status ?? null, text: report.text ?? '', team: teams.get(report.team_id) ?? '' };
+    const fields = cleanFields(report);
+    if (fields) update.fields = fields;
     byId.set(pin.id, { ...pin, updates: [...(pin.updates ?? []), update].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) });
   }
   return [...pins.map((pin) => byId.get(pin.id)!), ...added.map((pin) => byId.get(pin.id)!)];

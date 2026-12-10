@@ -61,3 +61,14 @@ describe('o que dá para passar por QR', () => {
     expect(qrPages([])).toEqual([]);
   });
 });
+
+describe('campos e frente prevista no informe comprimido', () => {
+  it('leva os campos depois do status, e k2 para a frente prevista', () => {
+    const line = compactLine(
+      { id: REPORT, point_id: POINT, at: AT, status: 'em_combate', behavior: 'copa', threatened: ['casas', 'nada'], people: 7 },
+      { lat: 1, lon: 2, type: 'planned_front' },
+      TEAM,
+    );
+    expect(line.split('|')[7]).toBe('s1.b3.a05.p7.k2');
+  });
+});
