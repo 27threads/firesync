@@ -230,7 +230,8 @@
   "'Role para cima para aproximar, para baixo para afastar'": "'Scroll up to zoom in, down to zoom out'",
   "\"Marcar um ponto: arraste o pino até o lugar no mapa\"": "\"Mark a spot: drag the pin to the place on the map\"",
   "\"Arraste o pino até o lugar no mapa\"": "\"Drag the pin to the place on the map\"",
-  "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'"
+  "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'",
+  "`Ver mais ${PAGE}`": "`See ${PAGE} more`"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",

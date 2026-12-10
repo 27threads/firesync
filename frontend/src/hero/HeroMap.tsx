@@ -1259,7 +1259,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
       {/* Legenda e filtros num card só: cada item da legenda que dá para esconder é também o filtro dele. */}
       <section className={`hm-key${keyOpen ? ' hm-key--open' : ''}`} aria-label="Legenda e filtros">
         <button type="button" className="hm-key__head" aria-expanded={keyOpen} onClick={() => setKeyOpen((v) => !v)}>
-          <strong>Legenda e filtros</strong>
+          <span>Legenda e filtros</span>
           {count > 0 && <span className="hm-count">{count}</span>}
           <Icon name="chevron-down" size={16} className={keyOpen ? 'hm-caret hm-caret--open' : 'hm-caret'} />
         </button>
@@ -1446,7 +1446,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
                         </p>
                         {cells.length > limit && (
                           <button type="button" className="hm-more" onClick={() => setGroupShown((g) => ({ ...g, [tier]: limit + PAGE }))}>
-                            See {PAGE} more
+                            {`Ver mais ${PAGE}`}
                           </button>
                         )}
                       </>
@@ -1464,7 +1464,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
                 )}
                 {triage.length > shown && (
                   <button type="button" className="hm-more" onClick={() => setShown((n) => n + PAGE)}>
-                    See {PAGE} more
+                    {`Ver mais ${PAGE}`}
                   </button>
                 )}
               </>

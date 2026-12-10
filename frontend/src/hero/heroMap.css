@@ -22,6 +22,17 @@
   border: 0;
   color: inherit;
 }
+/* O texto dos botões do mapa, igual em todos: 12 px, seminegrito (09/12/2026: a legenda saía em negrito, as abas e a
+   fila em peso normal). Vem depois do "font: inherit" acima, que apagava o peso de cada botão. */
+.hm .hm-key__head,
+.hm .hm-tabs button,
+.hm .hm-tool,
+.hm .hm-layers button,
+.hm .hm-indicators,
+.hm .hm-next {
+  font-size: 12px;
+  font-weight: 600;
+}
 .hm__map .leaflet-control-attribution {
   font-size: 9px;
 }
@@ -172,7 +183,6 @@
 /* Abrir e recolher: área de clique de pelo menos 32 px de altura, também no celular (mínimo de 24 px). */
 .hm-key__head {
   min-height: 32px;
-  font-size: 13px;
 }
 .hm-caret {
   margin-left: auto;
@@ -300,7 +310,6 @@
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
-  font-weight: 600;
   background: #fff;
 }
 .hm-indicators[aria-expanded='true'] {
@@ -799,8 +808,6 @@
   background: #2f4fd6 !important;
   color: #fff !important;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  font-size: 14px;
-  font-weight: 600;
   white-space: nowrap;
   animation: hm-bob 1.8s ease-in-out infinite;
 }
@@ -969,8 +976,6 @@
   gap: 6px;
   padding: 0 10px;
   border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
