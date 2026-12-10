@@ -1,7 +1,8 @@
-// Operação compartilhada (RFC 0005): o comandante cria, cada equipe entra com o código dela (pelo link, digitando ou,
-// depois, pelo QR) e os pontos e atualizações vão para o servidor e voltam para os outros celulares da operação.
+// Operação compartilhada (RFC 0005): o comandante cria, cada equipe entra com o código dela (pelo link, pelo QR do
+// link ou digitando) e os pontos e atualizações vão para o servidor e voltam para os outros celulares da operação.
 // Aqui ficam a sessão no aparelho, o link de entrada, a fila de envio e a junção do que chega do servidor.
 import { opsRequest } from '../api/client';
+import { compactReportId } from './compact';
 import type { Pin, PinKind, PinStatus, PinUpdate } from './pins';
 
 export type OpRole = 'command' | 'crew';
@@ -73,9 +74,15 @@ export interface OpReport {
 export interface Outbox {
   points: Record<string, OpPoint>;
   reports: Record<string, OpReport>;
+  /** Informes de outras equipes lidos no QR (ou colados), na linha F1 (compact.ts), pelo id do informe. */
+  compact: Record<string, string>;
 }
 
-export const emptyOutbox: Outbox = { points: {}, reports: {} };
+export const emptyOutbox: Outbox = { points: {}, reports: {}, compact: {} };
+
+/** Quantos itens esperam para subir. */
+export const waitingCount = (outbox: Outbox) =>
+  Object.keys(outbox.points).length + Object.keys(outbox.reports).length + Object.keys(outbox.compact).length;
 
 /** O ponto na fila com a posição, o nome e a hora mais novos; mandar de novo o mesmo id não duplica no servidor. */
 export function queuePoint(outbox: Outbox, pin: Pin, at: string): Outbox {
@@ -91,11 +98,17 @@ export function queueReport(outbox: Outbox, pointId: string, update: PinUpdate &
   return { ...outbox, reports: { ...outbox.reports, [update.id]: report } };
 }
 
+/** As linhas F1 lidas de outro celular; a mesma linha lida duas vezes entra uma vez. */
+export function queueRelay(outbox: Outbox, lines: string[]): Outbox {
+  return { ...outbox, compact: { ...outbox.compact, ...Object.fromEntries(lines.map((line) => [compactReportId(line), line])) } };
+}
+
 /** O próximo lote (os pontos antes, porque o informe precisa do ponto no servidor), ou null com a fila vazia. */
-export function batchOf(outbox: Outbox, max = 200): { points: OpPoint[]; reports: OpReport[] } | null {
+export function batchOf(outbox: Outbox, max = 200): { points: OpPoint[]; reports: OpReport[]; compact: string[] } | null {
   const points = Object.values(outbox.points).slice(0, max);
   const reports = Object.values(outbox.reports).slice(0, max - points.length);
-  return points.length + reports.length ? { points, reports } : null;
+  const compact = Object.values(outbox.compact).slice(0, max - points.length - reports.length);
+  return points.length + reports.length + compact.length ? { points, reports, compact } : null;
 }
 
 export interface SyncResult {
@@ -112,14 +125,14 @@ export function afterSync(outbox: Outbox, result: SyncResult, sent: Outbox = out
   const done = new Set([...result.accepted, ...result.rejected.map((item) => item.id ?? '')]);
   const keep = <T>(items: Record<string, T>, before: Record<string, T>) =>
     Object.fromEntries(Object.entries(items).filter(([id, item]) => !done.has(id) || before[id] !== item));
-  return { points: keep(outbox.points, sent.points), reports: keep(outbox.reports, sent.reports) };
+  return { points: keep(outbox.points, sent.points), reports: keep(outbox.reports, sent.reports), compact: keep(outbox.compact, sent.compact) };
 }
 
 export function loadOutbox(storage: Storage): Outbox {
   try {
     const saved = JSON.parse(storage.getItem(OUTBOX_KEY) ?? 'null') as Outbox | null;
     return saved && typeof saved.points === 'object' && typeof saved.reports === 'object' && !Array.isArray(saved)
-      ? { points: saved.points ?? {}, reports: saved.reports ?? {} }
+      ? { points: saved.points ?? {}, reports: saved.reports ?? {}, compact: saved.compact ?? {} }
       : emptyOutbox;
   } catch {
     return emptyOutbox;
@@ -199,7 +212,7 @@ export const operationApi = {
     opsRequest<{ team: OpTeam; code: string }>(`${op(s)}/equipes/${encodeURIComponent(teamId)}/trocar`, { method: 'POST', token: s.token }),
   state: (s: OpSession, since: string | null) =>
     opsRequest<OpState>(`${op(s)}/estado${since ? `?desde=${encodeURIComponent(since)}` : ''}`, { method: 'GET', token: s.token }),
-  send: (s: OpSession, batch: { points: OpPoint[]; reports: OpReport[] }) =>
+  send: (s: OpSession, batch: { points: OpPoint[]; reports: OpReport[]; compact: string[] }) =>
     opsRequest<SyncResult>(`${op(s)}/lote`, { method: 'POST', token: s.token, body: batch }),
 };
 

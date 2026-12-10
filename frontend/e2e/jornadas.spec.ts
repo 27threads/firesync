@@ -267,4 +267,64 @@ test.describe('Jornadas do usuário', () => {
     await expect.poll(() => lotes.flatMap((lote) => lote.points.map((point) => point.type))).toContain('command');
     await expect(page.getByRole('region', { name: 'Centro de comando' })).toContainText('Dividido com a operação Serra do Rio Preto.');
   });
+
+  test('J16: sem sinal, a equipe marca o ponto, passa o informe por QR e a fila sobe sozinha quando a rede volta', async ({ page, context }) => {
+    await simularApi(page);
+    const operation = { id: '6f1c2a3b-0000-4000-8000-000000000001', name: 'Serra do Rio Preto' };
+    const team = { id: 'a1b2c3d4-0000-4000-8000-000000000003', name: 'Equipe 3', role: 'crew' };
+    const lotes: { points: unknown[]; reports: unknown[]; compact: string[] }[] = [];
+    let semRede = false;
+    await page.route('**/api/v1/ops/entrar', (r) => r.fulfill({ json: { operation, team, token: 'tok-3' } }));
+    await page.route('**/api/v1/ops/*/estado**', (r) =>
+      semRede ? r.abort('internetdisconnected') : r.fulfill({ json: { server_time: '2026-12-10T14:10:00Z', teams: [team], points: [], reports: [] } }));
+    await page.route('**/api/v1/ops/*/lote', (r) => {
+      if (semRede) return r.abort('internetdisconnected');
+      const body = r.request().postDataJSON() as { points: { id: string }[]; reports: { id: string }[]; compact: string[] };
+      lotes.push(body);
+      const ids = [...body.points, ...body.reports].map((item) => item.id);
+      return r.fulfill({ json: { server_time: 'x', accepted: ids.concat(body.compact.length ? ['7b1c2d3e-4f50-4617-8899-aabbccddeeff'] : []), rejected: [] } });
+    });
+    await page.goto('/');
+    await irAoMapa(page);
+    await page.getByRole('button', { name: 'Operação: dividir os pontos com as equipes' }).click();
+    await page.getByLabel('Código da equipe').fill('ABCD EFGH');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByRole('region', { name: 'Operação' })).toContainText('Você entrou como Equipe 3');
+    await page.getByRole('button', { name: 'Fechar' }).first().click();
+
+    // A rede cai: o ponto e a atualização ficam na fila, e o botão Operação mostra quantos esperam.
+    semRede = true;
+    await context.setOffline(true);
+    const mapa = page.locator('.hm .leaflet-container');
+    const caixa = (await mapa.boundingBox())!;
+    await page.getByRole('button', { name: /marcar um ponto/i }).dragTo(mapa, { targetPosition: { x: caixa.width * 0.45, y: caixa.height * 0.55 } });
+    await page.getByRole('region', { name: 'Marcar este ponto' }).getByRole('button', { name: 'Equipe de combate' }).click();
+    const ponto = page.getByRole('region', { name: 'Equipe de combate' });
+    await ponto.getByRole('button', { name: 'Em combate' }).click();
+    await ponto.getByRole('button', { name: 'Registrar atualização' }).click();
+    await page.getByRole('button', { name: 'Fechar' }).first().click();
+    const botao = page.getByRole('button', { name: 'Operação Serra do Rio Preto, 2 esperando sinal' });
+    await expect(botao).toBeVisible();
+
+    // O informe vai em QR para outro celular; e a linha recebida por SMS de outra equipe entra na fila.
+    await botao.click();
+    const semSinal = page.getByRole('region', { name: 'Sem sinal' });
+    await expect(semSinal.getByRole('status')).toHaveText(/2 envios esperando sinal/);
+    await semSinal.getByRole('button', { name: 'Passar por QR' }).click();
+    await expect(semSinal.getByRole('img', { name: 'QR 1 de 1 dos informes' })).toBeVisible();
+    const linha = 'F1|b2c3d4|Pyp8Hp1LTiqMHwobLD1OXw|exwtPk9QRheImaq7zN3u_w|tpuag0|-10|-55|s1|Fogo na encosta';
+    await semSinal.getByLabel('Informe recebido por mensagem').fill(linha);
+    await semSinal.getByRole('button', { name: 'Adicionar' }).click();
+    await expect(semSinal).toContainText('1 informe adicionado.');
+
+    // A rede volta: tudo sobe sem esperar a próxima consulta, e o aviso some.
+    semRede = false;
+    await context.setOffline(false);
+    await expect.poll(() => lotes.flatMap((lote) => lote.compact)).toContain(linha);
+    expect(lotes.flatMap((lote) => lote.points)).toHaveLength(1);
+    expect(lotes.flatMap((lote) => lote.reports)).toHaveLength(1);
+    await expect(page.getByRole('button', { name: 'Operação Serra do Rio Preto' })).toBeVisible();
+    await expect(semSinal.getByText(/esperando sinal/)).toHaveCount(0);
+  });
 });
+

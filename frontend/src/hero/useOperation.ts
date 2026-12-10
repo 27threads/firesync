@@ -14,6 +14,7 @@ import {
   type OpSession,
   type OperationApi,
   type Outbox,
+  waitingCount,
 } from './operation';
 import type { Pin } from './pins';
 
@@ -22,10 +23,16 @@ export const SYNC_EVERY_MS = 30_000;
 
 const LEFT = 'Você saiu da operação: o código desta equipe foi trocado ou a operação foi encerrada. Peça um código novo ao comando.';
 
+/** Quantos itens esperam na fila e se a última tentativa de mandar falhou (sem sinal ou servidor fora). */
+export interface Waiting {
+  count: number;
+  failed: boolean;
+}
+
 /**
  * A operação deste celular: a sessão, a fila do que mudou aqui e a consulta do que mudou no servidor. Manda a fila
- * e pergunta o estado ao entrar, a cada 30 s com a página aberta e logo depois de cada mudança. Sem sinal, a fila
- * fica no aparelho e vai na próxima vez.
+ * e pergunta o estado ao entrar, a cada 30 s com a página aberta, logo depois de cada mudança e quando a rede volta.
+ * Sem sinal, a fila fica no aparelho e vai na próxima vez.
  */
 export function useOperation(
   setPins: Dispatch<SetStateAction<Pin[]>>,
@@ -37,6 +44,9 @@ export function useOperation(
   const [notice, setNotice] = useState<string | null>(null);
   const current = useRef(session);
   const outbox = useRef<Outbox>(loadOutbox(storage));
+  // Cópia da fila para a tela (o QR dos informes e o selo "esperando sinal").
+  const [box, setBox] = useState<Outbox>(outbox.current);
+  const [failed, setFailed] = useState(false);
   const since = useRef<string | null>(null);
   const running = useRef(false);
   const again = useRef(false);
@@ -49,6 +59,8 @@ export function useOperation(
       if (!next) {
         outbox.current = emptyOutbox;
         saveOutbox(storage, emptyOutbox);
+        setBox(emptyOutbox);
+        setFailed(false);
         setPins((list) => list.filter((pin) => !pin.op));
       }
       setNotice(null);
@@ -71,8 +83,10 @@ export function useOperation(
         const result = await api.send(s, batch);
         outbox.current = afterSync(outbox.current, result, sent);
         saveOutbox(storage, outbox.current);
+        setBox(outbox.current);
         if (outbox.current === sent) break;
       }
+      setFailed(false);
       const state = await api.state(s, since.current);
       if (current.current?.token !== s.token) return;
       since.current = state.server_time;
@@ -83,6 +97,7 @@ export function useOperation(
         setNotice(LEFT);
       }
       // Outro erro (sem sinal, servidor fora): a fila continua no aparelho e vai na próxima consulta.
+      else setFailed(true);
     } finally {
       running.current = false;
     }
@@ -98,7 +113,13 @@ export function useOperation(
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void sync();
     }, everyMs);
-    return () => window.clearInterval(timer);
+    // A rede voltou: manda já o que esperava, sem esperar a próxima consulta.
+    const back = () => void sync();
+    window.addEventListener('online', back);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', back);
+    };
   }, [session?.token, sync, everyMs]); // só a troca de sessão reinicia a consulta
 
   /** Põe uma mudança na fila (guardada no aparelho) e tenta mandar já. */
@@ -106,12 +127,14 @@ export function useOperation(
     (change: (box: Outbox) => Outbox) => {
       outbox.current = change(outbox.current);
       saveOutbox(storage, outbox.current);
+      setBox(outbox.current);
       void sync();
     },
     [storage, sync],
   );
 
-  return { session, setSession, notice, queue, sync };
+  const waiting: Waiting = { count: waitingCount(box), failed };
+  return { session, setSession, notice, queue, sync, outbox: box, waiting };
 }
 
 /**

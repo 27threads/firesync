@@ -233,7 +233,8 @@
   "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'",
   "`Ver mais ${PAGE}`": "`See ${PAGE} more`",
   "`Operação ${opSession.operation.name}`": "`Operation ${opSession.operation.name}`",
-  "'Operação: dividir os pontos com as equipes'": "'Operation: share spots with the crews'"
+  "'Operação: dividir os pontos com as equipes'": "'Operation: share spots with the crews'",
+  "`, ${opWaiting} esperando sinal`": "`, ${opWaiting} waiting for signal`"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -668,12 +669,39 @@
   ">Nome da operação": "Operation name",
   "\"Ex.: Serra do Rio Preto\"": "\"E.g. Rio Preto Ridge\"",
   ">Criar operação": "Create operation",
-  "\"Fechar\"": "\"Close\""
+  "\"Fechar\"": "\"Close\"",
+  "`QR para entrar como ${team}`": "`QR to join as ${team}`"
  },
  "src/hero/operation.ts": {
   "`firesync · operação ${operation}\\nEntre como ${team}: toque no link ou digite o código ${code}.\\n${link}`": "`firesync · operation ${operation}\\nJoin as ${team}: tap the link or type the code ${code}.\\n${link}`"
  },
  "src/hero/useOperation.ts": {
   "'Você saiu da operação: o código desta equipe foi trocado ou a operação foi encerrada. Peça um código novo ao comando.'": "'You left the operation: this team got a new code or the operation was closed. Ask the command for a new code.'"
+ },
+ "src/hero/QrRelay.tsx": {
+  "'informe recebido', 'informes recebidos'": "'report received', 'reports received'",
+  "}. Eles sobem com o próximo envio deste celular.`": "}. They go up with this phone's next send.`",
+  "'informe adicionado', 'informes adicionados'": "'report added', 'reports added'",
+  "'1 linha não era um informe do firesync e ficou de fora.'": "'1 line was not a firesync report and was left out.'",
+  " linhas não eram um informe do firesync e ficaram de fora.`": " lines were not firesync reports and were left out.`",
+  "'envio esperando sinal', 'envios esperando sinal'": "'item waiting for signal', 'items waiting for signal'",
+  "}. Eles sobem sozinhos quando a rede voltar; ou passe os informes por QR para outro celular da operação.`": "}. They go up on their own when the network is back; or pass the reports by QR to another phone in the operation.`",
+  "\"Sem sinal\"": "\"No signal\"",
+  ">Sem sinal": "No signal",
+  ">Passar por QR": "Pass by QR",
+  ">Ler QR de outro celular": "Read another phone's QR",
+  "`QR ${current + 1} de ${pages.length} dos informes`": "`QR ${current + 1} of ${pages.length} of the reports`",
+  ">Mostre para outro celular da operação. Quem tiver sinal primeiro manda; repetido não duplica.": "Show it to another phone in the operation. Whoever gets signal first sends it; repeats are not duplicated.",
+  "\"QR anterior\"": "\"Previous QR\"",
+  ">Anterior": "Previous",
+  "`${current + 1} de ${pages.length}`": "`${current + 1} of ${pages.length}`",
+  "\"Próximo QR\"": "\"Next QR\"",
+  ">Próximo": "Next",
+  ">Não deu para abrir a câmera. Cole abaixo a linha recebida, ou permita a câmera para este site.": "Could not open the camera. Paste the received line below, or allow the camera for this site.",
+  ">Aponte a câmera para o QR do outro celular. Com vários QR, leia um de cada vez.": "Point the camera at the other phone's QR. With several QRs, read one at a time.",
+  "\"Câmera lendo o QR\"": "\"Camera reading the QR\"",
+  ">Informe recebido por mensagem": "Report received by message",
+  "\"Cole aqui a linha F1|… recebida por SMS ou rádio\"": "\"Paste here the F1|… line received by SMS or radio\"",
+  ">Adicionar": "Add"
  }
 }

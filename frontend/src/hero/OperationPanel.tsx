@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiClientError } from '../api/client';
 import { Icon } from '../ui/Icon';
 import { inviteText, joinLink, whatsappUrl, type Joined, type OpRole, type OpSession, type OpTeam, type OperationApi } from './operation';
+import { QrImage, QrRelay } from './QrRelay';
+import type { Waiting } from './useOperation';
 
 const ROLE_LABEL: Record<OpRole, string> = { command: 'Comando', crew: 'Equipe de combate' };
 
@@ -21,13 +23,15 @@ function errorText(error: unknown): string {
 
 const asSession = (joined: Joined): OpSession => ({ operation: joined.operation, team: joined.team, token: joined.token });
 
-// O código de uma equipe, mostrado uma vez: para ditar no rádio, mandar o link no WhatsApp ou copiar.
+// O código de uma equipe, mostrado uma vez: para ditar no rádio, mandar o link no WhatsApp, copiar ou mostrar o QR
+// do link (a câmera do outro celular abre o firesync já com o código).
 function Invite({ operation, team, code, origin, path }: { operation: string; team: string; code: string; origin: string; path: string }) {
   const [copied, setCopied] = useState(false);
   const link = joinLink(origin, path, code);
   return (
     <section className="hm-op-invite" aria-label={`Código de ${team}`}>
       <p className="hm-op-invite__code">{code}</p>
+      <QrImage text={link} label={`QR para entrar como ${team}`} />
       <p className="hm-op-invite__note">O código só aparece agora. Mande já ou anote; para outro, use “Trocar código”.</p>
       <a className="hm-op-invite__wa" href={whatsappUrl(inviteText(operation, team, code, link))} target="_blank" rel="noreferrer">
         Mandar no WhatsApp
@@ -56,11 +60,15 @@ interface Props {
   path: string;
   onSession: (session: OpSession | null) => void;
   onClose: () => void;
+  /** Os informes que esperam sinal (linhas F1), quantos itens esperam e o que fazer com o que for lido de outro celular. */
+  lines: string[];
+  waiting: Waiting;
+  onRelay: (lines: string[]) => void;
 }
 
 // A operação compartilhada (RFC 0005): entrar com o código, criar uma operação ou, já dentro, ver as equipes, dar
 // o código de cada uma (só o comando) e sair.
-export function OperationPanel({ session, initialCode, notice, api, origin, path, onSession, onClose }: Props) {
+export function OperationPanel({ session, initialCode, notice, api, origin, path, onSession, onClose, lines, waiting, onRelay }: Props) {
   const [code, setCode] = useState(initialCode ?? '');
   const [name, setName] = useState('');
   const [teamName, setTeamName] = useState('');
@@ -180,6 +188,7 @@ export function OperationPanel({ session, initialCode, notice, api, origin, path
               </form>
             </>
           )}
+          <QrRelay lines={lines} waiting={waiting} onRelay={onRelay} />
           {error && (
             <p className="hm-me-panel__error" role="alert">
               {error}

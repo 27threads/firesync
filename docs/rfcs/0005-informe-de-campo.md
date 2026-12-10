@@ -227,9 +227,10 @@ Decisão de 10/12/2026: fica fora da fase 2. O que já se sabe, para quando volt
   - o pino de cada equipe mostra o nome dela;
   - o comandante vê todos.
 - **Fila sem sinal:**
-  - fica no IndexedDB;
+  - fica no `localStorage` do navegador (decidido no passo 6, em vez do IndexedDB: a fila é pequena, até 200 itens por lote e 500 pontos por operação, e o `localStorage` grava na hora, sem código a mais);
   - sobe quando o navegador avisa que a rede voltou (`online`) e também a cada consulta;
-  - um selo mostra "3 informes esperando sinal".
+  - um selo no botão "Operação" e uma linha no painel mostram "3 envios esperando sinal" quando o último envio falhou.
+- **Passar por QR (passo 6):** o painel mostra os informes que esperam em QR, duas linhas F1 por QR; outro celular da operação lê com a câmera (o leitor do navegador quando existe, senão o jsQR, baixado só nessa hora) ou recebe a linha por SMS ou rádio e cola no painel. Ponto sem informe vai só quando houver sinal. O código da equipe também sai em QR do link de entrada.
 - **Sem sinal ao abrir o mapa:** um service worker guarda a página e o último estado da operação. Assim o mapa abre e mostra os pontos mesmo sem rede, mas sem o fundo de satélite novo.
 - **Informe:** os campos da tabela acima entram no cartão do ponto como fileiras de botões, mostrando primeiro os de "ao chegar" ou os de "no fim", conforme o status.
 
@@ -260,7 +261,7 @@ Decisão de 10/12/2026: fica fora da fase 2. O que já se sabe, para quando volt
 3. **API:** criar operação, entrar, equipes e trocar código; testes de contrato.
 4. **API:** `estado` e `lote` idempotente, e o formato do informe comprimido (para rádio e SMS); testes de contrato e de integração.
 5. **Front:** "Operação" (criar, entrar com link, QR ou código, sair) e o pino ligado à operação.
-6. **Front:** fila sem sinal (IndexedDB), o selo "esperando sinal" e a passagem de informes por QR entre celulares da operação; jornada nova no celular, com a rede desligada e religada.
+6. **Front:** fila sem sinal (`localStorage`), o selo "esperando sinal" e a passagem de informes por QR entre celulares da operação; jornada nova no celular, com a rede desligada e religada.
 7. **Front:** campos do informe e frente prevista marcada pelo comando.
 8. **API e front:** relatório em PDF e CSV, envio por e-mail (Resend) e encerrar a operação.
 9. **Front:** service worker para abrir o mapa sem sinal.
