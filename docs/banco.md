@@ -169,6 +169,15 @@ ALTER DEFAULT PRIVILEGES FOR ROLE firesync IN SCHEMA public GRANT SELECT ON TABL
 ALTER ROLE firesync_api SET statement_timeout = '30s';
 ```
 
+<a id="papel-do-informe-de-campo"></a>**Papel do informe de campo (migration 008, [RFC 0005](rfcs/0005-informe-de-campo.md)).** A API passa a gravar, mas só nas tabelas do informe de campo (`operacao`, `equipe`, `sessao`, `ponto`, `informe`), com um papel próprio. A migration dá a ele `SELECT, INSERT, UPDATE, DELETE` nessas cinco tabelas e tira delas o `SELECT` do `firesync_api`, que continua só lendo o resto. Criar antes de aplicar a migration 008, com a senha de `CAMPO_DB_PASSWORD` do `.env`:
+
+```sql
+CREATE ROLE firesync_campo LOGIN PASSWORD '<CAMPO_DB_PASSWORD do .env>';
+GRANT CONNECT ON DATABASE firesync TO firesync_campo;
+GRANT USAGE ON SCHEMA public TO firesync_campo;
+ALTER ROLE firesync_campo SET statement_timeout = '10s';
+```
+
 **Backup.** Um `pg_dump -Fc` por dia, um arquivo por dia da semana (o de 7 dias atrás é sobrescrito), e uma cópia **fora** da VPS, porque um backup no mesmo disco some junto com ele. Exemplo de cron na VPS: `0 4 * * * cd /caminho/do/repo/infra && docker compose exec -T db pg_dump -U firesync -d firesync -Fc > /backup/firesync-$(date +\%u).dump`. Para restaurar, use os passos 4 a 6.
 
 ## Variáveis de ambiente

@@ -7,7 +7,7 @@ apagam as tabelas. Sem a variável, os testes são pulados.
 """
 import gc
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import h3
 import pandas as pd
@@ -33,7 +33,7 @@ def banco(monkeypatch, tmp_path):
     conn = p.db()
     for m in sorted((p.ROOT / "migrations").glob("*.sql")):
         conn.execute(m.read_text(encoding="utf-8"))
-    conn.execute("TRUNCATE focos, agregados, cobertura, celula_regiao, regioes, dias_sem_dados CASCADE")
+    conn.execute("TRUNCATE focos, agregados, cobertura, celula_regiao, regioes, dias_sem_dados, operacao CASCADE")
     conn.execute("DELETE FROM config WHERE chave = 'atualizado_em'")
     rid = conn.execute("""INSERT INTO regioes (nome, geom, fonte_poligono)
                           VALUES ('Teste', ST_Multi(ST_MakeEnvelope(-61, -4, -59, -2, 4326)), 'teste')
@@ -224,3 +224,26 @@ def test_pagina_de_dias_sem_dados_fora_do_ar_nao_trava_a_agregacao(banco, monkey
     assert atualizado_em(conn) is not None
     assert soma_do_mes(conn, hoje) == len(PONTOS)
     assert capturar_logs.eventos("missing_days_failed")
+
+
+def operacao(conn, apagar_em):
+    return conn.execute("""INSERT INTO operacao (id, nome, criada_em, apagar_em)
+                           VALUES (gen_random_uuid(), 'Teste', now() - interval '100 days', %s) RETURNING id""",
+                        (apagar_em,)).fetchone()[0]
+
+
+def test_rodada_apaga_operacoes_de_campo_vencidas_mesmo_com_o_firms_fora(banco, monkeypatch, capturar_logs):
+    """RFC 0005: o prazo de apagar o informe de campo vale mesmo quando o download do FIRMS falha."""
+    conn = banco["conn"]
+    vencida = operacao(conn, datetime.now(timezone.utc) - timedelta(minutes=1))
+    viva = operacao(conn, datetime.now(timezone.utc) + timedelta(days=1))
+
+    def curl_falha(url, dest=None):
+        raise RuntimeError("curl falhou (22)")
+
+    monkeypatch.setattr(banco["p"], "curl", curl_falha)
+    with pytest.raises(RuntimeError):
+        banco["job"].rodada()
+    restantes = [linha[0] for linha in conn.execute("SELECT id FROM operacao")]
+    assert restantes == [viva] and vencida not in restantes
+    assert capturar_logs.eventos("field_operations_deleted")[0]["deleted"] == 1

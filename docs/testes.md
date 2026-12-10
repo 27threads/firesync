@@ -109,7 +109,7 @@ TEST_DATABASE_URL=postgresql://usuario@localhost/banco_descartavel python -m pyt
 cd frontend/e2e && npm ci && npx playwright test --list
 ```
 
-O teste do job NRT (`data-pipeline/tests/`) precisa de um banco próprio, com "teste" no nome, porque apaga as tabelas.
+O esquema do informe de campo (migration 008: opções de cada campo, informe repetido, cascata, prazo de apagar e papéis do banco) é testado em `backend/tests/integration/repositories/test_informe_campo_schema.py`, no banco do job da API. O teste do job NRT (`data-pipeline/tests/`) precisa de um banco próprio, com "teste" no nome, porque apaga as tabelas.
 
 ```bash
 # código morto (a partir da raiz)
