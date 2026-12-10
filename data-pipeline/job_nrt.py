@@ -4,6 +4,7 @@ Uso:
     python job_nrt.py          # uma rodada (o container chama a cada 3 h)
 
 Cada rodada:
+    0. apaga as operações do informe de campo com o prazo vencido (RFC 0005), mesmo que o resto falhe depois;
     1. baixa VIIRS_NOAA20_NRT e VIIRS_NOAA21_NRT no bbox da cobertura, do último dia NRT gravado até hoje
        (no mínimo 48 h; em pedidos de até 5 dias, o teto da API de área): um job parado não deixa buraco;
     2. importa (upsert em `focos` e cobertura, ver pipeline.importar); tudo entra como NRT, e uma linha SP
@@ -78,6 +79,10 @@ class Etapa:
 
 
 def executar(conn, etapa):
+    # antes de tudo: o prazo de apagar o informe de campo (RFC 0005) não pode esperar o FIRMS voltar
+    etapa.atual = "field_cleanup"
+    apagadas = conn.execute("SELECT apagar_operacoes_vencidas(now())").fetchone()[0]
+    log.info("field_operations_deleted", deleted=apagadas)
     key = p.env("FIRMS_MAP_KEY")
     regions = p.load_regions(conn)
     if regions.empty:

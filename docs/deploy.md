@@ -53,6 +53,15 @@ docker compose build job-nrt && docker compose run --rm job-nrt python lugares.p
 
 O log termina com `places_saved` e o número de células. Até lá, a API funciona sem os nomes (`place: null`), e o front mostra as coordenadas.
 
+**Informe de campo (migration 008, [RFC 0005](rfcs/0005-informe-de-campo.md)):** cria as tabelas da operação, das equipes, das sessões, dos pontos e dos informes. Uma vez, na VPS, a partir de `infra/`, **nesta ordem**: criar o papel `firesync_campo` (SQL no [banco.md](banco.md#papel-do-informe-de-campo)), aplicar a migration como `firesync` e reconstruir o `job-nrt`, que passa a apagar as operações vencidas no começo de cada rodada. Rodar a migration de novo não estraga nada; se o papel for criado depois, basta rodá-la outra vez para ele receber as permissões.
+
+```bash
+docker compose exec -T db psql -U firesync -d firesync < ../data-pipeline/migrations/008_informe_campo.sql
+docker compose up -d --build job-nrt
+```
+
+O log do `job-nrt` passa a ter `field_operations_deleted` em toda rodada, com quantas operações foram apagadas.
+
 **Job de risco:** o serviço `job-risco` usa a mesma imagem do `job-nrt` e roda `risco_celulas.py --gravar` uma vez por dia: treina o modelo, pontua as células e grava em `risco_celulas`. As faixas vêm do `config/risk_rules.json`, montado só para leitura. A API esconde notas mais velhas que `RISK_MAX_AGE_DAYS` dias (padrão 2, tabela de variáveis no [backend/README.md](../backend/README.md)). Na VPS o `.env` usa 10: o job grava uma nota por dia, e o valor maior só pesa se ele parar de rodar. Primeira rodada na VPS em 15/11: 1,2 milhão de linhas de treino e 4.608 células gravadas para 14/11. Parado, o container usa 47 MiB; o pico de RAM durante a rodada não foi medido.
 
 **Job do GOES-19 (05/12/2026):** o serviço `job-goes` usa a imagem do `data-pipeline` e roda `job_goes.py` a cada 10 min. Ele lê os arquivos de fogo do GOES-19 (ABI-L2-FDCF, bucket público `noaa-goes19` na AWS, sem chave) e grava em `validacao_goes` se cada foco recente do VIIRS ainda tem fogo, céu limpo ou nuvem na última hora. A migration `007_validacao_goes.sql` é aplicada pelo próprio job na primeira rodada, e os dados guardados não passam de 48 h. Não precisa de variável nova no `.env`. Sem ele, a API funciona igual, mas sem o campo `goes` nos pontos. Para subir pela primeira vez, a partir de `infra/`:
