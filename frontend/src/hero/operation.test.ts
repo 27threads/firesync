@@ -12,9 +12,11 @@ import {
   loadSession,
   mergeState,
   queuePoint,
+  queueRelay,
   queueReport,
   saveOutbox,
   saveSession,
+  waitingCount,
   whatsappUrl,
   type OpSession,
   type OpState,
@@ -112,7 +114,7 @@ describe('fila de envio', () => {
     let box = emptyOutbox;
     for (let i = 0; i < 3; i += 1) box = queuePoint(box, { ...pin, id: `p-${i}` }, '2026-12-10T14:00:00.000Z');
     box = queueReport(box, 'p-0', { id: 'u-1', at: '2026-12-10T14:06:00.000Z', status: 'controlado', text: '' });
-    expect(batchOf(box, 2)).toEqual({ points: [box.points['p-0'], box.points['p-1']], reports: [] });
+    expect(batchOf(box, 2)).toEqual({ points: [box.points['p-0'], box.points['p-1']], reports: [], compact: [] });
     expect(batchOf(box)!.reports).toEqual([box.reports['u-1']]);
     expect(batchOf(emptyOutbox)).toBeNull();
   });
@@ -132,6 +134,23 @@ describe('fila de envio', () => {
     expect(afterSync(changed, { server_time: 'x', accepted: ['p-1'], rejected: [] }, sent).points['p-1'].lat).toBe(-16);
   });
 
+  it('a linha recebida de outro celular entra uma vez, vai no lote e sai com o id do informe', () => {
+    const line = 'F1|a1b2c3|Pyp8Hp1LTiqMHwobLD1OXw|exwtPk9QRheImaq7zN3u_w|tpuag0|-10|-55|s1|';
+    let box = queueRelay(emptyOutbox, [line, line]);
+    expect(box.compact).toEqual({ '7b1c2d3e-4f50-4617-8899-aabbccddeeff': line });
+    box = queuePoint(box, pin, '2026-12-10T14:00:00.000Z');
+    expect(batchOf(box)).toEqual({ points: [box.points['p-1']], reports: [], compact: [line] });
+    expect(batchOf(box, 1)).toEqual({ points: [box.points['p-1']], reports: [], compact: [] });
+    expect(afterSync(box, { server_time: 'x', accepted: ['7b1c2d3e-4f50-4617-8899-aabbccddeeff'], rejected: [] }).compact).toEqual({});
+  });
+
+  it('conta o que espera na fila', () => {
+    let box = queuePoint(emptyOutbox, pin, '2026-12-10T14:00:00.000Z');
+    box = queueReport(box, 'p-1', { id: 'u-1', at: '2026-12-10T14:06:00.000Z', status: 'controlado', text: '' });
+    expect(waitingCount(box)).toBe(2);
+    expect(waitingCount(emptyOutbox)).toBe(0);
+  });
+
   it('a fila fica no aparelho', () => {
     const storage = memory();
     expect(loadOutbox(storage)).toEqual(emptyOutbox);
@@ -140,6 +159,8 @@ describe('fila de envio', () => {
     expect(loadOutbox(storage)).toEqual(box);
     storage.setItem(OUTBOX_KEY, '[]');
     expect(loadOutbox(storage)).toEqual(emptyOutbox);
+    storage.setItem(OUTBOX_KEY, JSON.stringify({ points: {}, reports: {} }));
+    expect(loadOutbox(storage).compact).toEqual({});
   });
 });
 

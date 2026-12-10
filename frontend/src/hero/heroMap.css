@@ -600,6 +600,25 @@
 .hm-zoom button.hm-zoom__on {
   color: #2563eb;
 }
+/* Quantos envios da operação esperam sinal, sobre o botão Operação. */
+.hm-zoom button {
+  position: relative;
+}
+.hm-zoom__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #b45309;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
 
 /* Onde estou: escolha entre centro de comando e equipe em campo, ao lado do zoom. */
 .hm-me-panel {
@@ -1425,7 +1444,8 @@
   color: #374151;
 }
 .hm-op-form input,
-.hm-op-form select {
+.hm-op-form select,
+.hm-op-form textarea {
   width: 100%;
   min-height: 34px;
   padding: 6px 8px;
@@ -1517,4 +1537,56 @@
 .hm-op-leave {
   display: grid;
   gap: 6px;
+}
+
+/* Sem sinal: o QR dos informes que esperam, a câmera que lê o QR de outro celular e a linha colada. */
+.hm-op-relay {
+  display: grid;
+  gap: 6px;
+}
+.hm-me-panel p.hm-op-relay__waiting {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 12px;
+}
+.hm-op-relay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hm-op-qr {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.hm-op-qr__img {
+  width: min(220px, 100%);
+  height: auto;
+  image-rendering: pixelated;
+  background: #ffffff;
+}
+.hm-op-invite .hm-op-qr__img {
+  justify-self: center;
+  width: 160px;
+}
+.hm-op-qr__video {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+  background: #111827;
+  object-fit: cover;
+}
+.hm-op-qr__pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.hm-me-panel p.hm-op-relay__result {
+  margin: 0;
+  font-size: 12px;
+  color: #166534;
 }

@@ -19,9 +19,25 @@ function fakeApi() {
   };
 }
 
-function renderPanel(session: OpSession | null, extra: { initialCode?: string; notice?: string } = {}) {
+const LINE = 'F1|a1b2c3|Pyp8Hp1LTiqMHwobLD1OXw|exwtPk9QRheImaq7zN3u_w|tpuag0|-10|-55|s1|';
+
+function renderPanel(
+  session: OpSession | null,
+  extra: { initialCode?: string; notice?: string; lines?: string[]; waiting?: { count: number; failed: boolean } } = {},
+) {
   const api = fakeApi();
-  const props = { session, api, origin: 'https://firesync.test', path: '/', onSession: vi.fn(), onClose: vi.fn(), ...extra };
+  const props = {
+    session,
+    api,
+    origin: 'https://firesync.test',
+    path: '/',
+    onSession: vi.fn(),
+    onClose: vi.fn(),
+    lines: [],
+    waiting: { count: 0, failed: false },
+    onRelay: vi.fn(),
+    ...extra,
+  };
   const view = render(<OperationPanel {...props} />);
   return { api, props, view };
 }
@@ -117,5 +133,50 @@ describe('painel da operação', () => {
   it('o aviso de saída forçada (código trocado ou operação encerrada) aparece fora da operação', () => {
     renderPanel(null, { notice: 'Você saiu da operação.' });
     expect(screen.getByRole('status')).toHaveTextContent('Você saiu da operação.');
+  });
+
+  it('o código da equipe vem também em QR, para a câmera do outro celular abrir o link', async () => {
+    renderPanel(command);
+    fireEvent.change(screen.getByLabelText('Nome da equipe'), { target: { value: 'Equipe 4' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Adicionar equipe' })));
+    expect(screen.getByRole('img', { name: 'QR para entrar como Equipe 4' }).getAttribute('src')).toMatch(/^data:image\/svg\+xml,/);
+  });
+});
+
+describe('sem sinal: fila e passagem por QR', () => {
+  const crew: OpSession = { ...command, team: { id: 'team-3', name: 'Equipe 3', role: 'crew' }, token: 'tok-3' };
+
+  it('diz quantos envios esperam sinal só quando o envio falhou', () => {
+    const { view, props } = renderPanel(crew, { waiting: { count: 3, failed: true } });
+    expect(screen.getByRole('status')).toHaveTextContent('3 envios esperando sinal');
+    view.rerender(<OperationPanel {...props} waiting={{ count: 3, failed: false }} />);
+    expect(screen.queryByText(/esperando sinal/)).toBeNull();
+  });
+
+  it('mostra os informes que esperam em QR, duas linhas por QR, com a página', () => {
+    renderPanel(crew, { lines: [LINE, LINE.replace('s1', 's2'), LINE.replace('s1', 's3')] });
+    fireEvent.click(screen.getByRole('button', { name: 'Passar por QR' }));
+    expect(screen.getByRole('img', { name: 'QR 1 de 2 dos informes' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo QR' }));
+    expect(screen.getByRole('img', { name: 'QR 2 de 2 dos informes' })).toBeInTheDocument();
+  });
+
+  it('sem informe esperando, não há QR para mostrar', () => {
+    renderPanel(crew);
+    expect(screen.getByRole('button', { name: 'Passar por QR' })).toBeDisabled();
+  });
+
+  it('a linha colada (SMS, rádio) entra na fila; o resto fica de fora, avisado', () => {
+    const { props } = renderPanel(crew);
+    fireEvent.change(screen.getByLabelText('Informe recebido por mensagem'), { target: { value: `${LINE}\noi, tudo bem?` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    expect(props.onRelay).toHaveBeenCalledWith([LINE]);
+    expect(screen.getByText(/1 informe adicionado/)).toHaveTextContent('1 linha não era um informe do firesync e ficou de fora.');
+  });
+
+  it('sem câmera (ou sem permissão), pede para colar a linha', async () => {
+    renderPanel(crew);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Ler QR de outro celular' })));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para abrir a câmera');
   });
 });

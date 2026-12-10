@@ -47,7 +47,8 @@ import { browserStorage, loadView, saveView, type StartChoice } from './startVie
 import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
 import { HINT_MS, wheelGate } from './wheelGesture';
 import { OperationPanel } from './OperationPanel';
-import { canEdit, operationApi, queuePoint, queueReport } from './operation';
+import { pendingLines } from './compact';
+import { canEdit, operationApi, queuePoint, queueRelay, queueReport } from './operation';
 import { PinCard } from './PinCard';
 import { useJoinCode, useOperation } from './useOperation';
 import { PIN_DROP_SIZE, PIN_LABEL, addUpdate, loadPins, pinMarkerHtml, pinName, savePins, type Pin, type PinKind, type PinStatus } from './pins';
@@ -143,6 +144,9 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   // Operação compartilhada (RFC 0005): os pontos de quem está nela vão para o servidor e voltam para as outras equipes.
   const operation = useOperation(setPins);
   const opSession = operation.session;
+  // O que espera sinal: no selo do botão Operação só quando o último envio falhou (enviando agora não conta).
+  const opWaiting = operation.waiting.failed ? operation.waiting.count : 0;
+  const opLabel = opSession ? `Operação ${opSession.operation.name}` + (opWaiting ? `, ${opWaiting} esperando sinal` : '') : 'Operação: dividir os pontos com as equipes';
   const [opPanel, setOpPanel] = useState(false);
   const [joinCode, forgetJoinCode] = useJoinCode();
   const [pinDrag, setPinDrag] = useState<{ x: number; y: number } | null>(null);
@@ -1579,10 +1583,15 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
             setOpPanel((open) => !open);
           }}
           aria-expanded={opPanel}
-          aria-label={opSession ? `Operação ${opSession.operation.name}` : 'Operação: dividir os pontos com as equipes'}
-          title={opSession ? `Operação ${opSession.operation.name}` : 'Operação: dividir os pontos com as equipes'}
+          aria-label={opLabel}
+          title={opLabel}
         >
           <Icon name="users" size={20} />
+          {opWaiting > 0 && (
+            <span className="hm-zoom__badge" aria-hidden="true">
+              {opWaiting}
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -1636,6 +1645,9 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
             forgetJoinCode();
           }}
           onClose={() => setOpPanel(false)}
+          lines={opSession ? pendingLines(operation.outbox, pins, opSession.team.id) : []}
+          waiting={operation.waiting}
+          onRelay={(lines) => operation.queue((box) => queueRelay(box, lines))}
         />
       )}
 

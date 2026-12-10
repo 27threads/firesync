@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { ApiClientError } from '../api/client';
-import { OUTBOX_KEY, SESSION_KEY, queuePoint, type OpSession, type OpState } from './operation';
+import { compactReportId } from './compact';
+import { OUTBOX_KEY, SESSION_KEY, queuePoint, queueRelay, type OpSession, type OpState } from './operation';
 import type { Pin } from './pins';
 import { useJoinCode, useOperation } from './useOperation';
 
@@ -22,9 +23,9 @@ const local: Pin = { id: 'só-aqui', lat: 1, lon: 2, kind: 'command' };
 function setup(session: OpSession | null, api = { send: vi.fn(), state: vi.fn() }) {
   window.localStorage.clear();
   if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  api.send.mockImplementation(async (_s, batch: { points: { id: string }[]; reports: { id: string }[] }) => ({
+  api.send.mockImplementation(async (_s, batch: { points: { id: string }[]; reports: { id: string }[]; compact: string[] }) => ({
     server_time: 'x',
-    accepted: [...batch.points, ...batch.reports].map((item) => item.id),
+    accepted: [...batch.points, ...batch.reports].map((item) => item.id).concat(batch.compact.map(compactReportId)),
     rejected: [],
   }));
   api.state.mockResolvedValue(state);
@@ -48,7 +49,7 @@ describe('operação: envio e consulta', () => {
     const { api, hook } = setup(crew);
     await waitFor(() => expect(api.state).toHaveBeenCalled());
     await act(async () => hook.result.current.queue((box) => queuePoint(box, mine, '2026-12-10T14:20:00Z')));
-    await waitFor(() => expect(api.send).toHaveBeenCalledWith(crew, { points: [expect.objectContaining({ id: 'p-3', lat: -15.8 })], reports: [] }));
+    await waitFor(() => expect(api.send).toHaveBeenCalledWith(crew, { points: [expect.objectContaining({ id: 'p-3', lat: -15.8 })], reports: [], compact: [] }));
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_KEY)!).points).toEqual({}));
   });
 
@@ -60,6 +61,28 @@ describe('operação: envio e consulta', () => {
     await waitFor(() => expect(api.send).toHaveBeenCalled());
     expect(Object.keys(JSON.parse(window.localStorage.getItem(OUTBOX_KEY)!).points)).toEqual(['p-3']);
     expect(hook.result.current.session).toEqual(crew);
+    await waitFor(() => expect(hook.result.current.waiting).toEqual({ count: 1, failed: true }));
+  });
+
+  it('quando a rede volta, manda o que esperava sem esperar a próxima consulta', async () => {
+    const { api, hook } = setup(crew);
+    await waitFor(() => expect(api.state).toHaveBeenCalled());
+    const working = api.send.getMockImplementation()!;
+    api.send.mockRejectedValue(new TypeError('Failed to fetch'));
+    await act(async () => hook.result.current.queue((box) => queuePoint(box, mine, '2026-12-10T14:20:00Z')));
+    await waitFor(() => expect(hook.result.current.waiting.failed).toBe(true));
+    api.send.mockImplementation(working);
+    await act(async () => window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(hook.result.current.waiting).toEqual({ count: 0, failed: false }));
+  });
+
+  it('a linha lida no QR de outro celular vai no lote e sai da fila quando o servidor aceita', async () => {
+    const { api, hook } = setup(crew);
+    await waitFor(() => expect(api.state).toHaveBeenCalled());
+    const line = 'F1|a1b2c3|Pyp8Hp1LTiqMHwobLD1OXw|exwtPk9QRheImaq7zN3u_w|tpuag0|-10|-55|s1|';
+    await act(async () => hook.result.current.queue((box) => queueRelay(box, [line])));
+    await waitFor(() => expect(api.send).toHaveBeenCalledWith(crew, { points: [], reports: [], compact: [line] }));
+    await waitFor(() => expect(hook.result.current.waiting.count).toBe(0));
   });
 
   it('código trocado ou operação encerrada: sai da operação, tira os pontos dela e avisa por quê', async () => {
@@ -80,7 +103,7 @@ describe('operação: envio e consulta', () => {
     act(() => hook.result.current.setSession(null));
     expect(hook.result.current.pins).toEqual([local]);
     expect(hook.result.current.notice).toBeNull();
-    expect(JSON.parse(window.localStorage.getItem(OUTBOX_KEY)!)).toEqual({ points: {}, reports: {} });
+    expect(JSON.parse(window.localStorage.getItem(OUTBOX_KEY)!)).toEqual({ points: {}, reports: {}, compact: {} });
     api.state.mockClear();
     await act(() => hook.result.current.sync());
     expect(api.state).not.toHaveBeenCalled();
