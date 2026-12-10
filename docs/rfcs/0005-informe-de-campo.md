@@ -1,6 +1,6 @@
-# RFC 0005: Informe de campo (login das equipes, operação compartilhada e uso sem sinal)
+# RFC 0005: Informe de campo (entrada das equipes, operação compartilhada e uso sem sinal)
 
-- **Status:** Proposta, esperando as decisões do Weberson (seção "Perguntas em aberto")
+- **Status:** Proposta. A primeira rodada de respostas do Weberson (09/12/2026) já entrou; faltam as perguntas no fim
 - **Autor:** Claude Code, a pedido do Weberson
 - **Data:** 2026-12-09
 
@@ -21,142 +21,191 @@ Mas tudo fica no `localStorage` de quem marcou. A equipe em campo marca no celul
 
 Hoje a API **só lê** o banco: o usuário `firesync_api` tem só `SELECT` ([banco.md](../banco.md)) e não há login. Esta RFC muda isso, só para as tabelas novas do informe.
 
+## Decisões já tomadas
+
+| Data | Decisão | Quem |
+|---|---|---|
+| 09/12/2026 | Entrar tem que ser fácil. **Nada de e-mail com link** para a equipe | Weberson |
+| 09/12/2026 | A operação **nunca fica aberta a todos**: só quem entrou com o código dela vê os pontos e os informes | Weberson |
+| 09/12/2026 | Os campos do informe saem de pesquisa (seção "O que a equipe informa") | Weberson |
+
 ## Objetivos / Não-objetivos
 
 **Objetivos**
 - **Operação:** o comandante cria uma operação (por exemplo, "Incêndio Serra do Rio Preto") e recebe um código para cada equipe.
-- **Entrada da equipe:** a equipe entra na operação com o código, uma vez, no celular. Não precisa de e-mail nem senha pessoal.
-- **Pontos e atualizações compartilhados:**
-  - os pontos (equipe, centro de comando e, depois, frente prevista) e as atualizações ficam no servidor, ligados à operação e a quem lançou;
+- **Entrada fácil:** a equipe entra tocando num link, lendo um QR ou digitando o código. Não precisa de e-mail, senha nem cadastro.
+- **Pontos e informes compartilhados:**
+  - os pontos (equipe, centro de comando e frente prevista) e os informes ficam no servidor, ligados à operação e à equipe que lançou;
   - o mapa mostra os pontos de todas as equipes da operação.
-- **Informe mais completo** que o comentário livre, sem obrigar nada:
-  - fogo confirmado ou falso alarme;
-  - altura da chama (faixa);
-  - aceiro feito (metros).
+- **Informe com os campos que o combate já usa:** os do Registro de Ocorrência de Incêndio (ROI) do Sisfogo e os da avaliação inicial usada no combate a incêndio florestal. Todos opcionais, um toque cada.
 - **Sem sinal:**
   - o informe vai para uma fila no celular e sobe sozinho quando há rede;
   - a tela mostra o que ainda não subiu.
 - **Frente prevista:** o comandante pode marcar antes o local previsto, e a equipe confirma ao chegar.
+- **Relatório no fim:** ao encerrar, o comandante baixa o resumo da operação, já com os dados que o ROI pede.
 
 **Não-objetivos (por agora)**
 - Mapa inteiro sem sinal. Guardar imagens de satélite para uso offline pesa muito; fica para depois, só para a área da operação.
 - Chat, áudio e fotos. Foto pesa e depende de sinal; pode entrar depois.
 - Rastreamento contínuo do GPS da equipe. Só a posição que a equipe marca.
-- Integração com sistemas oficiais (SCI, Prevfogo, bombeiros).
+- Enviar direto ao Sisfogo. O Sisfogo só aceita instituições com termo de adesão assinado com o Ibama; o firesync gera o relatório para quem preenche o ROI.
 - Conta pessoal com e-mail e senha.
 
 ## Proposta
 
-### Quem é quem
+### Como a equipe entra (passo a passo)
 
-```mermaid
-flowchart LR
-    C[Comandante] -- cria --> O[Operação]
-    O -- gera um código por equipe --> K1[Código Equipe 1]
-    O -- gera --> K2[Código Equipe 2]
-    O -- gera --> KC[Código do comando]
-    K1 -- entra no celular --> E1[Equipe 1]
-    K2 -- entra --> E2[Equipe 2]
-    E1 -- pontos e informes --> O
-    E2 -- pontos e informes --> O
-    C -- vê tudo, marca frente prevista --> O
-```
+1. **Comandante, na base, com sinal:** abre o firesync, toca em **"Nova operação"** e dá um nome. Depois toca em **"Adicionar equipe"** para cada uma: "Equipe 1", "Brigada Alfa", "Viatura 12".
+2. **O firesync mostra, para cada equipe:**
+   - um **link** pronto para mandar no WhatsApp ou SMS;
+   - um **QR** na tela, para a equipe apontar a câmera ali mesmo na base;
+   - o **código** de 8 letras e números, para ditar pelo rádio (por exemplo, `RPT7 K4XQ`; sem 0/O nem 1/I, que se confundem).
+3. **Brigadista:** toca no link (ou lê o QR, ou digita o código) e vê "Você entrou na operação Serra do Rio Preto como Equipe 1". Pronto. Não pede nome, e-mail nem senha.
+4. **Daí em diante:** o celular continua dentro da operação, mesmo fechando o navegador ou ficando sem sinal, até o comandante encerrar a operação ou tirar aquela equipe.
+5. **Se um código vazar** (foto de um papel, grupo errado): o comandante toca em "Trocar código" daquela equipe. O código velho e os celulares que entraram com ele saem da operação; manda-se o novo.
 
-- **Comando:** cria a operação, gera e revoga códigos, marca a frente prevista e encerra a operação.
-- **Equipe:** marca e move os próprios pontos e manda informes. Vê os pontos de todas as equipes da operação.
-- **O código:** são 10 caracteres sem letras parecidas (sem 0/O, 1/I), por exemplo `RPT7-K4XQ9`.
-  - Pode ir por rádio, WhatsApp ou papel.
-  - Quem entra com ele recebe um **token de sessão** (aleatório, de 256 bits). No servidor fica só o hash do token. O token vale até a operação acabar ou até o código ser revogado.
+Para entrar, o celular precisa de sinal uma vez, por isso o melhor é entrar ainda na base. Por trás: o código vira um **token de sessão** guardado no celular; no servidor ficam só os hashes do código e do token.
+
+### Quem cria uma operação
+
+Uma das perguntas abertas. Hoje a proposta é: **qualquer pessoa no site cria**, porque a operação já é fechada (só entra quem tem o código) e há limite por IP contra abuso. A alternativa é só criar quem recebeu um convite da equipe do firesync, depois de cadastrar o órgão ou a brigada (Prevfogo, ICMBio, bombeiros, brigada voluntária): mais controle, mas cada novo comandante depende de a equipe do firesync responder.
+
+### O que a equipe informa (pesquisa)
+
+Duas fontes:
+- **[Resolução Comif nº 4, de 24/09/2025](https://www.in.gov.br/en/web/dou/-/resolucao-n-4-de-24-de-setembro-de-2025-658689599), Anexo III:** os dados mínimos do Registro de Ocorrência de Incêndio Florestal (ROI) que os órgãos de resposta lançam no Sisfogo. Pede também que a frente de combate seja registrada no primeiro ataque e atualizada no máximo a cada 24 horas, e que o ROI seja fechado até 72 horas depois da extinção.
+- **Avaliação inicial (size-up) do combate a incêndio florestal nos EUA** (NWCG; formulário "Initial Attack Fire Size Up" dos centros de despacho interagências, [Incident Organizer 2026](https://gacc.nifc.gov/gbcc/dispatch/id-bdc/assets/documents/2026_INCIDENT_ORGANIZER.pdf)): o que o chefe da equipe passa ao despacho ao chegar e, depois, nas atualizações.
+
+O que entra no informe, cada campo opcional:
+
+| Quando | Campo | Opções (um toque) | De onde vem |
+|---|---|---|---|
+| Sempre | **Status** | A caminho, Em combate, Controlado, Extinto, Falso alarme | ROI: as horas de deslocamento, primeiro ataque, controle e extinção saem sozinhas da hora em que cada status foi marcado |
+| Ao chegar | **Comportamento do fogo** | Fumaça sem chama, Rasteiro lento, Avançando rápido, Fogo na copa, Fagulhas abrindo focos novos | Size-up ("Character") |
+| Ao chegar | **Velocidade de avanço** | Baixa, Moderada, Alta, Extrema | Size-up ("Rate of Spread") |
+| Ao chegar e nas atualizações | **Tamanho estimado** | Menos de 1 ha, 1 a 10 ha, 10 a 100 ha, 100 a 1.000 ha, mais de 1.000 ha | Size-up ("Estimated Size") |
+| Ao chegar | **Vegetação** | Campo, Cerrado, Mata, Pasto, Lavoura, Outra | ROI ("Vegetação atingida") e size-up ("Fuel Type") |
+| Ao chegar e nas atualizações | **O que está ameaçado** | Casas, Estrada, Rede elétrica, Lavoura ou criação, Área protegida, Nada; e a distância (menos de 500 m, 500 m a 2 km, mais de 2 km) | Size-up ("Values At Risk", "Structures Threatened") |
+| Ao chegar e nas atualizações | **Precisa de reforço** | Pessoas, Água, Avião, Máquina; ou Não | Size-up ("Additional Resources Needed") |
+| Nas atualizações | **Pessoas no combate** | número | ROI ("Quantidade de pessoas envolvidas no combate") |
+| No fim | **Como apagou** | Combate direto, Aceiro e queima de alargamento, Chuva, Apagou sozinho | ROI ("Forma de Extinção") |
+| No fim | **Causa provável** | Raio, Queima agrícola ou de pasto, Criminosa, Não se sabe | ROI ("Tipo de causa") |
+| No fim | **Estrutura atingida** | Nenhuma, Casa, Cerca, Rede elétrica, Outra | ROI ("Estrutura atingida") |
+| Sempre | **Ação ou comentário** | texto livre, como hoje | Dificuldades encontradas, o que foi feito |
+
+Assim, sem digitar quase nada, o comandante tem o quadro de cada frente, e no fim sai quase tudo o que o ROI pede (o local, o município e as coordenadas o firesync já tem).
+
+Ficaram de fora vento, declividade e face do terreno, que o size-up dos EUA pede: deixariam o informe longo demais para o celular. Se a equipe quiser, escreve no comentário.
+
+### O que fica guardado (lista completa)
+
+| O quê | Exemplo | Guardado como |
+|---|---|---|
+| Nome da operação | "Incêndio Serra do Rio Preto" | texto |
+| Hora em que foi criada e encerrada | 09/12 14:02 | hora |
+| Nome de cada equipe e o papel | "Equipe 3", equipe de combate | texto |
+| Código de cada equipe | `RPT7 K4XQ` | **só o hash** (não dá para ler de volta) |
+| Sessão de cada celular | — | **só o hash** do token e a hora do último uso |
+| Cada ponto | tipo, nome, latitude e longitude, hora | texto, ponto no mapa, hora |
+| Cada informe | equipe que lançou, hora em que foi registrado, hora em que chegou, os campos da tabela acima, o comentário | texto e horas |
+
+**Não fica guardado:** nome de pessoa, telefone, e-mail, foto, posição do GPS fora do que a equipe marca. O IP do celular só passa pelo limite de tentativas, na memória da API, e não vai para o banco.
+
+O único texto que pode ter dado pessoal é o comentário livre (por exemplo, se alguém escrever o nome de um morador). A tela do comentário avisa para não pôr nome nem telefone de pessoas.
+
+### Quanto tempo guardar e o relatório
+
+Proposta (pergunta em aberto):
+- Ao encerrar, o comandante toca em **"Baixar relatório"** e recebe:
+  - um **PDF** com o mapa, a linha do tempo de cada equipe e o resumo no formato do ROI;
+  - um **CSV** com todos os informes.
+- **Enviar por e-mail**, opcional: o comandante digita o endereço na hora, o relatório sai e o endereço **não fica guardado**. Exige contratar um serviço de envio de e-mail; o download funciona sem ele, e o arquivo pode ir pelo WhatsApp.
+- Depois de encerrar, os dados ficam **90 dias** para baixar de novo e para o ROI (o ROI fecha até 72 horas depois da extinção). Depois disso, tudo da operação é apagado.
 
 ### Dados (migration `008_informe_campo.sql`)
 
 | Tabela | Campos principais |
 |---|---|
-| `operacao` | `id`, `nome`, `criada_em`, `encerrada_em`, `codigo_comando_hash` |
-| `equipe` | `id`, `operacao_id`, `nome` ("Equipe 3"), `papel` (`equipe` ou `comando`), `codigo_hash`, `revogada_em` |
+| `operacao` | `id`, `nome`, `criada_em`, `encerrada_em`, `apagar_em` |
+| `equipe` | `id`, `operacao_id`, `nome`, `papel` (`equipe` ou `comando`), `codigo_hash`, `revogada_em` |
 | `sessao` | `token_hash`, `equipe_id`, `criada_em`, `ultimo_uso` |
 | `ponto` | `id` (gerado no celular, UUID), `operacao_id`, `equipe_id`, `tipo` (`equipe`, `comando`, `frente_prevista`), `nome`, `geom` (ponto, 4326), `atualizado_em` |
-| `atualizacao` | `id` (UUID do celular), `ponto_id`, `equipe_id`, `momento` (hora do celular), `recebida_em` (hora do servidor), `status`, `texto`, `confirmacao` (`fogo`, `falso_alarme` ou nulo), `chama_m` (faixa), `aceiro_m` |
+| `informe` | `id` (UUID do celular), `ponto_id`, `equipe_id`, `momento` (hora do celular), `recebido_em` (hora do servidor), `status`, `comportamento`, `velocidade`, `tamanho`, `vegetacao`, `ameacado`, `ameacado_dist`, `reforco`, `pessoas`, `como_apagou`, `causa`, `estrutura`, `texto` |
 
-- **Id gerado no celular:** o `id` de ponto e de atualização sai do aparelho. Assim, reenviar a fila depois de uma queda não duplica nada (o `INSERT … ON CONFLICT DO NOTHING` torna o envio idempotente).
-- **Duas horas em cada atualização:** `momento` é quando a equipe registrou; `recebida_em`, quando chegou ao servidor. A tela mostra as duas quando diferem muito, por exemplo "registrado 14:10, chegou 15:02, sem sinal".
-- **Quem pode gravar:** um papel novo, `firesync_campo`, com `SELECT, INSERT, UPDATE` só nessas cinco tabelas. O `firesync_api` continua só lendo o resto. A API passa a usar os dois papéis.
+- **Id gerado no celular:** o `id` de ponto e de informe sai do aparelho. Assim, reenviar a fila depois de uma queda não duplica nada (`INSERT … ON CONFLICT DO NOTHING`).
+- **Duas horas em cada informe:** `momento` é quando a equipe registrou; `recebido_em`, quando chegou ao servidor. A tela mostra as duas quando diferem muito, por exemplo "registrado 14:10, chegou 15:02, sem sinal".
+- **Quem pode gravar:** um papel novo de banco, `firesync_campo`, com `SELECT, INSERT, UPDATE, DELETE` só nessas cinco tabelas. O `firesync_api` continua só lendo o resto.
+- **Apagar no prazo:** o job diário apaga as operações com `apagar_em` vencido.
 
 ### API (`/api/v1/ops`)
 
 | Método e rota | Quem | O que faz |
 |---|---|---|
-| `POST /ops` | qualquer um, com limite por IP | cria a operação; devolve o código do comando (uma vez só) |
+| `POST /ops` | ver "Quem cria uma operação" | cria a operação e devolve a sessão do comando |
 | `POST /ops/entrar` `{codigo}` | quem tem o código | devolve `{token, operacao, equipe, papel}` |
-| `POST /ops/{id}/equipes` `{nome}` | comando | cria uma equipe e devolve o código dela (uma vez só) |
-| `DELETE /ops/{id}/equipes/{equipe}` | comando | revoga o código e as sessões da equipe |
-| `GET /ops/{id}/estado?desde=` | membro | pontos e atualizações mudados desde a última consulta |
-| `POST /ops/{id}/lote` | membro | envia a fila do celular (pontos e atualizações) de uma vez; responde o que entrou |
-| `POST /ops/{id}/encerrar` | comando | encerra; os tokens deixam de valer |
+| `POST /ops/{id}/equipes` `{nome, papel}` | comando | cria a equipe e devolve o código dela (uma vez só) |
+| `POST /ops/{id}/equipes/{equipe}/trocar` | comando | revoga o código e as sessões da equipe e devolve um código novo |
+| `GET /ops/{id}/estado?desde=` | membro | pontos e informes mudados desde a última consulta |
+| `POST /ops/{id}/lote` | membro | envia a fila do celular de uma vez; responde o que entrou |
+| `GET /ops/{id}/relatorio.pdf`, `.csv` | comando | o relatório da operação |
+| `POST /ops/{id}/encerrar` | comando | encerra; os tokens deixam de valer e começa a contar o prazo |
 
-- **Token:** vai no cabeçalho `Authorization: Bearer`, e não em cookie. O front (Cloudflare) e a API (túnel) estão em origens diferentes.
-- **CORS:** passa a aceitar `Authorization` e o método `DELETE`.
-- **Atualização das telas:** o mapa consulta `estado` a cada 30 s, enquanto a página está aberta e com rede. Não há websocket: menos peça para manter pelo túnel.
+- **Token:** vai no cabeçalho `Authorization: Bearer`, não em cookie. O front (Cloudflare) e a API (túnel) estão em origens diferentes.
+- **CORS:** passa a aceitar `Authorization`.
+- **Atualização das telas:** o mapa consulta `estado` a cada 30 s, enquanto a página está aberta e com rede. Não há websocket: menos peças para manter pelo túnel.
 - **Abuso:** há limite por IP em `POST /ops` e `entrar` (o `RateLimiter` que já existe) e um teto de equipes e pontos por operação.
+- **Código errado:** depois de 10 tentativas erradas de um IP em 1 hora, `entrar` bloqueia aquele IP por uma hora. Com 8 caracteres de 32 símbolos, adivinhar um código é inviável.
 
 ### Front
 
-- **"Operação" no menu do mapa:**
-  - **criar:** mostra os códigos para copiar ou ler pelo rádio;
-  - **entrar com código;**
-  - **sair.**
+- **"Operação" no menu do mapa:** criar, entrar com código, ver as equipes e seus códigos (comando), sair.
 - **Fora de uma operação:** o pino continua como hoje, só no aparelho.
 - **Dentro de uma operação:**
-  - o pino e as atualizações vão para a fila e sobem;
+  - o pino e os informes vão para a fila e sobem;
   - o pino de cada equipe mostra o nome dela;
   - o comandante vê todos.
 - **Fila sem sinal:**
   - fica no IndexedDB;
-  - sobe quando o navegador avisa que voltou a rede (`online`) e também a cada consulta;
+  - sobe quando o navegador avisa que a rede voltou (`online`) e também a cada consulta;
   - um selo mostra "3 informes esperando sinal".
 - **Sem sinal ao abrir o mapa:** um service worker guarda a página e o último estado da operação. Assim o mapa abre e mostra os pontos mesmo sem rede, mas sem o fundo de satélite novo.
-- **Informe:** os campos novos (confirmação, chama, aceiro) entram no cartão do ponto, todos opcionais, com um toque cada.
-
-### Privacidade e segurança
-
-- **Sem dado pessoal obrigatório:** o nome é da equipe, não da pessoa. Não há e-mail nem telefone.
-- **Operação fechada:** os pontos e informes de uma operação só aparecem para quem entrou com o código dela. Nada disso aparece no mapa público.
-- **Retenção:** prazo depois do encerramento, a definir (pergunta 4). Depois disso, os dados são apagados.
-- **Segredos:** os códigos e os tokens nunca ficam em claro no banco nem no log.
+- **Informe:** os campos da tabela acima entram no cartão do ponto como fileiras de botões, mostrando primeiro os de "ao chegar" ou os de "no fim", conforme o status.
 
 ## Alternativas consideradas
 
-- **E-mail com link de entrada:** é mais seguro por pessoa, mas precisa de um serviço de e-mail e de sinal no momento de entrar. Também cria um cadastro com dado pessoal. É ruim para equipe em campo.
-- **Entrar com conta Google ou gov.br:** depende de serviço externo e de sinal. A gov.br pede credenciamento do órgão. Pode ser útil mais tarde para comandantes de órgãos públicos.
-- **Rádio, só registrar no papel:** é o que existe hoje, mas o comando não tem o mapa da situação.
+- **E-mail com link de entrada:** descartado pelo Weberson. É difícil para a equipe em campo, precisa de sinal no momento de entrar e cria cadastro com dado pessoal.
+- **Entrar com conta Google ou gov.br:** depende de serviço externo e de sinal. A gov.br pede credenciamento do órgão. Pode servir mais tarde só para comandantes de órgãos públicos.
+- **Operação aberta a todos:** descartado pelo Weberson.
+- **Rádio, só registrar no papel:** é o que existe hoje, mas o comando não tem o mapa da situação e o ROI é preenchido de memória depois.
 - **Websocket em vez de consulta a cada 30 s:** é mais imediato, mas tem mais peças e cai fácil com sinal ruim. Os 30 s bastam para a decisão do comandante.
 
 ## Riscos e mitigação
 
 | Risco | Mitigação |
 |---|---|
-| Código vazado (foto do papel, grupo de WhatsApp) | O comando revoga e gera outro em um toque. O código só serve para a operação dele, que acaba |
-| Alguém cria operações em massa | Limite por IP em `POST /ops`; operações sem uso somem em 7 dias |
+| Código vazado (foto do papel, grupo de WhatsApp) | O comando troca o código em um toque; quem entrou com o velho sai. O código só serve para aquela operação, que acaba |
+| Alguém cria operações em massa | Limite por IP em `POST /ops`; operações sem nenhum informe somem em 7 dias |
 | Hora errada no celular | Duas horas guardadas (a do celular e a do servidor); a tela avisa diferença grande |
-| Dois celulares mexem no mesmo ponto sem sinal | Vale a última mudança que chegar; as atualizações são só acrescentadas, nunca reescritas |
+| Dois celulares mexem no mesmo ponto sem sinal | Vale a última mudança que chegar; os informes são só acrescentados, nunca reescritos |
+| Dado pessoal no comentário livre | Aviso na tela; o comentário é apagado com a operação no fim do prazo |
 | A API passa a gravar no banco | Papel de banco separado, só nas tabelas novas; testes de contrato de cada rota antes do código |
 
 ## Plano de implementação (um PR por passo, testes antes do código)
 
 1. **Esta RFC aprovada,** com as respostas às perguntas abaixo.
-2. **Banco:** migration 008 e o papel `firesync_campo`; testes de integração com PostGIS.
-3. **API:** criar operação, entrar, equipes e revogar; testes de contrato.
+2. **Banco:** migration 008, o papel `firesync_campo` e a limpeza no prazo; testes de integração com PostGIS.
+3. **API:** criar operação, entrar, equipes e trocar código; testes de contrato.
 4. **API:** `estado` e `lote` idempotente; testes de contrato e de integração.
-5. **Front:** "Operação" (criar, entrar, sair) e o pino ligado à operação.
+5. **Front:** "Operação" (criar, entrar com link, QR ou código, sair) e o pino ligado à operação.
 6. **Front:** fila sem sinal (IndexedDB) e o selo "esperando sinal"; jornada nova no celular, com a rede desligada e religada.
-7. **Front:** campos do informe (confirmação, chama, aceiro) e frente prevista marcada pelo comando.
-8. **Front:** service worker para abrir o mapa sem sinal.
-9. **Deploy:** aplicar a migration na VPS e a variável do papel novo no `.env` (passos no [deploy.md](../deploy.md)).
+7. **Front:** campos do informe e frente prevista marcada pelo comando.
+8. **API e front:** relatório em PDF e CSV, e encerrar a operação.
+9. **Front:** service worker para abrir o mapa sem sinal.
+10. **Deploy:** aplicar a migration na VPS e a variável do papel novo no `.env` (passos no [deploy.md](../deploy.md)).
 
 ## Perguntas em aberto (decisão do Weberson)
 
-1. **Como a equipe entra?** Recomendado: **código por equipe**, gerado pelo comando, sem e-mail. Alternativas: e-mail com link, ou conta Google ou gov.br.
-2. **Quem pode criar uma operação?** Recomendado: **qualquer pessoa no site**, com limite por IP. Alternativa: só quem recebe um convite da equipe do firesync (mais controle, menos uso).
-3. **Quem vê os pontos e informes?** Recomendado: **só quem está na operação**. Alternativa: o comando escolhe deixar a operação visível a todos.
-4. **Por quanto tempo guardar?** Recomendado: **90 dias depois de encerrar** a operação, com a opção de baixar tudo antes (CSV). Alternativa: guardar por tempo indeterminado para estudo.
-5. **Quais campos tem o informe?** Proposta: confirmação (fogo ou falso alarme), altura da chama em faixas (até 1 m, 1 a 2 m, 2 a 4 m, mais de 4 m) e aceiro feito em metros. Falta algo que a equipe sempre passa ao comandante?
+1. **Quem cria uma operação:** qualquer pessoa no site (recomendado, porque a operação já é fechada pelo código), ou só quem recebeu convite da equipe do firesync?
+2. **Prazo:** apagar 90 dias depois de encerrar está bom?
+3. **E-mail do relatório:** só o download (PDF e CSV, que vão pelo WhatsApp), ou também o envio por e-mail, que exige contratar um serviço de envio?
+4. **Campos do informe:** a tabela acima serve, ou tira ou põe algum?
