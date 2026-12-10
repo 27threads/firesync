@@ -32,6 +32,7 @@ Hoje a API **só lê** o banco: o usuário `firesync_api` tem só `SELECT` ([ban
 | 10/12/2026 | Os dados da operação são **apagados 90 dias depois de encerrar**, desde que antes dê para **baixar o relatório ou mandá-lo por e-mail** | Weberson |
 | 10/12/2026 | O envio por e-mail usa um **serviço gratuito** (seção "Quanto tempo guardar e o relatório") | Weberson |
 | 10/12/2026 | Os **campos do informe** ficam como na tabela de "O que a equipe informa" | Weberson |
+| 10/12/2026 | O **rádio de texto LoRa fica para depois** da fase 2; o informe comprimido já sai pronto para ele (seção "Rádio LoRa: anotado para depois") | Weberson |
 
 ## Objetivos / Não-objetivos
 
@@ -152,7 +153,7 @@ O padrão é o mesmo em todas: **gravar no aparelho primeiro e mandar pelo camin
 | 2 | **4G ou Wi-Fi**, onde houver | tudo | sinal | Passo 4 |
 | 3 | **Wi-Fi de uma antena de satélite na viatura ou na base** (Starlink Mini). A internet vai junto com a equipe, como na máquina da John Deere | tudo | antena (de R$ 300 a R$ 1.199, conforme a promoção) e plano Viagem (cerca de R$ 315 a R$ 339 por mês) ([preços](https://www.minhaconexao.com.br/planos/internet-banda-larga/internet-starlink/precos-starlink)) | Não exige código novo: o celular só vê um Wi-Fi |
 | 4 | **Passar por QR** entre celulares da operação, frente a frente | informes pendentes | nada | Passo 6 |
-| 5 | **Rádio de texto LoRa** (Meshtastic), da equipe até a base ou até a viatura com antena de satélite. Lá, um rádio ligado à internet repassa ao firesync | o informe comprimido, numa mensagem curta: status, campos de um toque, posição e o começo do comentário | um rádio por equipe e um na base | Proposta: piloto depois do passo 9 |
+| 5 | **Rádio de texto LoRa** (Meshtastic), depois da fase 2, da equipe até a base ou até a viatura com antena de satélite. Lá, um rádio ligado à internet repassa ao firesync | o informe comprimido, numa mensagem curta: status, campos de um toque, posição e o começo do comentário | um rádio por equipe e um na base | Depois da fase 2 |
 | 6 | **Mensagem por satélite direto no celular** (Vivo Satélite com Starlink, anunciado em 26/10/2026, ainda sem plano aberto ao público) | o mesmo informe comprimido, por SMS | celular e plano compatíveis | Quando houver o serviço |
 
 Para que as camadas 5 e 6 sejam só um caminho a mais, e não uma reescrita, o passo 4 já define o **informe comprimido**: os campos de um toque viram códigos curtos, a posição vira números com 5 casas e o texto vai cortado. Assim, um informe cabe numa mensagem de rádio ou de SMS.
@@ -163,6 +164,24 @@ Limites conhecidos:
 - **O mapa novo** (fundo de satélite, focos) só chega pelas camadas 2 e 3. Pelos caminhos fracos chegam os informes, não as imagens.
 
 O rádio de voz continua sendo o canal principal; o firesync não o substitui.
+
+### Rádio LoRa: anotado para depois
+
+Decisão de 10/12/2026: fica fora da fase 2. O que já se sabe, para quando voltar:
+
+- **O que é:** um rádio pequeno, de pouco consumo, que manda texto curto e posição a alguns quilômetros, repassando de rádio em rádio, sem internet nem operadora. O Meshtastic é o programa gratuito que roda nele e conversa com o celular por Bluetooth.
+- **Preço de cada rádio, nas lojas dos EUA (meados de 2026):**
+
+  | Modelo | Preço |
+  |---|---|
+  | Heltec V3, placa sem caixa nem bateria | cerca de US$ 27 ([Rokland](https://store.rokland.com/collections/popular-meshtastic-products)) |
+  | Kit inicial RAK WisBlock | cerca de US$ 35 |
+  | SenseCAP T1000-E, do tamanho de um cartão, com caixa e bateria | cerca de US$ 55 ([Ameridroid](https://ameridroid.com/collections/meshtastic)) |
+  | LilyGO T-Echo, com tela e caixa | US$ 65 a 74 |
+
+  No Brasil, com imposto de importação e frete, a estimativa (não é preço achado) é de R$ 250 a R$ 700 por rádio.
+- **Piloto mínimo:** 3 equipes e 1 rádio na base ligado à internet (Wi-Fi da Starlink), ou seja, 4 rádios. A estimativa é de R$ 1.000 a R$ 2.800, mais um rádio num lugar alto, com placa solar, se o relevo pedir.
+- **A conferir antes de comprar:** a Anatel exige homologação para usar ou vender equipamento de rádio no Brasil, e a Resolução 14.158/2025 mudou as regras da faixa de 902 a 928 MHz, a que esses rádios usam. Um aviso de consultoria fala em largura mínima de 500 kHz a partir de 06/10/2026 ([IB Lenhardt](https://ib-lenhardt.com/fr/news/anatel-6-db-bandwidth-exemption-to-end-on-october-6-2026)). Se for isso, os modos mais comuns do LoRa, mais estreitos, podem deixar de ser permitidos. Falta ler a resolução e procurar o modelo no sistema de homologação da Anatel.
 
 ### Dados (migration `008_informe_campo.sql`)
 
@@ -251,4 +270,3 @@ O rádio de voz continua sendo o canal principal; o firesync não o substitui.
 
 O Weberson aprovou a proposta em 10/12/2026 e pediu a aprovação do Mateus no PR antes do merge. Nenhum passo do plano começa antes do merge desta RFC.
 
-**Em aberto:** se o piloto do rádio de texto LoRa (camada 5) entra no plano, como um passo a mais depois do passo 9.
