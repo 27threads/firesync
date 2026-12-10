@@ -55,9 +55,21 @@ export interface RoadName {
   line: { x: number; y: number }[];
 }
 
+/** Cidade, vila ou povoado da camada `place`, na posição dentro do tile (places.ts leva para o mapa). */
+export interface TilePlace {
+  name: string;
+  cls: string;
+  rank: number;
+  capital: number;
+  x: number;
+  y: number;
+  extent: number;
+}
+
 export interface RoadTile {
   roads: RoadLine[];
   names: RoadName[];
+  places: TilePlace[];
 }
 
 /** Nomes a partir deste zoom: antes disso viram poluição. */
@@ -73,8 +85,18 @@ export function readRoads(buffer: ArrayBuffer): RoadTile {
     if (f.type !== 2 || !name) continue;
     for (const line of f.loadGeometry()) if (line.length > 1) names.push({ name, extent: f.extent, line });
   }
+  const places: TilePlace[] = [];
+  const placed = tile.layers.place;
+  for (let i = 0; placed && i < placed.length; i++) {
+    const f = placed.feature(i);
+    const name = String(f.properties['name:pt'] ?? f.properties.name ?? '').trim();
+    const point = f.type === 1 ? f.loadGeometry()[0]?.[0] : undefined;
+    if (!name || !point) continue;
+    const { rank, capital } = f.properties;
+    places.push({ name, cls: String(f.properties.class ?? ''), rank: Number(rank ?? 99), capital: Number(capital ?? 0), x: point.x, y: point.y, extent: f.extent });
+  }
   const layer = tile.layers.transportation;
-  if (!layer) return { roads: [], names };
+  if (!layer) return { roads: [], names, places };
   const out: RoadLine[] = [];
   for (let i = 0; i < layer.length; i++) {
     const f = layer.feature(i);
@@ -82,7 +104,7 @@ export function readRoads(buffer: ArrayBuffer): RoadTile {
     if (f.type !== 2 || roadWidth(cls) === null) continue;
     out.push({ cls, extent: f.extent, lines: f.loadGeometry() });
   }
-  return { roads: out, names };
+  return { roads: out, names, places };
 }
 
 /** Ponto do meio de uma linha (pelo comprimento) e o ângulo ali, para o nome seguir a estrada sem ficar de ponta-cabeça. */
