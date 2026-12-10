@@ -47,6 +47,27 @@ test('A5: o mapa abre limpo, com o vento desligado e a legenda recolhida', async
   await expect(page.locator('.hm-key__head')).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('A8: os botões do mapa têm o mesmo texto: legenda, abas, camadas, fila e temporada', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('firesync.boasvindas', '1'));
+  await page.goto('/');
+  await expect(page.locator('.hm[data-active="true"]')).toBeAttached();
+  await expect(page.locator('.hm-key__head')).toBeVisible();
+  const fontes = await page.evaluate(() =>
+    ['.hm-key__head', '.hm-tabs button', '.hm-tool', '.hm-layers button', '.hm-indicators', '.hm-next'].flatMap((sel) =>
+      [...document.querySelectorAll<HTMLElement>(sel)]
+        .filter((el) => el.getBoundingClientRect().width > 0)
+        .map((el) => {
+          // O texto do botão: o elemento mais fundo que tem letra (a legenda e a fila têm o texto num filho).
+          const texto = [...el.querySelectorAll<HTMLElement>('*')].find((n) => n.children.length === 0 && n.textContent?.trim() && !n.classList.contains('hm-count')) ?? el;
+          const cs = getComputedStyle(texto);
+          return `${cs.fontSize} ${cs.fontWeight}`;
+        }),
+    ),
+  );
+  expect(fontes.length).toBeGreaterThan(5);
+  expect(new Set(fontes)).toEqual(new Set(['12px 600']));
+});
+
 test.describe('roda do mouse', () => {
   test.skip(({ isMobile }) => isMobile, 'no celular o zoom é a pinça');
 
