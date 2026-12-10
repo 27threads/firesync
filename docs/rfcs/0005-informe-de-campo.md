@@ -190,13 +190,13 @@ Decisão de 10/12/2026: fica fora da fase 2. O que já se sabe, para quando volt
 | `operacao` | `id`, `nome`, `criada_em`, `encerrada_em`, `apagar_em` |
 | `equipe` | `id`, `operacao_id`, `nome`, `papel` (`equipe` ou `comando`), `codigo_hash`, `revogada_em` |
 | `sessao` | `token_hash`, `equipe_id`, `criada_em`, `ultimo_uso` |
-| `ponto` | `id` (gerado no celular, UUID), `operacao_id`, `equipe_id`, `tipo` (`equipe`, `comando`, `frente_prevista`), `nome`, `geom` (ponto, 4326), `atualizado_em` |
+| `ponto` | `id` (gerado no celular, UUID), `operacao_id`, `equipe_id`, `tipo` (`equipe`, `comando`, `frente_prevista`), `nome`, `geom` (ponto, 4326), `momento` (hora do celular), `recebido_em` (hora do servidor) |
 | `informe` | `id` (UUID do celular), `ponto_id`, `equipe_id`, `momento` (hora do celular), `recebido_em` (hora do servidor), `status`, `comportamento`, `velocidade`, `tamanho`, `vegetacao`, `ameacado`, `ameacado_dist`, `reforco`, `pessoas`, `como_apagou`, `causa`, `estrutura`, `texto` |
 
 - **Id gerado no celular:** o `id` de ponto e de informe sai do aparelho. Assim, reenviar a fila depois de uma queda não duplica nada (`INSERT … ON CONFLICT DO NOTHING`).
 - **Duas horas em cada informe:** `momento` é quando a equipe registrou; `recebido_em`, quando chegou ao servidor. A tela mostra as duas quando diferem muito, por exemplo "registrado 14:10, chegou 15:02, sem sinal".
 - **Quem pode gravar:** um papel novo de banco, `firesync_campo`, com `SELECT, INSERT, UPDATE, DELETE` só nessas cinco tabelas. O `firesync_api` continua só lendo o resto.
-- **Apagar no prazo:** o job diário apaga as operações com `apagar_em` vencido.
+- **Apagar no prazo:** `apagar_em` começa em 7 dias depois de criar; cada informe que chega o empurra para 90 dias depois dele; encerrar a operação o fixa em 90 dias depois do encerramento. Assim, uma operação esquecida aberta também some 90 dias depois do último informe. O job NRT, que roda a cada 3 horas, apaga as vencidas no começo de cada rodada, antes de baixar o FIRMS, para uma falha do FIRMS não segurar a limpeza.
 
 ### API (`/api/v1/ops`)
 
@@ -268,5 +268,5 @@ Decisão de 10/12/2026: fica fora da fase 2. O que já se sabe, para quando volt
 
 ## Revisão
 
-O Weberson aprovou a proposta em 10/12/2026 e pediu a aprovação do Mateus no PR antes do merge. Nenhum passo do plano começa antes do merge desta RFC.
+O Weberson aprovou a proposta em 10/12/2026 e pediu a aprovação do Mateus no PR antes do merge. Em 10/12 o Weberson mandou seguir com o plano: os PRs de implementação saem empilhados sobre este e nenhum entra no main antes da aprovação da RFC.
 
