@@ -29,8 +29,8 @@ Hoje a API **só lê** o banco: o usuário `firesync_api` tem só `SELECT` ([ban
 | 09/12/2026 | A operação **nunca fica aberta a todos**: só quem entrou com o código dela vê os pontos e os informes | Weberson |
 | 09/12/2026 | Os campos do informe saem de pesquisa (seção "O que a equipe informa") | Weberson |
 | 10/12/2026 | **Qualquer pessoa cria uma operação** no site, com limite por IP; sem convite | Weberson |
-| 10/12/2026 | Os dados da operação são **apagados 90 dias depois de encerrar** | Weberson |
-| 10/12/2026 | Relatório por **download (PDF e CSV)**; envio por e-mail só se um serviço de envio for contratado depois | Weberson |
+| 10/12/2026 | Os dados da operação são **apagados 90 dias depois de encerrar**, desde que antes dê para **baixar o relatório ou mandá-lo por e-mail** | Weberson |
+| 10/12/2026 | O envio por e-mail usa um **serviço gratuito** (seção "Quanto tempo guardar e o relatório") | Weberson |
 | 10/12/2026 | Os **campos do informe** ficam como na tabela de "O que a equipe informa" | Weberson |
 
 ## Objetivos / Não-objetivos
@@ -123,8 +123,26 @@ Decidido em 10/12:
 - Ao encerrar, o comandante toca em **"Baixar relatório"** e recebe:
   - um **PDF** com o mapa, a linha do tempo de cada equipe e o resumo no formato do ROI;
   - um **CSV** com todos os informes.
-- **Enviar por e-mail** fica para depois, só se um serviço de envio de e-mail for contratado. Nesse caso, o comandante digita o endereço na hora e o endereço **não fica guardado**. Até lá, o arquivo baixado pode ir pelo WhatsApp.
+- **Enviar por e-mail:** o comandante digita um ou mais endereços na hora. O e-mail leva o PDF e o CSV, e os endereços **não ficam guardados**.
+  - Serviço: **Resend, plano gratuito** ([preço](https://resend.com/pricing)): 3.000 e-mails por mês, no máximo 100 por dia, sem prazo para acabar. Uma operação manda poucos e-mails, então o limite sobra.
+  - Reserva: o **Brevo** dá cerca de 300 e-mails por dia no plano gratuito, segundo comparativos de 2026 (a página de preços dele não abriu na pesquisa). O e-mail da Cloudflare, onde o site já está, só manda de graça para endereços verificados antes, o que não serve aqui.
+  - Para ligar: alguém da equipe cria a conta no Resend, põe os registros de DNS no domínio e a chave no `infra/.env` da VPS (`RESEND_API_KEY`). Sem a chave, o botão de e-mail some e o download continua.
+  - Limite por operação: até 20 e-mails por dia, para o botão não virar um jeito de mandar spam.
 - Depois de encerrar, os dados ficam **90 dias** para baixar de novo e para o ROI (o ROI fecha até 72 horas depois da extinção). Depois disso, tudo da operação é apagado.
+
+### Comunicação sem internet
+
+O celular, sozinho, não fala com outro celular a quilômetros de distância sem alguma rede: só o rádio da equipe faz isso hoje. O que dá para fazer, do mais simples ao mais trabalhoso:
+
+| Caminho | Como funciona | Precisa de | Alcance | Entra |
+|---|---|---|---|---|
+| **Fila no celular** | O informe é gravado na hora, sem sinal, e sobe sozinho quando qualquer sinal aparece (na estrada, na base, num morro) | Nada | — | Já no plano (passo 6) |
+| **Passar por QR** | Sem rede nenhuma, a equipe mostra um QR com os informes pendentes e outro celular da operação (comandante, viatura que vai sair da área) lê com a câmera. Quem tiver sinal primeiro sobe tudo | Nada | Encontro presencial | Proposto para o passo 6 |
+| **Internet por satélite na base ou na viatura** | Uma antena de satélite pequena (por exemplo, Starlink Mini) dá Wi-Fi perto dela; o firesync funciona normalmente ali | Comprar a antena e pagar o plano | Algumas dezenas de metros do Wi-Fi | Não depende do firesync; é escolha de equipamento da operação |
+| **Rádio de texto LoRa (Meshtastic)** | Um rádio pequeno, ligado ao celular por Bluetooth, manda texto curto e posição de rádio em rádio, sem internet nem operadora ([Meshtastic](https://meshtastic.org/docs/overview/)). Um rádio na base com internet repassa ao firesync | Um rádio por equipe e um na base | Alguns quilômetros por salto, mais com rádios no meio do caminho e em lugar alto | Não está no plano. O firesync mandaria o informe pelo rádio via Web Bluetooth, que só funciona no Chrome do Android, não no iPhone |
+| **Satélite direto no celular** | Mensagem de texto via satélite, sem antena extra. A Vivo anunciou o Vivo Satélite com a Starlink em 26/10/2026, mas ainda sem plano aberto ao público | Celular e plano compatíveis | Onde houver céu aberto | Acompanhar; quando houver SMS por satélite, o firesync pode receber informe por SMS |
+
+O rádio de voz continua sendo o canal principal; o firesync não o substitui.
 
 ### Dados (migration `008_informe_campo.sql`)
 
@@ -152,6 +170,7 @@ Decidido em 10/12:
 | `GET /ops/{id}/estado?desde=` | membro | pontos e informes mudados desde a última consulta |
 | `POST /ops/{id}/lote` | membro | envia a fila do celular de uma vez; responde o que entrou |
 | `GET /ops/{id}/relatorio.pdf`, `.csv` | comando | o relatório da operação |
+| `POST /ops/{id}/relatorio/email` `{para}` | comando | manda o PDF e o CSV para os endereços, sem guardá-los |
 | `POST /ops/{id}/encerrar` | comando | encerra; os tokens deixam de valer e começa a contar o prazo |
 
 - **Token:** vai no cabeçalho `Authorization: Bearer`, não em cookie. O front (Cloudflare) e a API (túnel) estão em origens diferentes.
@@ -191,6 +210,7 @@ Decidido em 10/12:
 | Alguém cria operações em massa | Limite por IP em `POST /ops`; operações sem nenhum informe somem em 7 dias |
 | Hora errada no celular | Duas horas guardadas (a do celular e a do servidor); a tela avisa diferença grande |
 | Dois celulares mexem no mesmo ponto sem sinal | Vale a última mudança que chegar; os informes são só acrescentados, nunca reescritos |
+| E-mail usado para spam | Só o comando manda, até 20 por operação por dia, e só com o relatório da própria operação |
 | Dado pessoal no comentário livre | Aviso na tela; o comentário é apagado com a operação no fim do prazo |
 | A API passa a gravar no banco | Papel de banco separado, só nas tabelas novas; testes de contrato de cada rota antes do código |
 
@@ -201,12 +221,14 @@ Decidido em 10/12:
 3. **API:** criar operação, entrar, equipes e trocar código; testes de contrato.
 4. **API:** `estado` e `lote` idempotente; testes de contrato e de integração.
 5. **Front:** "Operação" (criar, entrar com link, QR ou código, sair) e o pino ligado à operação.
-6. **Front:** fila sem sinal (IndexedDB) e o selo "esperando sinal"; jornada nova no celular, com a rede desligada e religada.
+6. **Front:** fila sem sinal (IndexedDB), o selo "esperando sinal" e a passagem de informes por QR entre celulares da operação; jornada nova no celular, com a rede desligada e religada.
 7. **Front:** campos do informe e frente prevista marcada pelo comando.
-8. **API e front:** relatório em PDF e CSV, e encerrar a operação.
+8. **API e front:** relatório em PDF e CSV, envio por e-mail (Resend) e encerrar a operação.
 9. **Front:** service worker para abrir o mapa sem sinal.
 10. **Deploy:** aplicar a migration na VPS e a variável do papel novo no `.env` (passos no [deploy.md](../deploy.md)).
 
 ## Revisão
 
 O Weberson aprovou a proposta em 10/12/2026 e pediu a aprovação do Mateus no PR antes do merge. Nenhum passo do plano começa antes do merge desta RFC.
+
+**Em aberto:** se o rádio de texto LoRa (Meshtastic) entra no plano, como um passo a mais depois do passo 9.
