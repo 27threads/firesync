@@ -16,3 +16,5 @@ health  # noqa: F821 - FastAPI GET /health registration calls this closure.
 export  # noqa: F821 - FastAPI POST /export registration calls this closure.
 join_operation  # noqa: F821 - FastAPI POST /ops/entrar registration calls this closure (RFC 0005).
 list_teams  # noqa: F821 - FastAPI GET /ops/{id}/equipes registration calls this closure (RFC 0005).
+operation_state  # noqa: F821 - FastAPI GET /ops/{id}/estado registration calls this closure (RFC 0005).
+sync_queue  # noqa: F821 - FastAPI POST /ops/{id}/lote registration calls this closure (RFC 0005).

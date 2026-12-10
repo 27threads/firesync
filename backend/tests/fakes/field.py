@@ -1,11 +1,13 @@
 from uuid import uuid4
 
+from backend.domain.field import MAX_POINTS, iso, report_fields
+
 
 class FakeFieldRepository:
     """In-memory twin of PostgresFieldRepository; the PostGIS integration test checks the same behaviour."""
 
     def __init__(self):
-        self.operations, self.teams_by_id, self.sessions = {}, {}, {}
+        self.operations, self.teams_by_id, self.sessions, self.points, self.reports = {}, {}, {}, {}, {}
 
     def create_operation(self, operation_id, name, now, expires, team_name, code_hash, token_hash):
         self.operations[operation_id] = {'name': name, 'created': now, 'expires': expires, 'closed': None}
@@ -54,3 +56,61 @@ class FakeFieldRepository:
         operation_id = self.teams_by_id[team_id]['operation']
         return {'operation': {'id': str(operation_id), 'name': self.operations[operation_id]['name']},
                 'team': self.team(team_id)}
+
+    def save_points(self, operation_id, team_id, may_move_any, points, now, expires):
+        results = {}
+        count = sum(point['operation'] == operation_id for point in self.points.values())
+        for point in points:
+            stored = self.points.get(point['id'])
+            if stored is None and count >= MAX_POINTS:
+                results[point['id']] = 'limit'
+            elif stored is None:
+                self.points[point['id']] = {'operation': operation_id, 'team': team_id, 'type': point['type'],
+                                            'name': point['name'], 'lat': point['lat'], 'lon': point['lon'],
+                                            'at': point['at'], 'received': now}
+                count += 1
+                results[point['id']] = None
+            elif stored['operation'] != operation_id or (stored['team'] != team_id and not may_move_any):
+                results[point['id']] = 'forbidden'
+            else:
+                if point['at'] > stored['at']:
+                    stored.update(name=point['name'] or stored['name'], lat=point['lat'], lon=point['lon'], at=point['at'], received=now)
+                results[point['id']] = None
+        self.push(operation_id, results, expires)
+        return results
+
+    def save_reports(self, operation_id, team_id, reports, now, expires):
+        results = {}
+        for report in reports:
+            stored = self.reports.get(report['id'])
+            point = self.points.get(stored['point'] if stored else report['point_id'])
+            if point is None or point['operation'] != operation_id:
+                results[report['id']] = 'point_not_found'
+                continue
+            if stored is None:
+                columns = {key: value for key, value in report.items() if key not in ('id', 'point_id', 'at')}
+                self.reports[report['id']] = {'point': report['point_id'], 'team': team_id, 'at': report['at'],
+                                              'received': now, 'columns': columns}
+            results[report['id']] = None
+        self.push(operation_id, results, expires)
+        return results
+
+    def push(self, operation_id, results, expires):
+        if None in results.values():
+            operation = self.operations[operation_id]
+            operation['expires'] = max(operation['expires'], expires)
+
+    def changes(self, operation_id, since):
+        def fresh(item):
+            return since is None or item['received'] > since
+        points = sorted((item for item in self.points.items() if item[1]['operation'] == operation_id and fresh(item[1])),
+                        key=lambda item: (item[1]['received'], str(item[0])))
+        reports = sorted((item for item in self.reports.items()
+                          if self.points[item[1]['point']]['operation'] == operation_id and fresh(item[1])),
+                         key=lambda item: (item[1]['received'], item[1]['at'], str(item[0])))
+        return {'points': [{'id': str(key), 'team_id': str(point['team']), 'type': point['type'], 'name': point['name'],
+                            'lat': point['lat'], 'lon': point['lon'], 'at': iso(point['at']),
+                            'received_at': iso(point['received'])} for key, point in points],
+                'reports': [{'id': str(key), 'point_id': str(report['point']), 'team_id': str(report['team']),
+                             'at': iso(report['at']), 'received_at': iso(report['received']),
+                             **report_fields(report['columns'])} for key, report in reports]}

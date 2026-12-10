@@ -30,3 +30,18 @@ class FieldRepository(Protocol):
     def rotate_code(self, operation_id: UUID, team_id: UUID, code_hash: bytes) -> dict | None:
         """Give the team a new code and end its sessions; None when the team is not in this operation."""
         ...
+
+    def save_points(self, operation_id: UUID, team_id: UUID, may_move_any: bool, points: list[dict],
+                    now: datetime, expires: datetime) -> dict:
+        """{point id: None (stored, or older than what is stored) | 'forbidden' | 'limit'}.
+        A point keeps its team and type; a newer phone time moves it. Any stored item pushes the deletion date."""
+        ...
+
+    def save_reports(self, operation_id: UUID, team_id: UUID, reports: list[dict],
+                     now: datetime, expires: datetime) -> dict:
+        """{report id: None (stored now or before) | 'point_not_found'}. Reports are only added, never changed."""
+        ...
+
+    def changes(self, operation_id: UUID, since: datetime | None) -> dict:
+        """{'points': [...], 'reports': [...]} received after `since` (all when None), in the API format."""
+        ...
