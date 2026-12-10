@@ -1,6 +1,6 @@
 // HTML do card do foco (popup do Leaflet). Todo texto passa por escape antes de virar HTML.
 import { iconSvg, type IconName } from '../ui/icons';
-import type { CardIcon, CardSection, CardTile, FireCard, FuelRow } from './fireCard';
+import type { CardIcon, CardSection, CardTile, FireCard, FuelRow, NowBlock } from './fireCard';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -36,8 +36,14 @@ const sectionBody = (s: CardSection) => {
   return headline + tiles + fuels + (s.extra ?? []).map((l) => `<span>${escape(l)}</span>`).join('');
 };
 
-export const cardHtml = ({ title, sections }: FireCard) =>
-  `<div class="hm-pop hm-card-fire"><strong>${escape(title)}</strong>${sections
+// O que o GOES-19 vê agora: a informação mais recente do card, em destaque logo abaixo do título.
+const nowHtml = (n: NowBlock) =>
+  `<div class="hm-fc-now hm-fc-now--${n.tone}"><span class="hm-fc-now__when">${escape(n.when)}</span><b class="hm-fc-now__title">${escape(
+    n.title,
+  )}</b><span>${escape(n.detail)}</span><span class="hm-fc-now__grade"><b>${escape(n.grade)}:</b> ${escape(n.why)}</span></div>`;
+
+export const cardHtml = ({ title, now, sections }: FireCard) =>
+  `<div class="hm-pop hm-card-fire"><strong>${escape(title)}</strong>${now ? nowHtml(now) : ''}${sections
     .map(
       (s, i) =>
         `<section><h4><b>${i + 1}</b> ${escape(s.heading)}</h4>${sectionBody(s)}${s.note ? `<small>${escape(s.note)}</small>` : ''}</section>`,
