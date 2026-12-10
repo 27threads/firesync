@@ -11,6 +11,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.FRONTEND_URL ?? 'http://localhost:5173',
     trace: 'retain-on-failure',
+    // O service worker do site (passo 9) responderia no lugar das rotas simuladas com page.route; só a jornada
+    // sem sinal (semSinal.spec.ts) o liga.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
