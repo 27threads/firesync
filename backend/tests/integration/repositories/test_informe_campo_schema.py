@@ -38,7 +38,7 @@ def report(conn, point, team, report_id=None, **fields):
                         (report_id or uuid4(), point, team, T0, T0, *columns.values())).rowcount
 
 
-def test_a_report_sent_twice_is_stored_once(database):
+def test_a_report_sent_twice_is_stored_once(database):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         _, team, point = operation(conn)
@@ -48,7 +48,7 @@ def test_a_report_sent_twice_is_stored_once(database):
         assert conn.execute('SELECT count(*) FROM informe').fetchone()[0] == 1
 
 
-def test_a_full_report_keeps_every_field(database):
+def test_a_full_report_keeps_every_field(database):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         _, team, point = operation(conn)
@@ -64,7 +64,7 @@ def test_a_full_report_keeps_every_field(database):
     {'vegetacao': 'floresta'}, {'ameacado': ['escola']}, {'ameacado_dist': 'perto'}, {'reforco': ['helicoptero']},
     {'pessoas': -1}, {'como_apagou': 'agua'}, {'causa': 'balao'}, {'estrutura': ['ponte']}, {'texto': 'x' * 281},
 ])
-def test_values_outside_the_report_options_are_refused(database, field):
+def test_values_outside_the_report_options_are_refused(database, field):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         _, team, point = operation(conn)
@@ -72,7 +72,7 @@ def test_values_outside_the_report_options_are_refused(database, field):
             report(conn, point, team, **field)
 
 
-def test_names_and_roles_are_checked(database):
+def test_names_and_roles_are_checked(database):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         op, _, _ = operation(conn)
@@ -85,7 +85,7 @@ def test_names_and_roles_are_checked(database):
                          (uuid4(), '', T0, T0))
 
 
-def test_deleting_an_operation_deletes_everything_in_it(database):
+def test_deleting_an_operation_deletes_everything_in_it(database):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         op, team, point = operation(conn)
@@ -95,7 +95,7 @@ def test_deleting_an_operation_deletes_everything_in_it(database):
             assert conn.execute(f'SELECT count(*) FROM {table}').fetchone()[0] == 0, table
 
 
-def test_expired_operations_are_deleted_and_the_rest_kept(database):
+def test_expired_operations_are_deleted_and_the_rest_kept(database):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         expired, _, _ = operation(conn, expires=T0)
@@ -106,7 +106,7 @@ def test_expired_operations_are_deleted_and_the_rest_kept(database):
         assert expired != kept
 
 
-def test_field_role_writes_only_field_tables_and_the_api_role_cannot_read_them(database):
+def test_field_role_writes_only_field_tables_and_the_api_role_cannot_read_them(database):  # noqa: F811 - pytest injects the imported fixture
     pool, _, _ = database
     with pool.connection() as conn:
         for role in ('firesync_campo', 'firesync_api'):
