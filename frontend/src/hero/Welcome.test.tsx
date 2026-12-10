@@ -9,11 +9,11 @@ describe('Welcome: o mundo, a proposta de valor e a pergunta da localização', 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('mostra a proposta para quem combate o fogo e pergunta se quer ver o fogo perto de você', () => {
+  it('mostra a proposta (satélite e equipes de campo no mesmo mapa) e pergunta se quer ver o fogo perto de você', () => {
     render(<Welcome onDone={() => undefined} />);
     expect(screen.getByRole('dialog', { name: /quer ver o fogo perto de você/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /cada hora conta/i })).toBeInTheDocument();
-    expect(screen.getByText(/para quem combate o fogo/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /cada minuto conta/i })).toBeInTheDocument();
+    expect(screen.getByText(/informes das equipes de campo num só mapa/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Usar minha localização' })).toHaveFocus();
     expect(screen.getByRole('combobox', { name: /buscar local/i })).toBeInTheDocument();
   });

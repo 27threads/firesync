@@ -136,12 +136,12 @@ export function Welcome({ onDone, rising = false }: { onDone: (choice: StartChoi
         <div>
           <p className="welcome__kicker">firesync · NASA Space Apps 2026</p>
           <h2>
-            Cada hora conta.
+            Cada minuto conta.
             <br />
-            Veja onde o fogo está agora e chegue antes que ele cresça.
+            O satélite vê o fogo. Quem combate atualiza o mapa.
           </h2>
         </div>
-        <p className="welcome__lead">Dados de satélite da NASA, atualizados a cada passagem, para quem combate o fogo: comandantes e brigadas.</p>
+        <p className="welcome__lead">O firesync junta os dados da NASA e os informes das equipes de campo num só mapa, para o comando decidir com a informação mais recente e agir antes que o fogo cresça.</p>
         <div className="welcome__ask">
           <h3 id="welcome-question">Quer ver o fogo perto de você?</h3>
           <button ref={first} type="button" className="btn btn--primary welcome__me" onClick={() => choose({ kind: 'me' })}>

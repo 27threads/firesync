@@ -584,9 +584,9 @@
  },
  "src/hero/Welcome.tsx": {
   ">firesync · NASA Space Apps 2026": "firesync · NASA Space Apps 2026",
-  ">Cada hora conta.": "Every hour counts.",
-  ">Veja onde o fogo está agora e chegue antes que ele cresça.": "See where the fire is now and get there before it grows.",
-  ">Dados de satélite da NASA, atualizados a cada passagem, para quem combate o fogo: comandantes e brigadas.": "NASA satellite data, updated with every pass, for the people who fight fires: incident commanders and crews.",
+  ">Cada minuto conta.": "Every minute counts.",
+  ">O satélite vê o fogo. Quem combate atualiza o mapa.": "Satellites spot the fire. Crews update the map.",
+  ">O firesync junta os dados da NASA e os informes das equipes de campo num só mapa, para o comando decidir com a informação mais recente e agir antes que o fogo cresça.": "firesync puts NASA data and field crew reports on one map, so command decides with the latest information and acts before the fire grows.",
   ">Quer ver o fogo perto de você?": "Want to see the fire near you?",
   ">Usar minha localização": "Use my location",
   ">O navegador pede permissão. A posição fica só neste aparelho.": "Your browser asks for permission. Your position stays on this device only.",
