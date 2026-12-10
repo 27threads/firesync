@@ -120,7 +120,9 @@ def test_points_and_reports_are_shared_once_and_pushed_to_90_days(repository):
         assert conn.execute('SELECT apagar_em FROM operacao').fetchone()[0] == later + timedelta(days=90)
     command_post = a_point('command', name='Base')
     repo.save_points(operation, command, True, [command_post], later, later)
-    assert repo.changes(operation, None)['points'][1]['type'] == 'command'
+    # Os dois pontos chegaram no mesmo instante: a ordem entre eles é a do id, sorteado; procura pelo id.
+    shown = {point['id']: point['type'] for point in repo.changes(operation, None)['points']}
+    assert shown == {str(marked['id']): 'team', str(command_post['id']): 'command'}
 
 
 def test_who_moves_a_point_and_the_newest_position_wins(repository):
