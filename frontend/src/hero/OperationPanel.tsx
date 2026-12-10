@@ -3,6 +3,7 @@ import { ApiClientError } from '../api/client';
 import { Icon } from '../ui/Icon';
 import { inviteText, joinLink, whatsappUrl, type Joined, type OpRole, type OpSession, type OpTeam, type OperationApi } from './operation';
 import { QrImage, QrRelay } from './QrRelay';
+import { OperationReport } from './OperationReport';
 import type { Waiting } from './useOperation';
 
 const ROLE_LABEL: Record<OpRole, string> = { command: 'Comando', crew: 'Equipe de combate' };
@@ -55,7 +56,7 @@ interface Props {
   initialCode?: string | null;
   /** Por que a pessoa saiu da operação sem pedir (código trocado, operação encerrada). */
   notice?: string | null;
-  api: Pick<OperationApi, 'create' | 'join' | 'teams' | 'addTeam' | 'rotate'>;
+  api: Pick<OperationApi, 'create' | 'join' | 'teams' | 'addTeam' | 'rotate' | 'report' | 'email'>;
   origin: string;
   path: string;
   onSession: (session: OpSession | null) => void;
@@ -64,11 +65,15 @@ interface Props {
   lines: string[];
   waiting: Waiting;
   onRelay: (lines: string[]) => void;
+  /** O servidor manda o relatório por e-mail. */
+  reportEmail: boolean;
+  /** Encerra a operação (só o comando). */
+  onEnd: () => Promise<void>;
 }
 
 // A operação compartilhada (RFC 0005): entrar com o código, criar uma operação ou, já dentro, ver as equipes, dar
-// o código de cada uma (só o comando) e sair.
-export function OperationPanel({ session, initialCode, notice, api, origin, path, onSession, onClose, lines, waiting, onRelay }: Props) {
+// o código de cada uma, baixar o relatório e encerrar (só o comando) e sair. Encerrada, fica só o relatório.
+export function OperationPanel({ session, initialCode, notice, api, origin, path, onSession, onClose, lines, waiting, onRelay, reportEmail, onEnd }: Props) {
   const [code, setCode] = useState(initialCode ?? '');
   const [name, setName] = useState('');
   const [teamName, setTeamName] = useState('');
@@ -86,7 +91,7 @@ export function OperationPanel({ session, initialCode, notice, api, origin, path
   }, [initialCode]);
 
   const loadTeams = () => {
-    if (!session || session.team.role !== 'command') return;
+    if (!session || session.team.role !== 'command' || session.closed) return;
     api.teams(session).then(
       (result) => setTeams(result.teams),
       (problem: unknown) => setError(errorText(problem)),
@@ -118,10 +123,14 @@ export function OperationPanel({ session, initialCode, notice, api, origin, path
       {session ? (
         <>
           <h3>{session.operation.name}</h3>
-          <p>{`Você entrou como ${session.team.name} (${ROLE_LABEL[session.team.role].toLowerCase()}).`}</p>
-          <p>Os pontos e as atualizações que você marcar vão para todos da operação.</p>
-          {invite && <Invite operation={session.operation.name} team={invite.team} code={invite.code} origin={origin} path={path} />}
-          {isCommand && (
+          {!session.closed && (
+            <>
+              <p>{`Você entrou como ${session.team.name} (${ROLE_LABEL[session.team.role].toLowerCase()}).`}</p>
+              <p>Os pontos e as atualizações que você marcar vão para todos da operação.</p>
+            </>
+          )}
+          {invite && !session.closed && <Invite operation={session.operation.name} team={invite.team} code={invite.code} origin={origin} path={path} />}
+          {isCommand && !session.closed && (
             <>
               <h4>Equipes</h4>
               {teams && (
@@ -188,7 +197,8 @@ export function OperationPanel({ session, initialCode, notice, api, origin, path
               </form>
             </>
           )}
-          <QrRelay lines={lines} waiting={waiting} onRelay={onRelay} />
+          {isCommand && <OperationReport session={session} api={api} emailOn={reportEmail} onEnd={onEnd} />}
+          {!session.closed && <QrRelay lines={lines} waiting={waiting} onRelay={onRelay} />}
           {error && (
             <p className="hm-me-panel__error" role="alert">
               {error}
@@ -196,7 +206,11 @@ export function OperationPanel({ session, initialCode, notice, api, origin, path
           )}
           {leaving ? (
             <div className="hm-op-leave">
-              <p>Este celular sai da operação e os pontos dela somem daqui. Para voltar, precisa do código.</p>
+              <p>
+                {session.closed
+                  ? 'Os pontos da operação somem deste celular, e ele não baixa mais o relatório.'
+                  : 'Este celular sai da operação e os pontos dela somem daqui. Para voltar, precisa do código.'}
+              </p>
               <button type="button" onClick={() => onSession(null)}>
                 Confirmar saída
               </button>

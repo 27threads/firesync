@@ -1,7 +1,7 @@
 // Operação compartilhada (RFC 0005): o comandante cria, cada equipe entra com o código dela (pelo link, pelo QR do
 // link ou digitando) e os pontos e atualizações vão para o servidor e voltam para os outros celulares da operação.
 // Aqui ficam a sessão no aparelho, o link de entrada, a fila de envio e a junção do que chega do servidor.
-import { opsRequest } from '../api/client';
+import { opsFile, opsRequest } from '../api/client';
 import { compactReportId } from './compact';
 import { cleanFields, type ReportFields } from './reportFields';
 import type { Pin, PinKind, PinStatus, PinUpdate } from './pins';
@@ -18,6 +18,10 @@ export interface OpSession {
   operation: { id: string; name: string };
   team: OpTeam;
   token: string;
+  /** Quando o comando encerrou (ISO): o mapa para de consultar e só o relatório continua, por 90 dias. */
+  closed?: string;
+  /** Se o servidor manda o relatório por e-mail (guardado ao encerrar, quando não há mais consulta). */
+  reportEmail?: boolean;
 }
 
 export const SESSION_KEY = 'firesync.operacao';
@@ -152,6 +156,8 @@ export interface OpState {
   teams: OpTeam[];
   points: { id: string; team_id: string; type: PinKind; name: string | null; lat: number; lon: number; at: string; received_at: string }[];
   reports: ({ id: string; point_id: string; team_id: string; at: string; received_at: string; status?: PinStatus; text?: string } & ReportFields)[];
+  /** O servidor tem e-mail ligado (RESEND_API_KEY); sem ele, o relatório é só para baixar. */
+  report_email?: boolean;
 }
 
 /**
@@ -217,6 +223,9 @@ export const operationApi = {
     opsRequest<OpState>(`${op(s)}/estado${since ? `?desde=${encodeURIComponent(since)}` : ''}`, { method: 'GET', token: s.token }),
   send: (s: OpSession, batch: { points: OpPoint[]; reports: OpReport[]; compact: string[] }) =>
     opsRequest<SyncResult>(`${op(s)}/lote`, { method: 'POST', token: s.token, body: batch }),
+  report: (s: OpSession, kind: 'pdf' | 'csv') => opsFile(`${op(s)}/relatorio.${kind}`, s.token),
+  email: (s: OpSession, to: string[]) => opsRequest<{ sent: number }>(`${op(s)}/relatorio/email`, { method: 'POST', token: s.token, body: { to } }),
+  close: (s: OpSession) => opsRequest<{ closed_at: string; delete_after: string }>(`${op(s)}/encerrar`, { method: 'POST', token: s.token }),
 };
 
 export type OperationApi = typeof operationApi;

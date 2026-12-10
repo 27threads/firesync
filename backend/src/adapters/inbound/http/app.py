@@ -22,6 +22,7 @@ from backend.application.api import calculate_calendar, calendar_cache_key, pars
 from backend.application.assistant import AskService, validate_messages, worth_caching
 from backend.application.assistant_tools import Toolbox
 from backend.application.audit import audit_document
+from backend.adapters.outbound.resend import mailer_from_env
 from backend.application.field import FieldService
 from backend.domain.calculations.map_features import map_result
 from backend.domain.models.error import CalendarError
@@ -35,7 +36,8 @@ ERROR_STATUS = {'invalid_geometry': 400, 'invalid_period': 400, 'invalid_bbox': 
                 'invalid_hours': 400, 'invalid_mode': 400, 'region_not_found': 404, 'area_too_large': 413,
                 'invalid_request': 400, 'assistant_unavailable': 503,
                 'invalid_code': 401, 'unauthorized': 401, 'forbidden': 403, 'operation_not_found': 404,
-                'team_not_found': 404, 'field_unavailable': 503}
+                'team_not_found': 404, 'field_unavailable': 503, 'email_off': 503, 'too_many_emails': 429,
+                'email_failed': 502}
 # Wrong join codes per address before it waits an hour (RFC 0005): guessing one of 2^40 codes stays hopeless.
 JOIN_FAILURES, JOIN_LOCK_SECONDS = 10, 3600
 
@@ -78,7 +80,7 @@ def error_response(code, message, status, headers=None):
 
 def create_app(repository: ApiRepository | None = None, clock=None, monotonic=None,
                limits=None, rate_window=None, frontend_origin=None, client_ip_header=None, llm=None,
-               field_repository=None):
+               field_repository=None, mailer=None):
     clock = clock or (lambda: datetime.now(UTC))
     # Only set behind a proxy that overwrites the header (CF-Connecting-IP with Cloudflare Tunnel);
     # otherwise any client could pick its own rate-limit bucket.
@@ -94,7 +96,8 @@ def create_app(repository: ApiRepository | None = None, clock=None, monotonic=No
     # Without ASSISTANT_PROVIDERS the assistant is off and /ask answers 503; nothing else depends on it.
     llm, assistant = assistant_from_env(llm, clock)
     attempts = FailedAttempts(JOIN_FAILURES, JOIN_LOCK_SECONDS, monotonic)
-    field = {'service': FieldService(field_repository, clock) if field_repository else None}
+    mailer = mailer or mailer_from_env()  # without RESEND_API_KEY the report is download only
+    field = {'service': FieldService(field_repository, clock, mailer=mailer) if field_repository else None}
 
     @asynccontextmanager
     async def lifespan(app):
@@ -103,7 +106,7 @@ def create_app(repository: ApiRepository | None = None, clock=None, monotonic=No
         try:
             if field['service'] is None:
                 field_repository, field_pool = await run_in_threadpool(field_from_env)
-                field['service'] = FieldService(field_repository, clock) if field_repository else None
+                field['service'] = FieldService(field_repository, clock, mailer=mailer) if field_repository else None
             if repository is None:
                 from psycopg_pool import ConnectionPool
                 from backend.adapters.outbound.postgres.api import PostgresApiRepository
@@ -328,5 +331,29 @@ def create_app(repository: ApiRepository | None = None, clock=None, monotonic=No
         payload = await read_request(request)
         return private(await run_in_threadpool(service.sync, request.headers.get('authorization'), operation_id,
                                                payload))
+
+    def report_file(operation_id, request, kind, media_type):
+        name, body = field_service().report(request.headers.get('authorization'), operation_id, kind)
+        return Response(body, media_type=media_type, headers={
+            'Cache-Control': 'no-store', 'Content-Disposition': f'attachment; filename="{name}"'})
+
+    @app.get('/api/v1/ops/{operation_id}/relatorio.pdf')
+    def report_pdf(operation_id: str, request: Request):
+        return report_file(operation_id, request, 'pdf', 'application/pdf')
+
+    @app.get('/api/v1/ops/{operation_id}/relatorio.csv')
+    def report_csv(operation_id: str, request: Request):
+        return report_file(operation_id, request, 'csv', 'text/csv; charset=utf-8')
+
+    @app.post('/api/v1/ops/{operation_id}/relatorio/email')
+    async def email_report(operation_id: str, request: Request):
+        service = field_service()
+        payload = await read_request(request)
+        return private(await run_in_threadpool(service.email, request.headers.get('authorization'), operation_id,
+                                               payload))
+
+    @app.post('/api/v1/ops/{operation_id}/encerrar')
+    def close_operation(operation_id: str, request: Request):
+        return private(field_service().close(request.headers.get('authorization'), operation_id))
 
     return app

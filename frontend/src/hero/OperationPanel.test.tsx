@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ApiClientError } from '../api/client';
 import { OperationPanel } from './OperationPanel';
 import type { OpSession } from './operation';
@@ -16,6 +16,8 @@ function fakeApi() {
     teams: vi.fn(async () => ({ teams: [command.team, { id: 'team-3', name: 'Equipe 3', role: 'crew' as const }] })),
     addTeam: vi.fn(async (_s: OpSession, name: string) => ({ team: { id: 'team-4', name, role: 'crew' as const }, code: 'ABCD EFGH' })),
     rotate: vi.fn(async () => ({ team: { id: 'team-3', name: 'Equipe 3', role: 'crew' as const }, code: 'NEWC ODE2' })),
+    report: vi.fn(async () => ({ blob: new Blob(['x']), filename: 'r.pdf' })),
+    email: vi.fn(async () => ({ sent: 1 })),
   };
 }
 
@@ -36,6 +38,8 @@ function renderPanel(
     lines: [],
     waiting: { count: 0, failed: false },
     onRelay: vi.fn(),
+    reportEmail: false,
+    onEnd: vi.fn(async () => undefined),
     ...extra,
   };
   const view = render(<OperationPanel {...props} />);
@@ -178,5 +182,23 @@ describe('sem sinal: fila e passagem por QR', () => {
     renderPanel(crew);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Ler QR de outro celular' })));
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para abrir a câmera');
+  });
+});
+
+describe('relatório e encerramento no painel', () => {
+  it('o comando vê o relatório; a equipe de combate não', () => {
+    renderPanel(command);
+    expect(screen.getByRole('heading', { name: 'Relatório' })).toBeInTheDocument();
+    cleanup();
+    renderPanel({ ...command, team: { id: 'team-3', name: 'Equipe 3', role: 'crew' } });
+    expect(screen.queryByRole('heading', { name: 'Relatório' })).toBeNull();
+  });
+
+  it('encerrada, a operação mostra só o relatório e a saída', () => {
+    renderPanel({ ...command, closed: '2026-12-10T19:00:00Z' });
+    expect(screen.getByRole('heading', { name: 'Relatório' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Equipes' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Sem sinal' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Sair da operação/ })).toBeInTheDocument();
   });
 });

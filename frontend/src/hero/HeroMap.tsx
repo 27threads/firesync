@@ -1649,6 +1649,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           lines={opSession ? pendingLines(operation.outbox, pins, opSession.team.id) : []}
           waiting={operation.waiting}
           onRelay={(lines) => operation.queue((box) => queueRelay(box, lines))}
+          reportEmail={operation.reportEmail}
+          onEnd={operation.close}
         />
       )}
 

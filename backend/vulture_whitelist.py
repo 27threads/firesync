@@ -18,3 +18,7 @@ join_operation  # noqa: F821 - FastAPI POST /ops/entrar registration calls this 
 list_teams  # noqa: F821 - FastAPI GET /ops/{id}/equipes registration calls this closure (RFC 0005).
 operation_state  # noqa: F821 - FastAPI GET /ops/{id}/estado registration calls this closure (RFC 0005).
 sync_queue  # noqa: F821 - FastAPI POST /ops/{id}/lote registration calls this closure (RFC 0005).
+report_pdf  # noqa: F821 - FastAPI GET /ops/{id}/relatorio.pdf registration calls this closure (RFC 0005).
+report_csv  # noqa: F821 - FastAPI GET /ops/{id}/relatorio.csv registration calls this closure (RFC 0005).
+email_report  # noqa: F821 - FastAPI POST /ops/{id}/relatorio/email registration calls this closure (RFC 0005).
+close_operation  # noqa: F821 - FastAPI POST /ops/{id}/encerrar registration calls this closure (RFC 0005).

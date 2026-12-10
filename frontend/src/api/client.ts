@@ -111,6 +111,19 @@ export function opsRequest<T>(path: string, options: { method: 'GET' | 'POST'; b
   });
 }
 
+/** Arquivo das rotas /api/v1/ops (o relatório da operação): o conteúdo e o nome que a API deu. */
+export async function opsFile(path: string, token: string): Promise<AuditPackageDownload> {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+    signal: withTimeout(null),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  const filename = parseContentDispositionFilename(response.headers.get('content-disposition')) ?? 'firesync-relatorio';
+  return { blob: await response.blob(), filename };
+}
+
 /** Fetches API health metadata including last_month and updated_at. */
 export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/api/v1/health', { method: 'GET', signal });

@@ -35,6 +35,9 @@ Base: `/api/v1`.
 | `POST` | `/ops/{id}/equipes/{equipe}/trocar` | O comando troca o código de uma equipe; os celulares que entraram com o velho saem | — |
 | `GET` | `/ops/{id}/estado?desde=` | Equipes, pontos e informes da operação, ou só o que chegou desde a última consulta | — |
 | `POST` | `/ops/{id}/lote` | Envia a fila do celular (pontos, informes e informes comprimidos); cada item entra ou é recusado sozinho | — |
+| `GET` | `/ops/{id}/relatorio.pdf`, `/ops/{id}/relatorio.csv` | O relatório da operação, para o comando, também depois de encerrar | — |
+| `POST` | `/ops/{id}/relatorio/email` | O comando manda o PDF e o CSV por e-mail. Opcional: desligado sem `RESEND_API_KEY` | — |
+| `POST` | `/ops/{id}/encerrar` | O comando encerra a operação; as equipes saem e o prazo de 90 dias começa | — |
 | `POST` | `/ask` | Assistente virtual: pergunta em linguagem natural, resposta com os números das rotas acima ([RFC 0004](rfcs/0004-assistente-virtual.md)). Opcional: desligado sem `ASSISTANT_PROVIDERS` | — |
 
 `/calendar` e `/export` usam `POST` porque o GeoJSON da área pode ser grande demais para a URL.
@@ -500,8 +503,11 @@ Rotas da operação compartilhada. Toda resposta leva `Cache-Control: no-store`:
 | `GET /ops/{id}/equipes` | — | `200 {"teams": [{"id", "name", "role"}]}`, comando primeiro |
 | `POST /ops/{id}/equipes` | `{"name": "Equipe 3", "role": "crew"}` (`role` opcional: `crew` ou `command`) | `201 {"team", "code"}`; só o comando, até 50 equipes por operação |
 | `POST /ops/{id}/equipes/{equipe}/trocar` | — | `200 {"team", "code"}`; só o comando, nunca para a própria equipe |
-| `GET /ops/{id}/estado?desde=` | `desde`: o `server_time` da resposta anterior (opcional) | `200 {"server_time", "teams", "points", "reports"}` |
+| `GET /ops/{id}/estado?desde=` | `desde`: o `server_time` da resposta anterior (opcional) | `200 {"server_time", "teams", "points", "reports", "report_email"}` (`report_email`: o servidor manda e-mail) |
 | `POST /ops/{id}/lote` | `{"points": [...], "reports": [...], "compact": [...]}`, até 200 itens no total | `200 {"server_time", "accepted": [ids], "rejected": [{"id", "reason"}]}` |
+| `GET /ops/{id}/relatorio.pdf`, `.csv` | — | `200` com o arquivo e `Content-Disposition: attachment; filename="firesync-operacao-AAAA-MM-DD.pdf"`; só o comando, também depois de encerrar |
+| `POST /ops/{id}/relatorio/email` | `{"to": ["nome@orgao.gov.br"]}` (1 a 5 endereços) | `200 {"sent": 1}`; só o comando, até 20 endereços por operação por dia |
+| `POST /ops/{id}/encerrar` | — | `200 {"closed_at", "delete_after"}`; só o comando, com a operação aberta |
 
 **Fila do celular (`lote`).** O `id` de cada ponto e informe é um UUID criado no celular. Mandar de novo, ou pelo outro caminho, não duplica: volta em `accepted` como da primeira vez, e o celular pode tirar o item da fila. Um item com problema não segura os outros; o motivo vem em `rejected`:
 
@@ -516,6 +522,10 @@ Rotas da operação compartilhada. Toda resposta leva `Cache-Control: no-store`:
 - **Ponto:** `{"id", "type": "team" | "command" | "planned_front", "name" (opcional, até 40), "lat", "lon", "at"}`. O `at` é a hora do celular, com fuso (`Z` ou `-03:00`). Um ponto mantém a equipe e o tipo de quando foi criado; mandar de novo com `at` mais novo move o ponto, e com `at` mais velho não muda nada (o celular atrasado não desfaz a posição nova).
 - **Informe:** `{"id", "point_id", "at"}` e, opcionais, os campos da [RFC 0005](rfcs/0005-informe-de-campo.md): `status`, `behavior`, `spread`, `size`, `vegetation`, `threatened` (lista), `threatened_distance`, `reinforcement` (lista), `people` (0 a 5000), `extinguished_by`, `cause`, `structures` (lista) e `text` (até 280). Os valores são os da migration 008. Informe só entra, nunca muda: uma correção é um informe novo.
 - **Prazo:** cada item aceito empurra a data de apagar a operação para 90 dias depois.
+
+**Relatório.** O PDF traz o resumo para o ROI (as horas do primeiro informe de cada status, como apagou, o máximo de pessoas, causa, vegetação e estrutura atingida), um mapa com os pontos nas posições marcadas (sem imagem de fundo, com escala em km) e a linha do tempo de cada equipe, em horário de Brasília. O CSV tem um informe por linha, com `;` e BOM para o Excel em português abrir em colunas; um comentário que começa com `=`, `+`, `-` ou `@` ganha um `'` na frente, para a planilha não executá-lo. O e-mail vai pelo Resend com os dois arquivos anexos; os endereços não são guardados nem vão para o log. A contagem de 20 por dia fica na memória da API: reiniciar a API zera a conta do dia.
+
+**Encerrar.** A operação fecha: as sessões e os códigos das equipes de combate deixam de valer, e `estado` e `lote` passam a responder `401` também para o comando. A sessão do comando continua só para o relatório, até a operação ser apagada, 90 dias depois.
 
 **Estado (`estado`).** Traz as equipes sempre, e os pontos e informes recebidos depois de `desde`, em ordem de chegada. O mapa guarda o `server_time` de cada resposta e o manda na consulta seguinte. A API olha 10 s antes de `desde`, para não perder o que chegou durante a consulta anterior; o que vier repetido o celular reconhece pelo `id`.
 
@@ -561,6 +571,9 @@ Formato único:
 | 500 | `internal_error` | Qualquer outro. A mensagem não expõe detalhes do servidor |
 | 429 | `too_many_attempts` | `POST /ops/entrar`: 10 códigos errados do mesmo IP em uma hora. Traz `Retry-After` |
 | 503 | `field_unavailable` | `/ops`: informe de campo desligado ou sem banco |
+| 503 | `email_off` | `POST /ops/{id}/relatorio/email`: sem `RESEND_API_KEY`; o download continua |
+| 429 | `too_many_emails` | `POST /ops/{id}/relatorio/email`: a operação passaria de 20 endereços no dia |
+| 502 | `email_failed` | `POST /ops/{id}/relatorio/email`: o Resend não aceitou o envio; nada conta no limite |
 | 503 | `assistant_unavailable` | `POST /ask`: assistente desligado, todos os provedores falharam ou teto diário atingido |
 
 Área fora da cobertura **não** é erro: é `200` com `coverage.status = "none"`.

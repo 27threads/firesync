@@ -54,6 +54,26 @@ class PostgresFieldRepository:
                                                  AND o.encerrada_em IS NULL
                                                RETURNING {MEMBERSHIP}""", (now, token_hash)).fetchone())
 
+    def report_session(self, token_hash, now):
+        with self.pool.connection() as conn:
+            row = conn.execute(f"""UPDATE sessao s SET ultimo_uso = %s
+                                   FROM equipe e JOIN operacao o ON o.id = e.operacao_id
+                                   WHERE s.token_hash = %s AND e.id = s.equipe_id
+                                   RETURNING {MEMBERSHIP}, o.criada_em, o.encerrada_em""", (now, token_hash)).fetchone()
+        if row is None:
+            return None
+        found = membership(row[:5])
+        found['operation'] |= {'created': iso(row[5]), 'closed': iso(row[6]) if row[6] else None}
+        return found
+
+    def close_operation(self, operation_id, now, expires):
+        with self.pool.connection() as conn:
+            conn.execute('UPDATE operacao SET encerrada_em = %s, apagar_em = %s WHERE id = %s',
+                         (now, expires, operation_id))
+            conn.execute("""DELETE FROM sessao s USING equipe e
+                            WHERE e.id = s.equipe_id AND e.operacao_id = %s AND e.papel <> 'comando'""",
+                         (operation_id,))
+
     def add_team(self, operation_id, name, role, code_hash) -> UUID:
         with self.pool.connection() as conn:
             return conn.execute('INSERT INTO equipe (operacao_id, nome, papel, codigo_hash) VALUES (%s, %s, %s, %s) '
