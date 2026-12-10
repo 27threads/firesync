@@ -1082,6 +1082,22 @@
   text-shadow: 0 0 3px #000000, 0 0 2px #000000;
 }
 
+/* Nomes das cidades: o texto fica centrado no ponto do lugar, com o mesmo halo escuro das siglas dos estados. */
+.hm-place-label span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #000000, 0 0 2px #000000, 0 0 1px #000000;
+}
+
+.hm-place-label--city span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
 /* Camadas para o combate: vento, estradas e inclinação, empilhadas acima da coluna do zoom (cinco botões de 32 px, até 178 px do pé). */
 .hm-layers {
   position: absolute;

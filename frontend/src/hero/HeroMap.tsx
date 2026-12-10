@@ -4,7 +4,8 @@ import { fetchRecentDetections } from '../api/client';
 import type { GeoJsonPolygon, PriorityCell, RecentDetectionsHexagonsResponse, RecentDetectionsResponse, RecentPointFeature } from '../api/types';
 import { loadLeafletWithGeoman } from '../controls/leafletLoader';
 import { SURFACE_VIEW } from './globeTransition';
-import { loadRoads, paintRoadNames, paintRoads, ROAD_NAMES_MIN_ZOOM, ROAD_OPACITY, ROADS_MIN_ZOOM, sourceTile } from './roads';
+import { pickPlaces, placesOfTile, PLACES_MIN_ZOOM, tilesInView } from './places';
+import { loadRoads, paintRoadNames, paintRoads, ROAD_NAMES_MIN_ZOOM, ROAD_OPACITY, ROADS_MAX_DATA_ZOOM, ROADS_MIN_ZOOM, sourceTile } from './roads';
 import { BASEMAP, basemapUrlAt } from './basemap';
 import {
   COUNT_GRADIENT,
@@ -340,6 +341,54 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     backdropLayer.current?.remove();
     tileLayer.current = layer;
     backdropLayer.current = backdrop;
+  }, [ready]);
+
+  // Nomes das cidades por cima do satélite, sem precisar ligar as estradas: capitais a partir do zoom 6, cidades do 7
+  // e vilas do 10. Quando dois nomes se cobririam, fica o mais importante.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    if (!map.getPane('hm-place-names')) {
+      const pane = map.createPane('hm-place-names');
+      pane.style.zIndex = '640';
+      pane.style.pointerEvents = 'none';
+    }
+    const group = L.layerGroup().addTo(map);
+    let round = 0;
+    const draw = () => {
+      const mine = ++round;
+      const zoom = map.getZoom();
+      if (zoom < PLACES_MIN_ZOOM) {
+        group.clearLayers();
+        return;
+      }
+      const z = Math.min(ROADS_MAX_DATA_ZOOM, Math.floor(zoom));
+      const b = map.getBounds();
+      const tiles = tilesInView({ north: b.getNorth(), south: b.getSouth(), west: b.getWest(), east: b.getEast() }, z).slice(0, 40);
+      void Promise.all(tiles.map((t) => loadRoads(t.z, t.x, t.y).then((tile) => placesOfTile(tile.places, t.z, t.x, t.y)).catch(() => [])))
+        .then((lists) => {
+          if (mine !== round) return;
+          const picked = pickPlaces(lists.flat(), zoom, (lat, lon) => map.latLngToContainerPoint([lat, lon]));
+          group.clearLayers();
+          for (const place of picked) {
+            const big = place.capital > 0 || place.cls === 'city';
+            L.marker([place.lat, place.lon], {
+              pane: 'hm-place-names',
+              icon: L.divIcon({ className: `hm-place-label${big ? ' hm-place-label--city' : ''}`, html: `<span>${escape(place.name)}</span>`, iconSize: [0, 0] }),
+              interactive: false,
+              keyboard: false,
+            }).addTo(group);
+          }
+        });
+    };
+    draw();
+    map.on('moveend', draw);
+    return () => {
+      round++;
+      map.off('moveend', draw);
+      group.remove();
+    };
   }, [ready]);
 
   // Ao ficar ativo (e ao carregar), o mapa mede de novo o espaço que ocupa.
