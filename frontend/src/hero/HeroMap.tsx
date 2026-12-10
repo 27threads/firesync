@@ -1446,7 +1446,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
                         </p>
                         {cells.length > limit && (
                           <button type="button" className="hm-more" onClick={() => setGroupShown((g) => ({ ...g, [tier]: limit + PAGE }))}>
-                            See {PAGE} more
+                            {`Ver mais ${PAGE}`}
                           </button>
                         )}
                       </>
@@ -1464,7 +1464,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
                 )}
                 {triage.length > shown && (
                   <button type="button" className="hm-more" onClick={() => setShown((n) => n + PAGE)}>
-                    See {PAGE} more
+                    {`Ver mais ${PAGE}`}
                   </button>
                 )}
               </>
