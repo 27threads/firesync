@@ -1,6 +1,6 @@
 # RFC 0005: Informe de campo (entrada das equipes, operação compartilhada e uso sem sinal)
 
-- **Status:** Proposta. A primeira rodada de respostas do Weberson (09/12/2026) já entrou; faltam as perguntas no fim
+- **Status:** Proposta do Weberson (10/12/2026), esperando a aprovação do Mateus no PR antes do merge
 - **Autor:** Claude Code, a pedido do Weberson
 - **Data:** 2026-12-09
 
@@ -28,6 +28,10 @@ Hoje a API **só lê** o banco: o usuário `firesync_api` tem só `SELECT` ([ban
 | 09/12/2026 | Entrar tem que ser fácil. **Nada de e-mail com link** para a equipe | Weberson |
 | 09/12/2026 | A operação **nunca fica aberta a todos**: só quem entrou com o código dela vê os pontos e os informes | Weberson |
 | 09/12/2026 | Os campos do informe saem de pesquisa (seção "O que a equipe informa") | Weberson |
+| 10/12/2026 | **Qualquer pessoa cria uma operação** no site, com limite por IP; sem convite | Weberson |
+| 10/12/2026 | Os dados da operação são **apagados 90 dias depois de encerrar** | Weberson |
+| 10/12/2026 | Relatório por **download (PDF e CSV)**; envio por e-mail só se um serviço de envio for contratado depois | Weberson |
+| 10/12/2026 | Os **campos do informe** ficam como na tabela de "O que a equipe informa" | Weberson |
 
 ## Objetivos / Não-objetivos
 
@@ -68,7 +72,7 @@ Para entrar, o celular precisa de sinal uma vez, por isso o melhor é entrar ain
 
 ### Quem cria uma operação
 
-Uma das perguntas abertas. Hoje a proposta é: **qualquer pessoa no site cria**, porque a operação já é fechada (só entra quem tem o código) e há limite por IP contra abuso. A alternativa é só criar quem recebeu um convite da equipe do firesync, depois de cadastrar o órgão ou a brigada (Prevfogo, ICMBio, bombeiros, brigada voluntária): mais controle, mas cada novo comandante depende de a equipe do firesync responder.
+Decidido em 10/12: **qualquer pessoa no site cria**, porque a operação já é fechada (só entra quem tem o código) e há limite por IP contra abuso. A alternativa descartada era só criar quem recebesse um convite da equipe do firesync, depois de cadastrar o órgão ou a brigada (Prevfogo, ICMBio, bombeiros, brigada voluntária): mais controle, mas cada novo comandante dependeria de a equipe do firesync responder.
 
 ### O que a equipe informa (pesquisa)
 
@@ -115,11 +119,11 @@ O único texto que pode ter dado pessoal é o comentário livre (por exemplo, se
 
 ### Quanto tempo guardar e o relatório
 
-Proposta (pergunta em aberto):
+Decidido em 10/12:
 - Ao encerrar, o comandante toca em **"Baixar relatório"** e recebe:
   - um **PDF** com o mapa, a linha do tempo de cada equipe e o resumo no formato do ROI;
   - um **CSV** com todos os informes.
-- **Enviar por e-mail**, opcional: o comandante digita o endereço na hora, o relatório sai e o endereço **não fica guardado**. Exige contratar um serviço de envio de e-mail; o download funciona sem ele, e o arquivo pode ir pelo WhatsApp.
+- **Enviar por e-mail** fica para depois, só se um serviço de envio de e-mail for contratado. Nesse caso, o comandante digita o endereço na hora e o endereço **não fica guardado**. Até lá, o arquivo baixado pode ir pelo WhatsApp.
 - Depois de encerrar, os dados ficam **90 dias** para baixar de novo e para o ROI (o ROI fecha até 72 horas depois da extinção). Depois disso, tudo da operação é apagado.
 
 ### Dados (migration `008_informe_campo.sql`)
@@ -192,7 +196,7 @@ Proposta (pergunta em aberto):
 
 ## Plano de implementação (um PR por passo, testes antes do código)
 
-1. **Esta RFC aprovada,** com as respostas às perguntas abaixo.
+1. **Esta RFC aprovada** pelo Mateus no PR.
 2. **Banco:** migration 008, o papel `firesync_campo` e a limpeza no prazo; testes de integração com PostGIS.
 3. **API:** criar operação, entrar, equipes e trocar código; testes de contrato.
 4. **API:** `estado` e `lote` idempotente; testes de contrato e de integração.
@@ -203,9 +207,6 @@ Proposta (pergunta em aberto):
 9. **Front:** service worker para abrir o mapa sem sinal.
 10. **Deploy:** aplicar a migration na VPS e a variável do papel novo no `.env` (passos no [deploy.md](../deploy.md)).
 
-## Perguntas em aberto (decisão do Weberson)
+## Revisão
 
-1. **Quem cria uma operação:** qualquer pessoa no site (recomendado, porque a operação já é fechada pelo código), ou só quem recebeu convite da equipe do firesync?
-2. **Prazo:** apagar 90 dias depois de encerrar está bom?
-3. **E-mail do relatório:** só o download (PDF e CSV, que vão pelo WhatsApp), ou também o envio por e-mail, que exige contratar um serviço de envio?
-4. **Campos do informe:** a tabela acima serve, ou tira ou põe algum?
+O Weberson aprovou a proposta em 10/12/2026 e pediu a aprovação do Mateus no PR antes do merge. Nenhum passo do plano começa antes do merge desta RFC.
