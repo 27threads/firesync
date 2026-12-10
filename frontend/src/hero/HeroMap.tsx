@@ -45,7 +45,7 @@ import { fetchAccess, type Access } from './access';
 import { cardHtml } from './fireCardHtml';
 import { outlineOf, outlineUrl } from './areaPlaces';
 import { browserStorage, loadView, saveView, type StartChoice } from './startView';
-import { loadRole, meMarkerHtml, ROLE_LABEL, saveRole, toMyPosition, type MyPosition, type Role } from './myLocation';
+import { meMarkerHtml, toMyPosition, type MyPosition } from './myLocation';
 import { HINT_MS, wheelGate } from './wheelGesture';
 import { PinCard } from './PinCard';
 import { PIN_DROP_SIZE, PIN_LABEL, addUpdate, loadPins, pinMarkerHtml, pinName, savePins, type Pin, type PinKind } from './pins';
@@ -94,6 +94,8 @@ const SLOPE_MIN_ZOOM = 10;
 type MapLayerId = 'wind' | 'roads' | 'slope';
 /** Zoom of a shared link: the whole resolution 4 cell (about 42 km across) and its neighbours. */
 const LINK_ZOOM = 8;
+/** Ao ir até a pessoa, o mapa chega perto o bastante para ver as ruas e os nomes em volta. */
+const ME_ZOOM = 12;
 const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n);
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Popup text for a click on the map. Every value is escaped before it becomes HTML. */
@@ -142,7 +144,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   const pinDragStart = useRef<{ x: number; y: number } | null>(null);
   const pinDropped = useRef(false);
   // Onde a pessoa está (GPS do aparelho), como centro de comando ou equipe em campo. Fica só neste aparelho.
-  const [role, setRole] = useState<Role | null>(() => loadRole(window.localStorage));
   const [locating, setLocating] = useState(false);
   const [me, setMe] = useState<MyPosition | null>(null);
   const [meError, setMeError] = useState('');
@@ -972,9 +973,9 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     map.setView([item.center[1], item.center[0]], Math.max(map.getZoom(), item.lengthKm === undefined ? 8 : 11), { animate: false });
   }, []);
 
-  // GPS: o centro de comando pega a posição uma vez (é um posto fixo); a equipe em campo acompanha enquanto anda.
+  // GPS: acompanha a pessoa enquanto ela anda (no posto, em campo, a caminho ou voltando), só neste aparelho.
   useEffect(() => {
-    if (!locating || !role) return;
+    if (!locating) return;
     if (!('geolocation' in navigator)) {
       setMeError('Este navegador não dá a localização.');
       setMePanel(true);
@@ -983,23 +984,19 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     }
     const ok = (p: GeolocationPosition) => {
       setMeError('');
-      setMe(toMyPosition(p, role));
+      setMePanel(false);
+      setMe(toMyPosition(p));
     };
     const fail = (e: GeolocationPositionError) => {
       setMePanel(true);
       setMeError(e.code === e.PERMISSION_DENIED ? 'Sem permissão para a localização. Libere nas configurações do navegador.' : 'Não foi possível achar sua posição agora.');
       if (e.code === e.PERMISSION_DENIED) setLocating(false);
     };
-    const options = { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 };
-    if (role === 'command') {
-      navigator.geolocation.getCurrentPosition(ok, fail, options);
-      return;
-    }
-    const id = navigator.geolocation.watchPosition(ok, fail, options);
+    const id = navigator.geolocation.watchPosition(ok, fail, { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 });
     return () => navigator.geolocation.clearWatch(id);
-  }, [locating, role]);
+  }, [locating]);
 
-  // Desenha a posição: o posto de comando ou o ponto da equipe com o círculo de precisão do GPS.
+  // Desenha a posição: o ponto azul com o círculo de precisão do GPS. Na primeira leitura, o mapa vai até lá.
   useEffect(() => {
     meRef.current = locating ? me : null;
     const L = leafletRef.current;
@@ -1008,18 +1005,17 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     if (!L || !map || !group) return;
     group.clearLayers();
     if (!locating || !me) return;
-    if (me.role === 'field' && me.accuracyM > 15)
+    if (me.accuracyM > 15)
       L.circle([me.lat, me.lon], { radius: me.accuracyM, color: '#2563eb', weight: 1, fillColor: '#2563eb', fillOpacity: 0.12, interactive: false }).addTo(group);
-    const size: [number, number] = me.role === 'command' ? [34, 34] : [22, 22];
     L.marker([me.lat, me.lon], {
-      icon: L.divIcon({ className: 'hm-me-icon', html: meMarkerHtml(me.role, me.headingDeg), iconSize: size, iconAnchor: [size[0] / 2, size[1] / 2] }),
+      icon: L.divIcon({ className: 'hm-me-icon', html: meMarkerHtml(me.headingDeg), iconSize: [22, 22], iconAnchor: [11, 11] }),
       keyboard: false,
       zIndexOffset: 1000,
-      title: me.role === 'command' ? 'Centro de comando: você' : 'Equipe em campo: você',
+      title: 'Você está aqui',
     }).addTo(group);
     if (!meCentered.current) {
       meCentered.current = true;
-      map.setView([me.lat, me.lon], Math.max(map.getZoom(), 10), { animate: false });
+      map.setView([me.lat, me.lon], Math.max(map.getZoom(), ME_ZOOM), { animate: false });
     }
   }, [me, locating, ready]);
 
@@ -1089,23 +1085,28 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     setPinOpen(id);
   };
 
-  const startLocating = (next: Role) => {
-    saveRole(window.localStorage, next);
-    setRole(next);
-    setMe(null);
+  // O botão de localização só leva o mapa até a pessoa: na primeira vez liga o GPS; depois, volta para onde ela está.
+  const goToMe = () => {
     setMeError('');
+    setMePanel(false);
+    const map = mapRef.current;
+    if (locating && me && map) {
+      map.setView([me.lat, me.lon], Math.max(map.getZoom(), ME_ZOOM), { animate: false });
+      return;
+    }
     meCentered.current = false;
     setLocating(true);
-    setMePanel(false);
   };
 
-  // A escolha da abertura: ir até a pessoa (pelo GPS, como equipe em campo se ela ainda não disse o papel), ao lugar
-  // buscado ou ao Brasil inteiro.
+  // A escolha da abertura: ir até a pessoa (pelo GPS), ao lugar buscado ou ao Brasil inteiro.
   const started = useRef<StartChoice | null>(null);
+  // A pessoa já tocou em "Ir para onde estou" com a abertura ainda saindo: a escolha da abertura não passa por cima.
+  const askedForMe = useRef(false);
   useEffect(() => {
     if (!start || !ready || started.current === start) return;
     started.current = start;
-    if (start.kind === 'me') startLocating(role ?? 'field');
+    if (askedForMe.current) return;
+    if (start.kind === 'me') goToMe();
     else if (start.kind === 'place') goToPlace(start.place);
     else mapRef.current?.setView([SURFACE_VIEW.latitude, SURFACE_VIEW.longitude], SURFACE_VIEW.zoom, { animate: false });
   }, [start, ready]);
@@ -1563,11 +1564,11 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           className={locating ? 'hm-zoom__on' : undefined}
           onClick={() => {
             closePinCard();
-            setMePanel((open) => !open);
+            askedForMe.current = true;
+            goToMe();
           }}
-          aria-expanded={mePanel}
-          aria-label="Mostrar onde estou"
-          title="Mostrar onde estou"
+          aria-label="Ir para onde estou"
+          title="Ir para onde estou"
         >
           <Icon name="locate-fixed" size={20} />
         </button>
@@ -1610,44 +1611,13 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         </div>
       )}
 
-      {mePanel && (
+      {mePanel && meError && (
         <section className="hm-me-panel" aria-label="Onde estou">
           <button type="button" className="hm-me-panel__close" onClick={() => setMePanel(false)} aria-label="Fechar">
             <Icon name="x" size={16} />
           </button>
           <h3>Onde estou</h3>
-          {locating && role ? (
-            <>
-              <p>
-                {`Você aparece como ${ROLE_LABEL[role].toLowerCase()}.`}{' '}
-                {me ? `Precisão do GPS: ~${Math.round(me.accuracyM)} m.` : 'Buscando sua posição…'}
-              </p>
-              <button type="button" onClick={() => startLocating(role === 'command' ? 'field' : 'command')}>
-                {role === 'command' ? 'Trocar para equipe em campo' : 'Trocar para centro de comando'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLocating(false);
-                  setMe(null);
-                  setMePanel(false);
-                }}
-              >
-                Parar de mostrar
-              </button>
-            </>
-          ) : (
-            <>
-              <p>Mostra no mapa onde você está e a distância até cada fogo. A posição fica só neste aparelho.</p>
-              <button type="button" className={role === 'command' ? 'hm-me-panel__last' : undefined} onClick={() => startLocating('command')}>
-                <Icon name="flag" size={16} /> Estou no centro de comando
-              </button>
-              <button type="button" className={role === 'field' ? 'hm-me-panel__last' : undefined} onClick={() => startLocating('field')}>
-                <Icon name="locate-fixed" size={16} /> Estou em campo, com a equipe
-              </button>
-            </>
-          )}
-          {meError && <p className="hm-me-panel__error">{meError}</p>}
+          <p className="hm-me-panel__error">{meError}</p>
         </section>
       )}
 

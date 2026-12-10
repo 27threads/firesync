@@ -141,4 +141,16 @@ test.describe('com a localização liberada', () => {
     const vista = await page.evaluate(() => localStorage.getItem('firesync.vista'));
     expect(vista).toMatch(/^-10\.18,-48\.33,/);
   });
+
+  test('A9: o botão de localização no mapa só leva o mapa até a pessoa, sem pedir se ela é comando ou equipe', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Ver o Brasil inteiro' }).click();
+    await expect(page.getByRole('dialog', { name: 'Quer ver o fogo perto de você?' })).toBeHidden();
+    await page.getByRole('button', { name: 'Ir para onde estou' }).click();
+    await expect(page.locator('.hm-me')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('region', { name: 'Onde estou' })).toHaveCount(0);
+    await expect(page.locator('.hm-pin-card')).toHaveCount(0);
+    // O mapa vai até a pessoa e chega perto (zoom 12 ou mais), guardando a vista: "lat,lon,zoom".
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('firesync.vista'))).toMatch(/^-10\.18,-48\.33,(1[2-9]|[2-9]\d)/);
+  });
 });
