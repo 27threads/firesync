@@ -33,7 +33,7 @@ export interface FireCardInput {
   access?: Pending<Access>;
   cell?: CellContext | null;
   /** Onde a pessoa está, se ela pediu para mostrar no mapa. */
-  me?: Pick<MyPosition, 'lat' | 'lon' | 'role'> | null;
+  me?: Pick<MyPosition, 'lat' | 'lon'> | null;
   /** Quando o clique foi numa frente de vários pixels: o resumo dela. `point` é o pixel mais recente da frente. */
   front?: FrontSummary;
 }
@@ -175,9 +175,8 @@ export function powerTiles(p: Pick<RecentPointProperties, 'frp' | 'confidence' |
 }
 
 /** Distância e rumo de quem está usando o mapa até o fogo. */
-export function fromMeLine(me: Pick<MyPosition, 'lat' | 'lon' | 'role'>, lat: number, lon: number): string {
-  const who = me.role === 'command' ? 'do centro de comando' : 'de você';
-  return `A ${distanceText(distanceM(me.lat, me.lon, lat, lon))} ${who}, para ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`;
+export function fromMeLine(me: Pick<MyPosition, 'lat' | 'lon'>, lat: number, lon: number): string {
+  return `A ${distanceText(distanceM(me.lat, me.lon, lat, lon))} de você, para ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`;
 }
 
 const nearestText = (n: Nearest) => `${n.label}, a ${distanceText(n.distanceM)} para ${compassWord(n.bearingDeg)}`;

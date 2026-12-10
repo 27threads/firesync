@@ -208,21 +208,9 @@
   "'Este navegador não dá a localização.'": "'This browser does not provide your location.'",
   "'Sem permissão para a localização. Libere nas configurações do navegador.'": "'No permission for your location. Allow it in the browser settings.'",
   "'Não foi possível achar sua posição agora.'": "'Could not find your position right now.'",
-  "'Centro de comando: você'": "'Command post: you'",
-  "'Equipe em campo: você'": "'Field crew: you'",
-  "\"Mostrar onde estou\"": "\"Show where I am\"",
   "\"Onde estou\"": "\"Where I am\"",
   "\"Fechar\"": "\"Close\"",
   ">Onde estou": "Where I am",
-  "`Você aparece como ${ROLE_LABEL[role].toLowerCase()}.`": "`You show up as ${ROLE_LABEL[role].toLowerCase()}.`",
-  "`Precisão do GPS: ~${Math.round(me.accuracyM)} m.`": "`GPS accuracy: ~${Math.round(me.accuracyM)} m.`",
-  "'Buscando sua posição…'": "'Finding your position…'",
-  "'Trocar para equipe em campo'": "'Switch to field crew'",
-  "'Trocar para centro de comando'": "'Switch to command post'",
-  ">Parar de mostrar": "Stop showing",
-  ">Mostra no mapa onde você está e a distância até cada fogo. A posição fica só neste aparelho.": "Shows where you are on the map and the distance to each fire. Your position stays on this device only.",
-  ">Estou no centro de comando": "I am at the command post",
-  ">Estou em campo, com a equipe": "I am in the field, with the crew",
   ">Mais opções": "More options",
   "\"Mais opções de área\"": "\"More area options\"",
   "`Região ${place.name}`": "`${place.name} region`",
@@ -231,7 +219,9 @@
   "\"Marcar um ponto: arraste o pino até o lugar no mapa\"": "\"Mark a spot: drag the pin to the place on the map\"",
   "\"Arraste o pino até o lugar no mapa\"": "\"Drag the pin to the place on the map\"",
   "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'",
-  "`Ver mais ${PAGE}`": "`See ${PAGE} more`"
+  "`Ver mais ${PAGE}`": "`See ${PAGE} more`",
+  "\"Ir para onde estou\"": "\"Go to where I am\"",
+  "'Você está aqui'": "'You are here'"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -357,9 +347,6 @@
   "'Próximas 48 h e luz do dia'": "'Next 48 h and daylight'",
   "'Previsão e pôr do sol'": "'Forecast and sunset'",
   "'Previsão e sol: Open-Meteo (GFS/NOAA). O pior de cada janela: o vento mais forte e o ar mais seco.'": "'Forecast and sun: Open-Meteo (GFS/NOAA). The worst of each window: the strongest wind and the driest air.'",
-  "'do centro de comando'": "'from the command post'",
-  "'de você'": "'from you'",
-  "`A ${distanceText(distanceM(me.lat, me.lon, lat, lon))} ${who}, para ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`": "`${distanceText(distanceM(me.lat, me.lon, lat, lon))} ${who}, to the ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`",
   "`Atualização mais recente · GOES-19 · ${agoLabel(g.checked_utc, now)}`": "`Latest update · GOES-19 · ${agoLabel(g.checked_utc, now)}`",
   "`GOES-19 · ${g.checked_utc ? `última leitura ${agoLabel(g.checked_utc, now)}` : 'sem leitura recente'}`": "`GOES-19 · ${g.checked_utc ? `last reading ${agoLabel(g.checked_utc, now)}` : 'no recent reading'}`",
   "` (~${num(g.last_fire_mw, g.last_fire_mw < 10 ? 1 : 0)} MW no pixel de 2 a 3 km)`": "` (~${num(g.last_fire_mw, g.last_fire_mw < 10 ? 1 : 0)} MW in the 2 to 3 km pixel)`",
@@ -382,7 +369,8 @@
   "`${front ? 'Última passagem do VIIRS' : 'Visto pelo VIIRS'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, horário de Brasília)`": "`${front ? 'Last VIIRS pass' : 'Seen by VIIRS'} ${agoLabel(p.acquired_utc, now)} (${brasiliaLabel(p.acquired_utc)}, Brasília time)`",
   "`Satélites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' e ')} (VIIRS, pixel de 375 m, duas passagens por dia) · área estimada a partir dos pixels com fogo, não o limite do que queimou`": "`Satellites ${front.satellites.map((s) => SATELLITE_NAME[s] ?? s).join(' and ')} (VIIRS, 375 m pixel, two passes a day) · area estimated from the pixels with fire, not the edge of what burned`",
   "`Satélite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS, pixel de 375 m), de ${p.daynight === 'D' ? 'dia' : 'noite'} · confiança ${CONFIDENCE[p.confidence] ?? p.confidence}`": "`Satellite ${SATELLITE_NAME[p.satellite] ?? p.satellite} (VIIRS, 375 m pixel), ${p.daynight === 'D' ? 'daytime' : 'nighttime'} · ${CONFIDENCE[p.confidence] ?? p.confidence} confidence`",
-  "' · Em destaque acima: GOES-19 (NOAA), a cada 10 min, menos detalhado'": "' · Highlighted above: GOES-19 (NOAA), every 10 min, less detailed'"
+  "' · Em destaque acima: GOES-19 (NOAA), a cada 10 min, menos detalhado'": "' · Highlighted above: GOES-19 (NOAA), every 10 min, less detailed'",
+  "`A ${distanceText(distanceM(me.lat, me.lon, lat, lon))} de você, para ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`": "`${distanceText(distanceM(me.lat, me.lon, lat, lon))} from you, to the ${compassWord(bearingDeg(me.lat, me.lon, lat, lon))}`"
  },
  "src/hero/heroMapModel.ts": {
   "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'L' : 'O'}": "${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}",
@@ -578,9 +566,8 @@
   "`Próxima passagem do VIIRS: entre ${brasiliaClock(w.from)} e ${brasiliaClock(w.to)} (Brasília), estimada pela órbita`": "`Next VIIRS pass: between ${brasiliaClock(w.from)} and ${brasiliaClock(w.to)} (Brasília time), estimated from the orbit`"
  },
  "src/hero/myLocation.ts": {
-  "{ command: 'Centro de comando', field: 'Equipe em campo' }": "{ command: 'Command post', field: 'Field crew' }",
-  "<span>Comando</span>": "<span>Command</span>",
-  "<span>Você</span>": "<span>You</span>"
+  "<span>Você</span>": "<span>You</span>",
+  "title=\"Você\"": "title=\"You\""
  },
  "src/hero/Welcome.tsx": {
   ">firesync · NASA Space Apps 2026": "firesync · NASA Space Apps 2026",
