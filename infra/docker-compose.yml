@@ -29,6 +29,8 @@ services:
       RISK_MAX_AGE_DAYS: ${RISK_MAX_AGE_DAYS:-2}   # notas de risco mais velhas que isso somem do mapa
       ASSISTANT_PROVIDERS: ${ASSISTANT_PROVIDERS:-}   # vazio = assistente desligado (RFC 0004)
       ASSISTANT_DAILY_LIMIT: ${ASSISTANT_DAILY_LIMIT:-500}
+      # Informe de campo (RFC 0005): papel firesync_campo do docs/banco.md. Sem CAMPO_DB_PASSWORD, só /ops fica desligado
+      FIELD_DATABASE_URL: postgresql://firesync_campo:${CAMPO_DB_PASSWORD:-}@db:5432/firesync
     depends_on:
       db:
         condition: service_healthy

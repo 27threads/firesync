@@ -60,6 +60,8 @@ docker compose exec -T db psql -U firesync -d firesync < ../data-pipeline/migrat
 docker compose up -d --build job-nrt
 ```
 
+Depois, com `CAMPO_DB_PASSWORD` no `.env`, `docker compose up -d --build api` liga as rotas `/ops`. Sem a senha, ou com o papel ainda não criado, a API sobe normal, só com o informe de campo desligado (`503 field_unavailable` e o motivo no log).
+
 O log do `job-nrt` passa a ter `field_operations_deleted` em toda rodada, com quantas operações foram apagadas.
 
 **Job de risco:** o serviço `job-risco` usa a mesma imagem do `job-nrt` e roda `risco_celulas.py --gravar` uma vez por dia: treina o modelo, pontua as células e grava em `risco_celulas`. As faixas vêm do `config/risk_rules.json`, montado só para leitura. A API esconde notas mais velhas que `RISK_MAX_AGE_DAYS` dias (padrão 2, tabela de variáveis no [backend/README.md](../backend/README.md)). Na VPS o `.env` usa 10: o job grava uma nota por dia, e o valor maior só pesa se ele parar de rodar. Primeira rodada na VPS em 15/11: 1,2 milhão de linhas de treino e 4.608 células gravadas para 14/11. Parado, o container usa 47 MiB; o pico de RAM durante a rodada não foi medido.

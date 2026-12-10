@@ -33,3 +33,28 @@ class RateLimiter:
             for key in keys:
                 buckets[key].append(now)
             return 0
+
+
+class FailedAttempts:
+    """Locks an address for `seconds` after `limit` failures inside that window (wrong join codes)."""
+
+    def __init__(self, limit, seconds, clock):
+        self.limit, self.seconds, self.clock = limit, seconds, clock
+        self.failures = {}
+        self.lock = Lock()
+
+    def retry_after(self, ip):
+        with self.lock:
+            now = self.clock()
+            for address in [address for address, times in self.failures.items() if times[-1] <= now - self.seconds]:
+                del self.failures[address]  # nothing left inside the window: forget the address
+            times = self.failures.get(ip)
+            if not times:
+                return 0
+            while times[0] <= now - self.seconds:
+                times.popleft()
+            return max(1, ceil(times[0] + self.seconds - now)) if len(times) >= self.limit else 0
+
+    def failed(self, ip):
+        with self.lock:
+            self.failures.setdefault(ip, deque()).append(self.clock())
