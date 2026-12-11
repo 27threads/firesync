@@ -9,8 +9,9 @@ function loadIndexHtml(file = 'index.html'): Document {
 
 describe('index.html (static page shell)', () => {
   const doc = loadIndexHtml();
-  // O Método está na página própria (metodo/index.html) desde a fase 1.
+  // O Método está na página própria (metodo/index.html) desde a fase 1; os créditos e o histórico completo, na de Dados (RFC 0007).
   const methodDoc = loadIndexHtml('metodo/index.html');
+  const dataDoc = loadIndexHtml('dados/index.html');
 
   it('está em português, com título e meta description', () => {
     expect(doc.documentElement.lang).toBe('pt-BR');
@@ -25,16 +26,18 @@ describe('index.html (static page shell)', () => {
     expect(credit?.textContent).toMatch(/NASA FIRMS/);
   });
 
-  it('has a Dados e créditos section; the Método has its own page, linked from the menu', () => {
-    const headings = Array.from(doc.querySelectorAll('h2')).map((h) => h.textContent);
-    expect(headings).not.toContain('Método');
-    expect(headings).toContain('Dados e créditos');
+  it('o Método e os Dados têm páginas próprias, ligadas pelo menu; a página do mapa não tem mais o histórico embaixo', () => {
     expect(doc.getElementById('method')).toBeNull();
+    expect(doc.getElementById('explore')).toBeNull();
+    expect(doc.getElementById('credits')).toBeNull();
     expect(doc.querySelector('.masthead__nav a[href="metodo/"]')?.textContent).toBe('Método');
+    expect(doc.querySelector('.masthead__nav a[href="dados/"]')?.textContent).toBe('Dados');
+    const dataHeadings = Array.from(dataDoc.querySelectorAll('h2')).map((h) => h.textContent);
+    expect(dataHeadings).toContain('Dados e créditos');
   });
 
   it('lists every data source and mapping library in Data & credits', () => {
-    const credits = doc.getElementById('credits')?.textContent ?? '';
+    const credits = dataDoc.getElementById('credits')?.textContent ?? '';
     for (const source of [
       'NASA FIRMS',
       'MODIS C6.1',
@@ -58,14 +61,14 @@ describe('index.html (static page shell)', () => {
   });
 
   it('declares every AI tool listed in the README, not only one', () => {
-    const credits = doc.getElementById('credits')?.textContent ?? '';
+    const credits = dataDoc.getElementById('credits')?.textContent ?? '';
     for (const tool of ['Claude Code', 'OpenAI Codex', 'Antigravity', 'Lovable']) {
       expect(credits).toContain(tool);
     }
   });
 
   it('counts detections, never fires', () => {
-    const text = doc.body.textContent ?? '';
+    const text = dataDoc.body.textContent ?? '';
     expect(text).not.toMatch(/\bnúmero de incêndios\b/i);
     expect(text).toMatch(/detecções/i);
   });
@@ -130,23 +133,30 @@ describe('index.html (static page shell)', () => {
   });
 
   it('credits NASA MCD64A1 in Data & credits', () => {
-    const credits = doc.getElementById('credits')?.textContent ?? '';
+    const credits = dataDoc.getElementById('credits')?.textContent ?? '';
     expect(credits).toContain('MCD64A1');
   });
 
-  it('has the mount point for the interactive tool', () => {
-    expect(doc.getElementById('tool-root')).not.toBeNull();
+  it('a página de Dados tem o ponto de montagem do histórico, o h1 próprio e só o script dela', () => {
+    expect(dataDoc.getElementById('tool-root')).not.toBeNull();
+    expect(doc.getElementById('tool-root')).toBeNull();
+    expect(dataDoc.querySelector('h1')?.textContent).toBe('Dados por área');
+    expect(dataDoc.querySelectorAll('h1')).toHaveLength(1);
+    const scripts = Array.from(dataDoc.querySelectorAll('script[type="module"]')).map((s) => s.getAttribute('src'));
+    expect(scripts).toEqual(['/src/dataPage.tsx']);
+    expect(dataDoc.querySelector('.masthead__nav a[aria-current="page"]')?.getAttribute('href')).toBe('./');
+    expect(dataDoc.querySelector('.lang-switch')?.getAttribute('href')).toBe('/en/dados/');
   });
 
   it('abre no mapa do fogo: o mapa é a primeira seção, com o h1 da página, e o Sobre é só texto (o globo é a abertura)', () => {
     const sections = Array.from(doc.querySelectorAll('main > *')).map((el) => el.id);
-    expect(sections.slice(0, 3)).toEqual(['top', 'explore', 'about']);
+    expect(sections.slice(0, 2)).toEqual(['top', 'about']);
     expect(doc.querySelector('#top #map-root')).not.toBeNull();
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(doc.querySelector('#top h1')).not.toBeNull();
     expect(doc.querySelector('#about #opening-root')).not.toBeNull();
     const nav = Array.from(doc.querySelectorAll('.masthead__nav a')).map((a) => a.getAttribute('href'));
-    expect(nav).toEqual(['#top', '#explore', '#about', 'metodo/', '#credits']);
+    expect(nav).toEqual(['#top', '#about', 'metodo/', 'dados/']);
   });
 
   it('fala com quem combate o fogo, não pergunta se o fogo é normal', () => {

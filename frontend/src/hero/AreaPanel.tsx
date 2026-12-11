@@ -16,7 +16,7 @@ type State = { kind: 'idle' | 'loading' } | { kind: 'ready'; data: CalendarRespo
 interface Props {
   target: PanelArea;
   onClose: () => void;
-  onAllYears: (area: AreaInput) => void;
+  onAllYears: (area: AreaInput, label: string) => void;
 }
 
 export function AreaPanel({ target, onClose, onAllYears }: Props) {
@@ -73,7 +73,7 @@ export function AreaPanel({ target, onClose, onAllYears }: Props) {
               <p className="hm-area__source">
                 {years > 0 ? `Temporada: mediana de ${years} anos completos (2012–${lastYear - 1}).` : 'Sem anos completos para a temporada.'} <span>Focos do VIIRS, NASA FIRMS.</span>
               </p>
-              <button type="button" className="hm-area__more" onClick={() => area && onAllYears(area)}>
+              <button type="button" className="hm-area__more" onClick={() => area && 'name' in target && onAllYears(area, target.name)}>
                 Ver todos os anos desta área
               </button>
             </>

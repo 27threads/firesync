@@ -23,8 +23,8 @@ describe('página do Método', () => {
 
   it('o menu volta às seções da página principal, e o botão de idioma leva ao Método no outro idioma', () => {
     const nav = (doc: Document) => Array.from(doc.querySelectorAll('.masthead__nav a')).map((a) => a.getAttribute('href'));
-    expect(nav(pt)).toEqual(['../#top', '../#explore', '../#about', './', '../#credits']);
-    expect(nav(en)).toEqual(['../#top', '../#explore', '../#about', './', '../#credits']);
+    expect(nav(pt)).toEqual(['../#top', '../#about', './', '../dados/']);
+    expect(nav(en)).toEqual(['../#top', '../#about', './', '../dados/']);
     expect(pt.querySelector('.masthead__nav a[href="./"]')?.getAttribute('aria-current')).toBe('page');
     expect(pt.querySelector('.lang-switch')?.getAttribute('href')).toBe('/en/metodo/');
     expect(en.querySelector('.lang-switch')?.getAttribute('href')).toBe('/metodo/');

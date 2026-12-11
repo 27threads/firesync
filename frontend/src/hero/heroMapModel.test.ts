@@ -4,8 +4,8 @@ import type { PriorityCell, RecentHexagonProperties } from '../api/types';
 import {
   latestPass,
   DEFAULT_FILTERS,
-  HERO_AREA_EVENT,
-  announceArea,
+  handOffArea,
+  handedArea,
   hexQueryZoom,
   STRENGTH_BANDS,
   bandWidth,
@@ -218,14 +218,19 @@ describe('what a click on the map tells', () => {
   });
 });
 
-describe('hero area to the explorer', () => {
-  it('announces the chosen area as a window event', () => {
-    const seen: unknown[] = [];
-    const listener = (event: Event) => seen.push((event as CustomEvent).detail);
-    window.addEventListener(HERO_AREA_EVENT, listener);
-    announceArea({ type: 'region', region_id: 6 });
-    window.removeEventListener(HERO_AREA_EVENT, listener);
-    expect(seen).toEqual([{ type: 'region', region_id: 6 }]);
+describe('área passada do mapa à página de Dados', () => {
+  it('guarda a área e o nome, e a página de Dados lê de volta', () => {
+    sessionStorage.clear();
+    handOffArea(sessionStorage, { area: { type: 'region', region_id: 6 }, label: 'Cerrado' });
+    expect(handedArea(sessionStorage)).toEqual({ area: { type: 'region', region_id: 6 }, label: 'Cerrado' });
+  });
+
+  it('ignora o que não é uma área', () => {
+    sessionStorage.setItem('firesync.area', '{"area":{"type":"x"},"label":"?"}');
+    expect(handedArea(sessionStorage)).toBeNull();
+    sessionStorage.setItem('firesync.area', 'não é json');
+    expect(handedArea(sessionStorage)).toBeNull();
+    expect(handedArea(null)).toBeNull();
   });
 });
 

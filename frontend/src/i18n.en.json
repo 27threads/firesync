@@ -1,7 +1,6 @@
 {
  "src/App.tsx": {
   "'Área de exemplo, bioma Amazônia (dados de demonstração)'": "'Example area, Amazônia biome (demo data)'",
-  ">A sua área está marcada no mapa do topo, mas os números abaixo são do exemplo de demonstração.": "Your area is outlined on the map at the top, but the figures below belong to the demo example.",
   ">API indisponível.": "API unavailable.",
   ">Carregando…": "Loading…",
   ">Dados de demonstração": "Demo data",
@@ -11,10 +10,13 @@
   ">Não carregado": "Not loaded",
   ">Período": "Period",
   ">Área": "Area",
-  ">A área no mapa": "The area on the map",
-  ">Para mudar a área, escolha uma região, desenhe ou digite coordenadas no mapa.": "To change the area, pick a region, draw it or type coordinates on the map.",
   ">Comparado ao usual da época": "Compared with what is usual for the season",
-  ">Quanto fogo houve nos últimos dias, ao lado do que costuma haver nestas datas. É contexto da área, não um alerta.": "How much fire there was in the last few days, next to what is usual for these dates. It is context for the area, not an alert."
+  ">Quanto fogo houve nos últimos dias, ao lado do que costuma haver nestas datas. É contexto da área, não um alerta.": "How much fire there was in the last few days, next to what is usual for these dates. It is context for the area, not an alert.",
+  ">A sua área foi escolhida no mapa, mas os números abaixo são do exemplo de demonstração.": "Your area was chosen on the map, but the figures below belong to the demo example.",
+  ">A área escolhida": "The chosen area",
+  ">Para trocar a área, volte ao": "To change the area, go back to the",
+  ">mapa": "map",
+  ">, escolha o lugar e toque em “Ver todos os anos desta área”.": ", pick the place and tap “See every year for this area”."
  },
  "src/api/client.ts": {
   "'A API não respondeu a tempo.'": "'The API did not answer in time.'",
@@ -469,10 +471,7 @@
   "`${d.title.split(' ')[0]} em todos os anos do período, com ${d.title} em destaque`": "`${d.title.split(' ')[0]} in every year of the period, with ${d.title} highlighted`"
  },
  "src/state/explorerModel.ts": {
-  "'Ainda não há dados para esta área.'": "'No data for this area yet.'",
-  "'Área desenhada'": "'Drawn area'",
-  "`${area.radius_km} km em volta de ${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`": "`${area.radius_km} km around ${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`",
-  "`Região ${area.region_id}`": "`Region ${area.region_id}`"
+  "'Ainda não há dados para esta área.'": "'No data for this area yet.'"
  },
  "src/state/useExplorer.ts": {
   "'Área de exemplo · bioma Amazônia'": "'Example area · Amazônia biome'"
@@ -625,7 +624,9 @@
   "`${span === 'week' ? 'Últimos 7 dias' : 'Este mês até agora'}: ${fires(window.detections)}.`": "`${span === 'week' ? 'Last 7 days' : 'This month so far'}: ${fires(window.detections)}.`",
   "`cerca de ${num(window.typical_median)}`": "`about ${num(window.typical_median)}`",
   "`de ${num(low)} a ${num(high)}`": "`${num(low)} to ${num(high)}`",
-  "`${now} ${span === 'week' ? 'Nesta época' : 'Nas mesmas datas'} costuma haver ${usual}.`": "`${now} ${span === 'week' ? 'Usual at this time of year' : 'Usual for the same dates'}: ${usual}.`"
+  "`${now} ${span === 'week' ? 'Nesta época' : 'Nas mesmas datas'} costuma haver ${usual}.`": "`${now} ${span === 'week' ? 'Usual at this time of year' : 'Usual for the same dates'}: ${usual}.`",
+  "`Área da tela perto de ${placeName}`": "`Map view near ${placeName}`",
+  "'Área da tela do mapa'": "'Map view'"
  },
  "src/hero/AreaPanel.tsx": {
   "'Esta área fica fora do Brasil.'": "'This area is outside Brazil.'",
