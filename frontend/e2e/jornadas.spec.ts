@@ -86,7 +86,7 @@ test.describe('Jornadas do usuário', () => {
     const pedido = page.waitForRequest((r) => r.url().includes('/api/v1/calendar'));
     await escolherRegiao(page);
     expect((await pedido).postDataJSON().area).toEqual({ type: 'region', region_id: 1 });
-    await expect(page.getByText('O calendário abaixo agora mostra')).toBeVisible();
+    await expect(page.getByText('Ver o histórico de')).toBeVisible();
   });
 
   test('J13: busca um estado pela sigla e a temporada passa a ser a do contorno dele', async ({ page }) => {
@@ -158,6 +158,26 @@ test.describe('Jornadas do usuário', () => {
     await page.goto('/');
     await escolherRegiao(page);
     await expect(page.getByRole('alert')).toContainText(/30 segundos/i);
+  });
+
+  test('J20: abre "Esta área" no mapa e vê a temporada e os últimos dias do lugar que está na tela, sem sair do mapa', async ({ page }) => {
+    await simularApi(page);
+    await page.addInitScript(() => localStorage.setItem('firesync.vista', '-16.68,-49.25,8'));
+    await page.goto('/');
+    await irAoMapa(page);
+    const pedido = page.waitForRequest((r) => r.url().includes('/api/v1/calendar') && r.postDataJSON()?.area?.geometry?.type === 'Polygon' && r.postDataJSON()?.start === '2012-01');
+    await page.getByRole('button', { name: 'Esta área: temporada e últimos dias' }).click();
+    const painel = page.getByRole('region', { name: 'Esta área', exact: true });
+    await expect(painel).toBeVisible();
+    const ring = (await pedido).postDataJSON().area.geometry.coordinates[0];
+    // O retângulo pedido é a tela: Goiânia (-49,25; -16,68) fica dentro dele.
+    expect(ring[0][0]).toBeLessThan(-49.25);
+    expect(ring[2][0]).toBeGreaterThan(-49.25);
+    await expect(painel.getByText(/^(A temporada aqui|Aqui o fogo|O satélite quase)/)).toBeVisible();
+    await expect(painel.getByText(/^Últimos 7 dias:/)).toBeVisible();
+    await expect(painel.getByText(/^Este mês até agora:/)).toBeVisible();
+    await painel.getByRole('button', { name: 'Fechar o painel da área' }).click();
+    await expect(painel).toHaveCount(0);
   });
 
   test('J13: digita o nome do município, escolhe na lista e o mapa vai até lá', async ({ page }) => {
