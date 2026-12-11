@@ -225,9 +225,29 @@ export function pointSummary(p: RecentPointProperties, lat: number, lon: number)
   };
 }
 
-/**
- * The hero map and the explorer are separate React roots: an area chosen on the hero map reaches the explorer
- * (calendar, summary) through this window event, so Region, Draw area and Coordinates do what they promise.
- */
-export const HERO_AREA_EVENT = 'firesync:hero-area';
-export const announceArea = (area: AreaInput) => window.dispatchEvent(new CustomEvent<AreaInput>(HERO_AREA_EVENT, { detail: area }));
+/** A área que o mapa passa à página de Dados (RFC 0007): fica na sessão do navegador e a página abre nela. */
+export const AREA_HANDOFF_KEY = 'firesync.area';
+
+export interface HandedArea {
+  area: AreaInput;
+  label: string;
+}
+
+export function handOffArea(storage: Storage | null, handed: HandedArea): void {
+  try {
+    storage?.setItem(AREA_HANDOFF_KEY, JSON.stringify(handed));
+  } catch {
+    // Sem o armazenamento, a página de Dados abre no exemplo.
+  }
+}
+
+export function handedArea(storage: Storage | null): HandedArea | null {
+  try {
+    const value = JSON.parse(storage?.getItem(AREA_HANDOFF_KEY) ?? 'null') as Partial<HandedArea> | null;
+    const type = value?.area?.type;
+    if (typeof value?.label !== 'string' || (type !== 'region' && type !== 'geojson' && type !== 'point')) return null;
+    return value as HandedArea;
+  } catch {
+    return null;
+  }
+}

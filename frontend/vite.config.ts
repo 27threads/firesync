@@ -12,12 +12,12 @@ export default defineConfig(({ mode }) => ({
   plugins: mode === 'en' ? [i18nPlugin(__dirname), react()] : [react()],
   build: {
     emptyOutDir: mode !== 'en',
-    // Duas páginas por idioma: o mapa e o Método.
+    // Três páginas por idioma: o mapa, o Método e os Dados por área.
     rollupOptions: {
       input:
         mode === 'en'
-          ? { main: resolve(__dirname, 'en/index.html'), metodo: resolve(__dirname, 'en/metodo/index.html') }
-          : { main: resolve(__dirname, 'index.html'), metodo: resolve(__dirname, 'metodo/index.html') },
+          ? { main: resolve(__dirname, 'en/index.html'), metodo: resolve(__dirname, 'en/metodo/index.html'), dados: resolve(__dirname, 'en/dados/index.html') }
+          : { main: resolve(__dirname, 'index.html'), metodo: resolve(__dirname, 'metodo/index.html'), dados: resolve(__dirname, 'dados/index.html') },
     },
   },
   // O JSON de exemplo fica em docs/ (fonte de verdade do contrato), fora da pasta do front.

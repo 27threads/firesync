@@ -17,7 +17,7 @@ describe('MapStart: o mapa e o globo', () => {
   afterEach(() => localStorage.clear());
 
   it('quem já passou pela abertura vê o mapa; afastar além do Brasil volta ao globo visto de longe', async () => {
-    render(<MapStart onNext={() => undefined} />);
+    render(<MapStart />);
     const afastar = await screen.findByRole('button', { name: 'Afastar além do Brasil' });
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(afastar);
