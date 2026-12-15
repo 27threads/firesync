@@ -3,7 +3,7 @@ import example from '../../../docs/api-exemplo.json';
 import { fetchCalendar, fetchHealth, fetchRegions } from '../api/client';
 import type { AreaInput, CalendarRequest, CalendarResponse, RegionOption } from '../api/types';
 import { buildCalendarRequest, DEFAULT_START_MONTH, isDataStale } from '../controls/areaPeriodModel';
-import { classifyFailure, describeArea, resultFromResponse, type ResultState } from './explorerModel';
+import { classifyFailure, resultFromResponse, type ResultState } from './explorerModel';
 
 export const demoData = example as unknown as CalendarResponse;
 
@@ -36,22 +36,22 @@ export interface Explorer {
   shown: { data: CalendarResponse; isDemo: boolean } | null;
   stale: boolean;
   periodIgnoredInDemo: boolean;
-  selectArea: (area: AreaInput, period?: Period) => void;
   setPeriod: (period: Period) => void;
   retry: () => void;
   request: CalendarRequest | null;
 }
 
-export function useExplorer(): Explorer {
+/** `initial`: a área que o mapa passou à página de Dados; sem ela, a página abre na primeira região, como exemplo. */
+export function useExplorer(initial: { area: AreaInput; label: string } | null = null): Explorer {
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking');
   const [regions, setRegions] = useState<RegionOption[]>([]);
   const [lastMonth, setLastMonth] = useState(demoData.meta.last_month);
-  const [selection, setSelection] = useState<Selection>(DEMO_SELECTION);
+  const [selection, setSelection] = useState<Selection>(initial ? { area: initial.area, label: initial.label, isExample: false } : DEMO_SELECTION);
   const [period, setPeriodState] = useState<Period>({ start: DEFAULT_START_MONTH, end: demoData.meta.last_month });
   const [result, setResult] = useState<ResultState>({ kind: 'demo' });
   const [lastReady, setLastReady] = useState<CalendarResponse | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const userActedRef = useRef(false);
+  const userActedRef = useRef(initial !== null);
   const regionsRef = useRef<RegionOption[]>([]);
 
   const run = useCallback((area: AreaInput, nextPeriod: Period) => {
@@ -95,6 +95,11 @@ export function useExplorer(): Explorer {
       }
       const online = health.status === 'fulfilled' || regionList.status === 'fulfilled';
       setApiStatus(online ? 'online' : 'offline');
+      if (initial) {
+        const end = health.status === 'fulfilled' ? health.value.last_month : demoData.meta.last_month;
+        void run(initial.area, { start: DEFAULT_START_MONTH, end });
+        return;
+      }
 
       // Com a API no ar, o exemplo deixa de ser o JSON de demonstração e passa a ser a primeira região real.
       const first = regionList.status === 'fulfilled' ? regionList.value[0] : undefined;
@@ -118,20 +123,6 @@ export function useExplorer(): Explorer {
       abortRef.current?.abort();
     };
   }, []);
-
-  const selectArea = useCallback(
-    (area: AreaInput, nextPeriod?: Period) => {
-      userActedRef.current = true;
-      setSelection({
-        area,
-        label: describeArea(area, regionsRef.current),
-        isExample: false,
-      });
-      if (nextPeriod) setPeriodState(nextPeriod);
-      void run(area, nextPeriod ?? period);
-    },
-    [period, run],
-  );
 
   const setPeriod = useCallback(
     (next: Period) => {
@@ -163,7 +154,6 @@ export function useExplorer(): Explorer {
     stale: result.kind === 'ready' && isDataStale(result.data.meta.updated_at),
     periodIgnoredInDemo:
       selection.area === null && (period.start !== DEFAULT_START_MONTH || period.end !== demoData.meta.last_month),
-    selectArea,
     setPeriod,
     retry,
     request: selection.area ? buildCalendarRequest(selection.area, period) : null,

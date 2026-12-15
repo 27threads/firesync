@@ -26,7 +26,7 @@ describe('panelArea: a área do painel segue o que está na tela', () => {
   const chosen = { area: { type: 'region' as const, region_id: 3 }, label: 'Cerrado', bounds: [-60, -24, -41, -2] as [number, number, number, number] };
 
   it('usa o lugar escolhido na busca enquanto o centro da tela está dentro dele', () => {
-    expect(panelArea({ bbox: [-50, -17, -48, -15], zoom: 8 }, chosen)).toEqual({ area: chosen.area, label: 'Cerrado' });
+    expect(panelArea({ bbox: [-50, -17, -48, -15], zoom: 8 }, chosen)).toEqual({ area: chosen.area, label: 'Cerrado', name: 'Cerrado' });
   });
 
   it('esquece o lugar escolhido quando a pessoa leva o mapa para fora dele e usa a tela', () => {
@@ -34,11 +34,13 @@ describe('panelArea: a área do painel segue o que está na tela', () => {
     expect(got).toEqual({
       area: { type: 'geojson', geometry: { type: 'Polygon', coordinates: [[[-62, -4], [-60, -4], [-60, -2], [-62, -2], [-62, -4]]] } },
       label: 'Na tela: perto de Manaus',
+      // Na página de Dados, longe do mapa, o nome diz de onde veio o retângulo.
+      name: 'Área da tela perto de Manaus',
     });
   });
 
   it(`sem lugar escolhido, usa o retângulo da tela a partir do zoom ${AREA_MIN_ZOOM}`, () => {
-    expect(panelArea({ bbox: [-50, -17, -48, -15], zoom: AREA_MIN_ZOOM }, null)).toMatchObject({ label: 'Na tela' });
+    expect(panelArea({ bbox: [-50, -17, -48, -15], zoom: AREA_MIN_ZOOM }, null)).toMatchObject({ label: 'Na tela', name: 'Área da tela do mapa' });
   });
 
   it('de longe e sem lugar escolhido, pede para aproximar em vez de mandar o país inteiro', () => {

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data by area · firesync</title>
+    <meta name="description" content="Each area&#39;s fire history since 2003 (NASA FIRMS, MODIS and VIIRS), month by month, with the numbers, the downloads and the data sources." />
+    <meta property="og:title" content="Data by area · firesync" />
+    <meta property="og:description" content="Each area&#39;s fire history since 2003 (NASA FIRMS, MODIS and VIIRS), month by month, with the numbers, the downloads and the data sources." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#111315" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <a class="skip-link" href="#explore">Skip to the data</a>
+
+    <header class="masthead">
+      <a class="brand" href="../" aria-label="firesync, back to the map">
+        <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="4" height="4" /><rect x="7" y="4" width="4" height="4" /><rect x="12" y="4" width="4" height="4" /><rect x="17" y="4" width="4" height="4" /><rect x="2" y="9" width="4" height="4" /><rect x="7" y="9" width="4" height="4" /><rect x="12" y="9" width="4" height="4" /><rect x="17" y="9" width="4" height="4" /><rect x="2" y="14" width="4" height="4" /><rect x="7" y="14" width="4" height="4" /></svg>
+        firesync
+      </a>
+      <nav class="masthead__nav" aria-label="Main">
+        <a href="../#top">Map</a>
+        <a href="../#about">About</a>
+        <a href="../metodo/">Method</a>
+        <a href="./" aria-current="page">Data</a>
+      </nav>
+      <a class="lang-switch" href="/dados/" hreflang="pt-BR" lang="pt-BR" data-lang="pt" aria-label="Ler em português">PT</a>
+      <p class="masthead__credit">Data: <a href="https://firms.modaps.eosdis.nasa.gov/" rel="noopener">NASA FIRMS</a></p>
+    </header>
+
+    <main class="data-page">
+      <header class="data-page__head">
+        <div class="data-page__inner">
+          <h1>Data by area</h1>
+          <p>Every month since 2003 for the area chosen on the map, with the numbers and the downloads.</p>
+        </div>
+      </header>
+      <section id="explore" class="explore" aria-labelledby="explore-title">
+        <div id="tool-root"></div>
+        <noscript><p class="explore__noscript">The history needs JavaScript. The <a href="../metodo/">method</a> and data sources below are readable without it.</p></noscript>
+      </section>
+      <section id="credits" class="credits" aria-labelledby="credits-title">
+        <div class="credits__inner">
+          <h2 id="credits-title">Data &amp; credits</h2>
+          <ul>
+            <li>Fire detections: <a href="https://firms.modaps.eosdis.nasa.gov/" rel="noopener">NASA FIRMS</a>, MODIS C6.1 (Aqua) and VIIRS C2 (S-NPP, NOAA-20). On the map of now, NOAA-21 too: in each place, only the most recent pass. Counts and the calendar use a single satellite.</li>
+            <li>Fire still active: <a href="https://www.goes-r.gov/" rel="noopener">GOES-19</a> (NOAA, ABI fire product), every 10 min, with a ~2 km pixel. It only confirms VIIRS detections in the card: small fires may not show up.</li>
+            <li>Biome boundaries: IBGE, Biomas do Brasil 1:250,000.</li>
+            <li>Place names in the priority list and state borders on the map: IBGE, Malha Municipal 2024 (municipalities, merged into states); MMA, Cadastro Nacional de Unidades de Conservação (conservation units); Funai, Terras Indígenas (indigenous lands).</li>
+            <li>Reference series for validation: INPE, Programa Queimadas.</li>
+            <li>Burned area for checking the risk map: <a href="https://lpdaac.usgs.gov/products/mcd64a1v061/" rel="noopener">NASA MCD64A1 v061</a> (MODIS Burned Area, 500 m), from NASA LP DAAC.</li>
+            <li>Historical alert example: Government of Mato Grosso do Sul, <a href="https://www.semadesc.ms.gov.br/?p=108045" rel="noopener">Decree 080/2020</a>, environmental emergency in the Pantanal (24 July 2020).</li>
+            <li>Base maps: <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" rel="noopener">NASA EOSDIS GIBS</a> (Blue Marble Shaded Relief and Bathymetry, VIIRS Black Marble, VIIRS NOAA-20 Corrected Reflectance true color of the previous full day, Coastlines), with coastline data from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors.</li>
+            <li>Close-up imagery (from zoom 9): <a href="https://s2maps.eu" rel="noopener">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), license <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="noopener">CC BY-NC-SA 4.0</a>.</li>
+            <li>Opening globe: Earth imagery from <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" rel="noopener">NASA EOSDIS GIBS</a> (BlueMarble_ShadedRelief_Bathymetry); Aqua and Suomi NPP spacecraft models from <a href="https://github.com/nasa/NASA-3D-Resources" rel="noopener">NASA 3D Resources</a> (Brian E. Kumanchik and Christian A. Lopez, NASA). Orbits and sizes are illustrative. No NASA endorsement is implied.</li>
+            <li>Current wind, temperature and humidity on the map: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (NOAA GFS model), CC BY 4.0.</li>
+            <li>Roads, rivers and water points: <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL), through OpenStreetMap tiles, <a href="https://openfreemap.org" rel="noopener">OpenFreeMap</a> vector tiles (yellow roads) and the Overpass API.</li>
+            <li>Terrain slope: NASA SRTM elevation (30 m), through the terrarium images of <a href="https://registry.opendata.aws/terrain-tiles/" rel="noopener">AWS Terrain Tiles</a>. NASADEM, a reprocessing of the same SRTM, is the next source change.</li>
+            <li>Likely flame: Rothermel model (1972) with Anderson fuel models (1982), Simard moisture (1968), Byram flame length (1959) and the Andrews and Rothermel tactics table (1982). It is an estimate, not calibrated for Brazil.</li>
+            <li>Color scale: cividis (Nuñez, Anderton and Renslow, 2018), through d3-scale-chromatic.</li>
+            <li>Interface libraries: React, Vite, D3, GSAP, three.js, Leaflet, and Leaflet-Geoman. Typeface: Archivo (SIL Open Font License), through Fontsource. Icons: <a href="https://lucide.dev" rel="noopener">Lucide</a> (ISC license, © Lucide Contributors).</li>
+            <li>Built for the NASA Space Apps Challenge 2026, challenge "MODIS and VIIRS Hot Spots". Parts of the code were written with AI assistance (Claude Code, OpenAI Codex, Antigravity and Lovable); the full list is in the project repository.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Data: <a href="https://firms.modaps.eosdis.nasa.gov/" rel="noopener">NASA FIRMS</a>. We acknowledge the use of data and imagery from LANCE FIRMS operated by NASA's Earth Science Data and Information System (ESDIS).</p>
+    </footer>
+    <script type="module" src="/src/dataPage.tsx"></script>
+  </body>
+</html>

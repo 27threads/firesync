@@ -1,5 +1,5 @@
 import { ApiClientError } from '../api/client';
-import type { AreaInput, CalendarApiResult, CalendarResponse, RegionOption } from '../api/types';
+import type { CalendarApiResult, CalendarResponse } from '../api/types';
 
 // Estados da área em análise. "Demo" e "API indisponível" mostram o JSON de exemplo,
 // sempre rotulado; os outros estados nunca reaproveitam números de outra área.
@@ -32,14 +32,4 @@ export function classifyFailure(err: unknown): FailureState {
     if (err.code !== 'http_error') return { kind: 'error', message: err.message, code: err.code };
   }
   return { kind: 'api_unavailable' };
-}
-
-export function describeArea(area: AreaInput, regions: RegionOption[] = []): string {
-  if (area.type === 'point') {
-    return `${area.radius_km} km em volta de ${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`;
-  }
-  if (area.type === 'region') {
-    return regions.find((r) => r.region_id === area.region_id)?.name ?? `Região ${area.region_id}`;
-  }
-  return area.name ?? 'Área desenhada';
 }

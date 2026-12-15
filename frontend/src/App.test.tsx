@@ -1,8 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import example from '../../docs/api-exemplo.json';
 import type { AreaInput } from './api/types';
 import { App } from './App';
-import { HERO_AREA_EVENT } from './hero/heroMapModel';
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
@@ -29,12 +28,8 @@ function mockApi(calendar: Handler) {
   return calls;
 }
 
-// A área se escolhe no mapa do topo, que avisa o painel por este evento (o seletor duplicado saiu na fase 1).
-function chooseOnMap(area: AreaInput) {
-  act(() => {
-    window.dispatchEvent(new CustomEvent(HERO_AREA_EVENT, { detail: area }));
-  });
-}
+// A área se escolhe no mapa, que a passa à página de Dados com o nome (RFC 0007).
+const fromMap = (area: AreaInput, label: string) => <App initial={{ area, label }} />;
 
 const POINT = (lat: number, lon: number, radius_km = 25): AreaInput => ({ type: 'point', lat, lon, radius_km });
 
@@ -70,13 +65,14 @@ describe('App', () => {
     expect(verdict).toHaveTextContent('satélites viram 61 focos de calor');
   });
 
-  it('has no area selector of its own: the area is chosen on the map', async () => {
+  it('has no area selector of its own: the area is chosen on the map, and the page says how to change it', async () => {
     offline();
     render(<App />);
     await screen.findByRole('grid', { name: /calendário do fogo/i });
     expect(screen.queryByRole('combobox', { name: /região/i })).toBeNull();
     expect(screen.queryByLabelText(/latitude/i)).toBeNull();
-    expect(screen.getByText(/para mudar a área, escolha uma região, desenhe ou digite coordenadas no mapa/i)).toBeInTheDocument();
+    expect(screen.getByText(/para trocar a área, volte ao/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'mapa' })).toHaveAttribute('href', '../');
   });
 
   it('keeps the comparison with the usual season in a closed section, as context and not an alert', async () => {
@@ -116,8 +112,7 @@ describe('App', () => {
       coverage: { status: 'none', covered_fraction: 0, message: 'No data for this area yet. Current coverage: Brazil.' },
     };
     mockApi(() => json(none));
-    render(<App />);
-    chooseOnMap(POINT(48.8, 2.3));
+    render(fromMap(POINT(48.8, 2.3), '25 km em volta de 48.8, 2.3'));
     expect(await screen.findByText(/sem registro para esta área/i)).toBeInTheDocument();
     expect(screen.queryByRole('grid', { name: /calendário do fogo/i })).toBeNull();
     expect(screen.getAllByText(/current coverage: brazil/i).length).toBeGreaterThan(0);
@@ -125,8 +120,7 @@ describe('App', () => {
 
   it('sends the point request from the contract and shows the returned calendar', async () => {
     const calls = mockApi(() => json(example));
-    render(<App />);
-    chooseOnMap(POINT(-3.1, -60));
+    render(fromMap(POINT(-3.1, -60), '25 km em volta de -3.1, -60'));
     // The page also asks for the first region on load; this test is about the typed point.
     const isPoint = (c: { url: string; body: unknown }) => c.url.endsWith('/api/v1/calendar') && (c.body as { area: { type: string } }).area.type === 'point';
     await waitFor(() => expect(calls.some(isPoint)).toBe(true));
@@ -138,9 +132,8 @@ describe('App', () => {
 
   it('shows the calendar of a region chosen on the map, with the area name in the bar', async () => {
     const calls = mockApi(() => json(example));
-    render(<App />);
+    render(fromMap({ type: 'region', region_id: 1 }, 'Amazônia'));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/v1/regions'))).toBe(true));
-    chooseOnMap({ type: 'region', region_id: 1 });
     await screen.findByRole('grid', { name: /calendário do fogo/i });
     await waitFor(() => expect(document.querySelector('.selection-bar__fields dd')).toHaveTextContent('Amazônia'));
     expect(await screen.findByRole('button', { name: /baixar pacote de auditoria/i })).toBeEnabled();
@@ -148,15 +141,13 @@ describe('App', () => {
 
   it('turns a 429 into a friendly alert with the wait time', async () => {
     mockApi(() => json({ error: { code: 'rate_limited', message: 'Too many requests. Try again in 30 seconds.' } }, 429, { 'Retry-After': '30' }));
-    render(<App />);
-    chooseOnMap({ type: 'region', region_id: 1 });
+    render(fromMap({ type: 'region', region_id: 1 }, 'Amazônia'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/30 segundos/i);
   });
 
   it('keeps a drawn selection but says the figures are demo data when the API goes down', async () => {
     mockApi(() => new Response('<html>Bad gateway</html>', { status: 502 }));
-    render(<App />);
-    chooseOnMap(POINT(-10, -55));
+    render(fromMap(POINT(-10, -55), '25 km em volta de -10, -55'));
     expect(await screen.findByText(/números abaixo são do exemplo de demonstração/i)).toBeInTheDocument();
     expect(screen.getByText('Dados de demonstração, não desta área')).toBeInTheDocument();
   });

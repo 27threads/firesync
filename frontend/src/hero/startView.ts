@@ -23,6 +23,15 @@ export function browserStorage(): Storage | null {
   }
 }
 
+/** A sessão do navegador (some ao fechar a aba), ou null quando ela está bloqueada. */
+export function browserSession(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 const safe = <T,>(job: () => T, fallback: T): T => {
   try {
     return job();

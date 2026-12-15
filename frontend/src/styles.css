@@ -1534,7 +1534,30 @@ select {
   padding: 72px var(--gutter);
 }
 
+/* Página de Dados por área (RFC 0007): o título fica na mesma faixa do histórico. */
+.data-page__head {
+  background: var(--graphite-900);
+  color: var(--snow);
+  padding: 40px var(--gutter) 8px;
+}
+
+.data-page__inner {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.data-page__head p {
+  max-width: 72ch;
+  margin-top: 0;
+  color: var(--fog-200);
+}
+
+.data-page__head a {
+  color: inherit;
+}
+
 .method__head h1,
+.data-page__head h1,
 .credits__inner h2 {
   margin: 0 0 12px;
   font-size: clamp(30px, 3.2vw, 44px);

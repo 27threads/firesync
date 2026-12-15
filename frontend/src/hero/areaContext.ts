@@ -15,7 +15,8 @@ export interface ChosenArea {
   bounds: Box;
 }
 
-export type PanelArea = { area: AreaInput; label: string } | { need: 'zoom' };
+/** `label`: o que o painel mostra, ao lado do mapa; `name`: o nome da área na página de Dados, já longe do mapa. */
+export type PanelArea = { area: AreaInput; label: string; name: string } | { need: 'zoom' };
 
 const inside = ([lon, lat]: [number, number], [w, s, e, n]: Box) => lon >= w && lon <= e && lat >= s && lat <= n;
 
@@ -27,11 +28,12 @@ export function panelArea(view: { bbox: Box; zoom: number } | null, chosen: Chos
   if (!view) return { need: 'zoom' };
   const [w, s, e, n] = view.bbox;
   const center: [number, number] = [(w + e) / 2, (s + n) / 2];
-  if (chosen && inside(center, chosen.bounds)) return { area: chosen.area, label: chosen.label };
+  if (chosen && inside(center, chosen.bounds)) return { area: chosen.area, label: chosen.label, name: chosen.label };
   if (view.zoom < AREA_MIN_ZOOM) return { need: 'zoom' };
   return {
     area: { type: 'geojson', geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } },
     label: placeName ? `Na tela: perto de ${placeName}` : 'Na tela',
+    name: placeName ? `Área da tela perto de ${placeName}` : 'Área da tela do mapa',
   };
 }
 

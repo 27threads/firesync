@@ -12,11 +12,12 @@ test.beforeEach(async ({ page }) => {
 
 const CELULAR = { width: 375, height: 812 };
 
-async function abrirSemApi(page: Page, viewport: { width: number; height: number }) {
+// O calendário completo fica na página de Dados (RFC 0007); o mapa, na primeira página.
+async function abrirSemApi(page: Page, viewport: { width: number; height: number }, pagina = '/dados/') {
   await page.route('**/api/v1/**', (r) => r.fulfill({ status: 502, body: '' }));
   await page.setViewportSize(viewport);
-  await page.goto('/');
-  await expect(page.locator('#explore .calendar-svg-root')).toBeAttached();
+  await page.goto(pagina);
+  if (pagina === '/dados/') await expect(page.locator('#explore .calendar-svg-root')).toBeAttached();
 }
 
 // Altura do texto na tela: tamanho da fonte vezes a escala do SVG.
@@ -71,7 +72,7 @@ test.describe('Responsividade', () => {
   });
 
   test('R8: no celular, os controles do mapa do hero não se cobrem, com o card de legenda e filtros aberto ou fechado', async ({ page }) => {
-    await abrirSemApi(page, CELULAR);
+    await abrirSemApi(page, CELULAR, '/');
     // O mapa é a primeira tela: monta ao abrir a página.
     await expect(page.locator('.hm-next')).toBeVisible({ timeout: 15_000 });
     const pares = [
@@ -112,13 +113,15 @@ test.describe('Responsividade', () => {
     }
   });
 
-  test('R9: no celular, a página não rola para o lado', async ({ page }) => {
-    await abrirSemApi(page, CELULAR);
-    const { largura, visivel } = await page.evaluate(() => ({
-      largura: document.body.scrollWidth,
-      visivel: document.documentElement.clientWidth,
-    }));
-    expect(largura).toBeLessThanOrEqual(visivel);
+  test('R9: no celular, nem o mapa nem a página de Dados rolam para o lado', async ({ page }) => {
+    for (const pagina of ['/', '/dados/']) {
+      await abrirSemApi(page, CELULAR, pagina);
+      const { largura, visivel } = await page.evaluate(() => ({
+        largura: document.body.scrollWidth,
+        visivel: document.documentElement.clientWidth,
+      }));
+      expect(largura, pagina).toBeLessThanOrEqual(visivel);
+    }
   });
 
   test('R10: no celular, os textos do calendário não são cortados', async ({ page }) => {

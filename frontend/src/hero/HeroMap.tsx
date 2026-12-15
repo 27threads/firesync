@@ -19,7 +19,7 @@ import {
   type HeroMode,
   agoLabel,
   latestPass,
-  announceArea,
+  handOffArea,
   brasiliaLabel,
   frpColor,
   effectiveMw,
@@ -44,7 +44,7 @@ import { areaLink, parseAreaLink, placeName, protectedAreas } from './mapLink';
 import { fetchAccess, type Access } from './access';
 import { cardHtml } from './fireCardHtml';
 import { outlineOf, outlineUrl } from './areaPlaces';
-import { browserStorage, loadView, saveView, type StartChoice } from './startView';
+import { browserSession, browserStorage, loadView, saveView, type StartChoice } from './startView';
 import { meMarkerHtml, toMyPosition, type MyPosition } from './myLocation';
 import { HINT_MS, wheelGate } from './wheelGesture';
 import { PinCard } from './PinCard';
@@ -67,7 +67,6 @@ interface Props {
   /** O mapa só reage a toque e roda quando a descida do globo terminou. */
   active: boolean;
   /** Descer para o explorador. */
-  onNext: () => void;
   /** O que a pessoa escolheu na abertura da primeira visita: ir até ela, a um lugar ou ver o Brasil. */
   start?: StartChoice | null;
   /** Afastar além do Brasil (roda, pinça ou o botão "Afastar"): volta ao globo visto de longe. */
@@ -124,7 +123,7 @@ function cellAt(cells: RecentDetectionsHexagonsResponse | null, lat: number, lon
   return null;
 }
 
-export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered = false }: Props) {
+export default function HeroMap({ active, start, onLeaveToGlobe, covered = false }: Props) {
   const leaveToGlobe = useRef(onLeaveToGlobe);
   leaveToGlobe.current = onLeaveToGlobe;
   const mapNode = useRef<HTMLDivElement>(null);
@@ -306,7 +305,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         setDrawing('');
         const geometry = (layer as unknown as { toGeoJSON: () => { geometry: GeoJsonPolygon } }).toGeoJSON().geometry;
         if (geometry.type === 'Polygon') {
-          announceArea({ type: 'geojson', geometry });
           setAnnounced('A área desenhada');
           const b = (layer as unknown as { getBounds: () => import('leaflet').LatLngBounds }).getBounds();
           setChosen({ area: { type: 'geojson', geometry }, label: 'A área desenhada', bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] });
@@ -955,7 +953,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
       setChosen({ area, label: name, bounds: box });
       shapeLayer.current?.clearLayers();
       setHasShape(false);
-      announceArea(area);
       setAnnounced(name);
       return;
     }
@@ -974,7 +971,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         } as import('leaflet').GeoJSONOptions);
         shapeLayer.current?.addLayer(outline);
         setHasShape(true);
-        announceArea({ type: 'geojson', geometry, name });
         setAnnounced(name);
         setChosen({ area: { type: 'geojson', geometry }, label: name, bounds: box });
       })
@@ -1172,7 +1168,6 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     map.fitBounds(circle.getBounds(), { padding: [40, 40], maxZoom: 11, animate: false });
     setHasShape(true);
     setAreaPanel('none');
-    announceArea({ type: 'point', lat, lon, radius_km: km });
     setAnnounced(`${km} km em volta de ${lat}, ${lon}`);
     const b = circle.getBounds();
     setChosen({ area: { type: 'point', lat, lon, radius_km: km }, label: `${km} km em volta de ${lat}, ${lon}`, bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] });
@@ -1672,9 +1667,9 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         <AreaPanel
           target={panelArea(view, chosen, centerName)}
           onClose={() => setAreaOpen(false)}
-          onAllYears={(area) => {
-            announceArea(area);
-            onNext();
+          onAllYears={(area, label) => {
+            handOffArea(browserSession(), { area: area.type === 'geojson' ? { ...area, name: label } : area, label });
+            window.location.assign('dados/');
           }}
         />
       ) : (
@@ -1700,7 +1695,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
           </span>
         )}
         <span>
-          Dados: NASA FIRMS · <a href="#credits">Dados e créditos</a>
+          Dados: NASA FIRMS · <a href="dados/#credits">Dados e créditos</a>
         </span>
       </footer>
     </div>

@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { MONTH_NAMES } from './calendar/calendarModel';
-import type { AreaInput } from './api/types';
-import { HERO_AREA_EVENT } from './hero/heroMapModel';
+import type { HandedArea } from './hero/heroMapModel';
 import { HistoryPanel } from './history/HistoryPanel';
 import { IndicatorRow } from './summary/IndicatorRow';
 import { useExplorer } from './state/useExplorer';
@@ -13,29 +12,16 @@ function monthLabel(key: string): string {
   return `${MONTH_NAMES[m - 1]} ${y}`;
 }
 
-// Abaixo do mapa, o contexto da área escolhida nele: a temporada do fogo e, mais escondida, a comparação com o usual da época.
-export function App() {
-  const ex = useExplorer();
+// Página de Dados (RFC 0007): o histórico completo da área que o mapa passou, com os números e os downloads, e, mais
+// escondida, a comparação com o usual da época. O dia a dia do comandante fica no painel "Esta área" do mapa.
+export function App({ initial = null }: { initial?: HandedArea | null }) {
+  const ex = useExplorer(initial);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const months = ex.shown?.data.months ?? [];
   const periodLabel = months.length ? `${monthLabel(months[0].month)} – ${monthLabel(months[months.length - 1].month)}` : `${ex.period.start} – ${ex.period.end}`;
   const showingDemoForOtherArea = ex.result.kind === 'api_unavailable' && !ex.selection.isExample;
   const areaLabel = ex.shown?.isDemo ? 'Área de exemplo, bioma Amazônia (dados de demonstração)' : ex.selection.label;
-
-  const selectArea: typeof ex.selectArea = (area, period) => {
-    setSelectedKey(null);
-    ex.selectArea(area, period);
-  };
-
-  // An area chosen on the hero map (region, drawing or coordinates) becomes the explorer's area too.
-  const selectAreaRef = useRef(selectArea);
-  selectAreaRef.current = selectArea;
-  useEffect(() => {
-    const onHeroArea = (event: Event) => selectAreaRef.current((event as CustomEvent<AreaInput>).detail);
-    window.addEventListener(HERO_AREA_EVENT, onHeroArea);
-    return () => window.removeEventListener(HERO_AREA_EVENT, onHeroArea);
-  }, []);
 
   // Mesma condição do resumo: sem erro e sem área fora da cobertura.
   const hasAnswer = ['ready', 'demo', 'api_unavailable', 'loading'].includes(ex.result.kind);
@@ -51,7 +37,7 @@ export function App() {
     <div className="workspace">
       <div className="selection-bar">
         <h2 id="explore-title" className="selection-bar__title">
-          A área no mapa
+          A área escolhida
         </h2>
         <dl className="selection-bar__fields">
           <div>
@@ -65,11 +51,13 @@ export function App() {
         </dl>
         <div className="selection-bar__status">{statusChip}</div>
       </div>
-      <p className="selection-bar__hint">Para mudar a área, escolha uma região, desenhe ou digite coordenadas no mapa.</p>
+      <p className="selection-bar__hint">
+        Para trocar a área, volte ao <a href="../">mapa</a>, escolha o lugar e toque em “Ver todos os anos desta área”.
+      </p>
 
       {showingDemoForOtherArea && (
         <p className="dark-notice" role="status">
-          <strong>API indisponível.</strong> A sua área está marcada no mapa do topo, mas os números abaixo são do exemplo de demonstração.
+          <strong>API indisponível.</strong> A sua área foi escolhida no mapa, mas os números abaixo são do exemplo de demonstração.
         </p>
       )}
 
