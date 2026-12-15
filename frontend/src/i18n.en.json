@@ -155,7 +155,6 @@
   ">Limpar área": "Clear area",
   ">Mostrando": "Showing",
   ">Mostrar esta área": "Show this area",
-  ">O calendário abaixo agora mostra": "Calendar below now shows",
   ">Os níveis de risco não estão disponíveis nesta vista. Aproxime o mapa.": "Risk levels are not available for this view. Zoom in.",
   ">Polígono": "Polygon",
   ">Próximos 14 dias": "Next 14 days",
@@ -164,7 +163,6 @@
   ">Risco de fogo nos próximos 14 dias": "Fire risk, next 14 days",
   ">Tentar de novo": "Retry",
   ">Vento indisponível agora": "Wind unavailable right now",
-  ">· Ver": "· See it",
   ">Áreas": "Cells",
   "` (${Math.round(windRange[0])} a ${Math.round(windRange[1])} km/h na vista)`": "` (${Math.round(windRange[0])} to ${Math.round(windRange[1])} km/h in view)`",
   "`${km} km em volta de ${lat}, ${lon}`": "`${km} km around ${lat}, ${lon}`",
@@ -195,7 +193,6 @@
   "'Quanto mais amarelo, mais potência de fogo somada na área (NOAA-20). A soma é só dos pixels da força à mostra, e muitos pixels fracos juntos também ficam amarelos. Aproxime para ver as ocorrências.'": "'The more yellow, the more summed fire power in the area (NOAA-20). The sum counts only pixels of the strength on show, and many weak pixels together also turn yellow. Zoom in to see each fire occurrence.'",
   "`${fmt(cell.detections_7d)} focos em 7 dias`": "`${fmt(cell.detections_7d)} hot spots in 7 days`",
   "'Nenhum foco nos últimos 7 dias'": "'No hot spots in the last 7 days'",
-  ">Ver a temporada nesta área": "See the fire season in this area",
   ">Os focos recentes (NASA FIRMS, VIIRS) ainda podem mudar. O satélite não separa incêndio de queima agrícola.": "Recent hot spots (NASA FIRMS, VIIRS) can still change. The satellite does not tell wildfire from agricultural burning.",
   "` · ${fmt(item.strong)} ${item.strong === 1 ? 'forte' : 'fortes'}`": "` · ${fmt(item.strong)} strong`",
   "`Extensão de ${item.lengthKm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`": "`${item.lengthKm.toLocaleString('en-US', { maximumFractionDigits: 1 })} km long`",
@@ -221,7 +218,9 @@
   "'Pino novo: arraste para ajustar'": "'New pin: drag to adjust'",
   "`Ver mais ${PAGE}`": "`See ${PAGE} more`",
   "\"Ir para onde estou\"": "\"Go to where I am\"",
-  "'Você está aqui'": "'You are here'"
+  "'Você está aqui'": "'You are here'",
+  ">Ver o histórico de": "See the history of",
+  ">Esta área: temporada e últimos dias": "This area: fire season and recent days"
  },
  "src/hero/PlaceSearchBox.tsx": {
   "'Carregando os nomes…'": "'Loading place names…'",
@@ -611,5 +610,34 @@
   "'agora'": "'just now'",
   "\"Salvar nome\"": "\"Save name\"",
   ">Salvo neste aparelho": "Saved on this device"
+ },
+ "src/hero/areaContext.ts": {
+  "`Na tela: perto de ${placeName}`": "`On screen: near ${placeName}`",
+  "'Na tela'": "'On screen'",
+  "['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']": "['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']",
+  "'Ainda não há anos completos para dizer a temporada desta área.'": "'There are no complete years yet to tell the fire season here.'",
+  "'O satélite quase não vê fogo aqui em nenhum mês.'": "'The satellite sees almost no fire here in any month.'",
+  "`Aqui o fogo aparece o ano todo, com pico em ${peakName}.`": "`Fire shows up here all year, peaking in ${peakName}.`",
+  "`A temporada aqui se concentra em ${peakName}.`": "`The fire season here is concentrated in ${peakName}.`",
+  "`A temporada aqui costuma ir de ${MONTHS[(first + 12) % 12]} a ${MONTHS[last % 12]}, com pico em ${peakName}.`": "`The fire season here usually runs from ${MONTHS[(first + 12) % 12]} to ${MONTHS[last % 12]}, peaking in ${peakName}.`",
+  "toLocaleString('pt-BR')": "toLocaleString('en-US')",
+  "(n === 0 ? 'nenhum foco' : `${num(n)} ${n === 1 ? 'foco' : 'focos'}`)": "(n === 0 ? 'no detections' : `${num(n)} ${n === 1 ? 'detection' : 'detections'}`)",
+  "`${span === 'week' ? 'Últimos 7 dias' : 'Este mês até agora'}: ${fires(window.detections)}.`": "`${span === 'week' ? 'Last 7 days' : 'This month so far'}: ${fires(window.detections)}.`",
+  "`cerca de ${num(window.typical_median)}`": "`about ${num(window.typical_median)}`",
+  "`de ${num(low)} a ${num(high)}`": "`${num(low)} to ${num(high)}`",
+  "`${now} ${span === 'week' ? 'Nesta época' : 'Nas mesmas datas'} costuma haver ${usual}.`": "`${now} ${span === 'week' ? 'Usual at this time of year' : 'Usual for the same dates'}: ${usual}.`"
+ },
+ "src/hero/AreaPanel.tsx": {
+  "'Esta área fica fora do Brasil.'": "'This area is outside Brazil.'",
+  "aria-label=\"Esta área\"": "aria-label=\"This area\"",
+  "aria-label=\"Fechar o painel da área\"": "aria-label=\"Close the area panel\"",
+  ">Esta área": "This area",
+  ">Aproxime o mapa ou busque um lugar para ver o histórico da área.": "Zoom in or search for a place to see this area's history.",
+  ">Carregando o histórico…": "Loading the history…",
+  ">O histórico não carregou agora. Mexa no mapa para tentar de novo.": "The history didn't load. Move the map to try again.",
+  "`Temporada: mediana de ${years} anos completos (2012–${lastYear - 1}).`": "`Season: median of ${years} complete years (2012–${lastYear - 1}).`",
+  "'Sem anos completos para a temporada.'": "'No complete years for the season.'",
+  ">Focos do VIIRS, NASA FIRMS.": "VIIRS detections, NASA FIRMS.",
+  ">Ver todos os anos desta área": "See every year for this area"
  }
 }

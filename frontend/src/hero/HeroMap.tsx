@@ -59,6 +59,8 @@ import { Icon } from '../ui/Icon';
 import PlaceSearchBox from './PlaceSearchBox';
 import type { PlaceEntry } from './placeSearch';
 import { triageFromFronts, triageFromHexagons, triageSummary, type FrontInput, type TriageItem } from './triage';
+import { AreaPanel } from './AreaPanel';
+import { nearPlace, panelArea, type ChosenArea } from './areaContext';
 import './heroMap.css';
 
 interface Props {
@@ -192,6 +194,10 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
   const [coords, setCoords] = useState({ lat: '-3.1', lon: '-60.2', radius: '50' });
   // Name of the area just sent to the calendar below, for the "See its calendar" hint.
   const [announced, setAnnounced] = useState('');
+  // Painel "Esta área" (RFC 0007): o lugar escolhido na busca ou desenhado e o nome da cidade no centro da tela.
+  const [areaOpen, setAreaOpen] = useState(false);
+  const [chosen, setChosen] = useState<ChosenArea | null>(null);
+  const [centerName, setCenterName] = useState<string | null>(null);
   // Cell whose link was just copied, or whose link has to be shown because the clipboard is not available.
   const [shared, setShared] = useState<{ id: string; url: string; copied: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -302,6 +308,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         if (geometry.type === 'Polygon') {
           announceArea({ type: 'geojson', geometry });
           setAnnounced('A área desenhada');
+          const b = (layer as unknown as { getBounds: () => import('leaflet').LatLngBounds }).getBounds();
+          setChosen({ area: { type: 'geojson', geometry }, label: 'A área desenhada', bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] });
         }
       });
       mapRef.current = map;
@@ -362,6 +370,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
       const zoom = map.getZoom();
       if (zoom < PLACES_MIN_ZOOM) {
         group.clearLayers();
+        setCenterName(null);
         return;
       }
       const z = Math.min(ROADS_MAX_DATA_ZOOM, Math.floor(zoom));
@@ -371,6 +380,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         .then((lists) => {
           if (mine !== round) return;
           const picked = pickPlaces(lists.flat(), zoom, (lat, lon) => map.latLngToContainerPoint([lat, lon]));
+          const center = map.getCenter();
+          setCenterName(nearPlace(picked, [center.lng, center.lat]));
           group.clearLayers();
           for (const place of picked) {
             const big = place.capital > 0 || place.cls === 'city';
@@ -938,7 +949,10 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     const area = place.area;
     if (!area) return;
     const name = place.kind === 'region' ? `Região ${place.name}` : place.name;
+    const [[south, west], [north, east]] = place.bounds;
+    const box: ChosenArea['bounds'] = [west, south, east, north];
     if (area.type === 'region') {
+      setChosen({ area, label: name, bounds: box });
       shapeLayer.current?.clearLayers();
       setHasShape(false);
       announceArea(area);
@@ -962,6 +976,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         setHasShape(true);
         announceArea({ type: 'geojson', geometry, name });
         setAnnounced(name);
+        setChosen({ area: { type: 'geojson', geometry }, label: name, bounds: box });
       })
       .catch(() => undefined); // sem o contorno, o mapa só vai até o lugar
   }, []);
@@ -1139,6 +1154,7 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     setHasShape(false);
     setDrawing('');
     setAnnounced('');
+    setChosen(null);
   };
 
   const placeCircle = (event: { preventDefault: () => void }) => {
@@ -1158,6 +1174,8 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
     setAreaPanel('none');
     announceArea({ type: 'point', lat, lon, radius_km: km });
     setAnnounced(`${km} km em volta de ${lat}, ${lon}`);
+    const b = circle.getBounds();
+    setChosen({ area: { type: 'point', lat, lon, radius_km: km }, label: `${km} km em volta de ${lat}, ${lon}`, bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] });
   };
 
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
@@ -1644,16 +1662,27 @@ export default function HeroMap({ active, onNext, start, onLeaveToGlobe, covered
         {touch ? 'Use dois dedos para aproximar ou afastar' : 'Role para cima para aproximar, para baixo para afastar'}
       </p>
 
-      {announced && (
-        <button type="button" className="hm-announce" onClick={onNext}>
-          O calendário abaixo agora mostra <b>{announced}</b> · Ver
+      {announced && !areaOpen && (
+        <button type="button" className="hm-announce" onClick={() => setAreaOpen(true)}>
+          Ver o histórico de <b>{announced}</b>
         </button>
       )}
 
-      <button type="button" className="hm-next" onClick={onNext}>
-        Ver a temporada nesta área
-        <Icon name="chevron-down" size={20} />
-      </button>
+      {areaOpen ? (
+        <AreaPanel
+          target={panelArea(view, chosen, centerName)}
+          onClose={() => setAreaOpen(false)}
+          onAllYears={(area) => {
+            announceArea(area);
+            onNext();
+          }}
+        />
+      ) : (
+        <button type="button" className="hm-next" onClick={() => setAreaOpen(true)}>
+          <Icon name="map-pin" size={20} />
+          Esta área: temporada e últimos dias
+        </button>
+      )}
 
       <footer ref={footRef} className="hm-footnote">
         {mode === 'fire' ? (
