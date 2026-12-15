@@ -1,6 +1,6 @@
 # RFC 0006: Para onde o fogo vai, água e caminho até a frente (fase 3)
 
-- **Status:** Proposta, esperando as decisões do Weberson e a revisão da equipe no PR
+- **Status:** Aceita pelo Weberson em 15/12/2026 (decisões abaixo). A revisão do Mateus deixou de ser exigida: o Weberson decide no PR.
 - **Autor:** Claude Code, a pedido do Weberson
 - **Data:** 2026-12-11
 
@@ -132,10 +132,10 @@ As estimativas de memória são de blogs ([comparativo](https://www.pistack.xyz/
 | 7 | Apoio aéreo: água e pistas | O card lista água e pistas com distância e tempo |
 | 8 | Rota da base até a frente e trecho a pé | Rota e tempo no card e no mapa, guardados para uso sem sinal |
 
-## Decisões pedidas
+## Decisões (Weberson, 15/12/2026)
 
-1. **Método da projeção:** elipse no navegador (recomendado) ou simulação em grade no servidor?
-2. **Regra para publicar:** a projeção só aparece depois do teste contra o passado, com o mínimo combinado com a equipe (recomendado)?
-3. **Fonte da vegetação:** MapBiomas (recomendado) ou ESA WorldCover?
-4. **Roteador:** Valhalla na VPS (recomendado, depois de medir a memória da VPS) ou openrouteservice hospedado (precisa de conta)?
-5. **Bases:** a equipe tem uma lista das bases do Prevfogo, do ICMBio ou dos bombeiros que possa usar?
+1. **Método da projeção:** elipse calculada no navegador.
+2. **Regra para publicar:** a projeção só aparece depois do teste contra o passado (passo 4), com o mínimo combinado no PR desse passo.
+3. **Fonte da vegetação:** MapBiomas.
+4. **Roteador:** Valhalla na VPS, depois de medir a memória dela. Se não couber, a decisão volta para o Weberson.
+5. **Bases:** não há lista do Prevfogo, do ICMBio nem dos bombeiros. A rota parte do centro de comando da operação (fase 2), dos quartéis de bombeiros do OpenStreetMap ou de uma base que o comando cadastrar no mapa.
